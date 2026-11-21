@@ -1100,7 +1100,7 @@ static int rkvdec2_devfreq_get_cur_freq(struct device *dev,
 	return 0;
 }
 
-static struct devfreq_dev_profile rkvdec2_devfreq_profile = {
+static const struct devfreq_dev_profile rkvdec2_devfreq_profile = {
 	.target	= rkvdec2_devfreq_target,
 	.get_dev_status	= rkvdec2_devfreq_get_dev_status,
 	.get_cur_freq = rkvdec2_devfreq_get_cur_freq,
@@ -1131,18 +1131,60 @@ static struct devfreq_governor devfreq_vdec2_ondemand = {
 	.event_handler = devfreq_vdec2_ondemand_handler,
 };
 
-static struct monitor_dev_profile vdec2_mdevp = {
+static const struct monitor_dev_profile vdec2_mdevp = {
 	.type = MONITOR_TYPE_DEV,
 	.low_temp_adjust = rockchip_monitor_dev_low_temp_adjust,
 	.high_temp_adjust = rockchip_monitor_dev_high_temp_adjust,
 };
+
+static DEFINE_MUTEX(rkvdec2_governor_lock);
+static unsigned int rkvdec2_governor_users;
+
+static void rkvdec2_devfreq_put_governor(void *data)
+{
+	mutex_lock(&rkvdec2_governor_lock);
+	if (!--rkvdec2_governor_users)
+		devfreq_remove_governor(&devfreq_vdec2_ondemand);
+	mutex_unlock(&rkvdec2_governor_lock);
+}
+
+static int rkvdec2_devfreq_get_governor(struct device *dev)
+{
+	int ret = 0;
+
+	mutex_lock(&rkvdec2_governor_lock);
+	if (!rkvdec2_governor_users)
+		ret = devfreq_add_governor(&devfreq_vdec2_ondemand);
+	if (!ret)
+		rkvdec2_governor_users++;
+	mutex_unlock(&rkvdec2_governor_lock);
+
+	if (ret)
+		return ret;
+	return devm_add_action_or_reset(dev, rkvdec2_devfreq_put_governor, NULL);
+}
+
+static void rkvdec2_devfreq_uninit_opp(void *data)
+{
+	struct mpp_dev *mpp = data;
+	struct rkvdec2_dev *dec = to_rkvdec2_dev(mpp);
+
+	rockchip_uninit_opp_table(mpp->dev, &dec->opp_info);
+}
+
+static void rkvdec2_devfreq_unregister_monitor(void *data)
+{
+	rockchip_system_monitor_unregister(data);
+}
 
 static int rkvdec2_devfreq_init(struct mpp_dev *mpp)
 {
 	struct rkvdec2_dev *dec = to_rkvdec2_dev(mpp);
 	struct clk *clk_core = dec->core_clk_info.clk;
 	struct rockchip_opp_info *opp_info = &dec->opp_info;
-	int ret = 0;
+	struct devfreq_dev_profile *profile;
+	struct monitor_dev_profile *monitor;
+	int ret;
 
 	if (!clk_core)
 		return 0;
@@ -1159,63 +1201,54 @@ static int rkvdec2_devfreq_init(struct mpp_dev *mpp)
 		return 0;
 	}
 
+	profile = devm_kmemdup(mpp->dev, &rkvdec2_devfreq_profile,
+			      sizeof(*profile), GFP_KERNEL);
+	monitor = devm_kmemdup(mpp->dev, &vdec2_mdevp, sizeof(*monitor),
+			      GFP_KERNEL);
+	if (!profile || !monitor)
+		return -ENOMEM;
+
 	ret = rockchip_init_opp_table(mpp->dev, opp_info, NULL, "vdec");
 	if (ret) {
 		dev_err(mpp->dev, "failed to init_opp_table\n");
 		return ret;
 	}
 
-	ret = devfreq_add_governor(&devfreq_vdec2_ondemand);
-	if (ret) {
-		dev_err(mpp->dev, "failed to add vdec2_ondemand governor\n");
-		goto governor_err;
-	}
+	ret = devm_add_action_or_reset(mpp->dev, rkvdec2_devfreq_uninit_opp, mpp);
+	if (ret)
+		return ret;
 
-	rkvdec2_devfreq_profile.initial_freq = clk_get_rate(clk_core);
+	ret = rkvdec2_devfreq_get_governor(mpp->dev);
+	if (ret)
+		return dev_err_probe(mpp->dev, ret, "failed to add vdec2_ondemand governor\n");
 
-	dec->devfreq = devm_devfreq_add_device(mpp->dev,
-					       &rkvdec2_devfreq_profile,
-					       "vdec2_ondemand", (void *)dec);
+	profile->initial_freq = clk_get_rate(clk_core);
+	dec->devfreq = devm_devfreq_add_device(mpp->dev, profile,
+					       "vdec2_ondemand", dec);
 	if (IS_ERR(dec->devfreq)) {
 		ret = PTR_ERR(dec->devfreq);
 		dec->devfreq = NULL;
-		goto devfreq_err;
+		return ret;
 	}
 	dec->devfreq->last_status.total_time = 1;
 	dec->devfreq->last_status.busy_time = 1;
 
-	devfreq_register_opp_notifier(mpp->dev, dec->devfreq);
+	ret = devm_devfreq_register_opp_notifier(mpp->dev, dec->devfreq);
+	if (ret)
+		return ret;
 
-	vdec2_mdevp.data = dec->devfreq;
-	vdec2_mdevp.opp_info = opp_info;
-	dec->mdev_info = rockchip_system_monitor_register(mpp->dev, &vdec2_mdevp);
+	monitor->data = dec->devfreq;
+	monitor->opp_info = opp_info;
+	dec->mdev_info = rockchip_system_monitor_register(mpp->dev, monitor);
 	if (IS_ERR(dec->mdev_info)) {
 		dev_dbg(mpp->dev, "without system monitor\n");
 		dec->mdev_info = NULL;
+		return 0;
 	}
 
-	return 0;
-
-devfreq_err:
-	devfreq_remove_governor(&devfreq_vdec2_ondemand);
-governor_err:
-	dev_pm_opp_of_remove_table(mpp->dev);
-
-	return ret;
-}
-
-static int rkvdec2_devfreq_remove(struct mpp_dev *mpp)
-{
-	struct rkvdec2_dev *dec = to_rkvdec2_dev(mpp);
-
-	if (dec->mdev_info)
-		rockchip_system_monitor_unregister(dec->mdev_info);
-	if (dec->devfreq)
-		devfreq_unregister_opp_notifier(mpp->dev, dec->devfreq);
-	devfreq_remove_governor(&devfreq_vdec2_ondemand);
-	rockchip_uninit_opp_table(mpp->dev, &dec->opp_info);
-
-	return 0;
+	return devm_add_action_or_reset(mpp->dev,
+					rkvdec2_devfreq_unregister_monitor,
+					dec->mdev_info);
 }
 
 void mpp_devfreq_set_core_rate(struct mpp_dev *mpp, enum MPP_CLOCK_MODE mode)
@@ -1238,11 +1271,6 @@ void mpp_devfreq_set_core_rate(struct mpp_dev *mpp, enum MPP_CLOCK_MODE mode)
 }
 #else
 static inline int rkvdec2_devfreq_init(struct mpp_dev *mpp)
-{
-	return 0;
-}
-
-static inline int rkvdec2_devfreq_remove(struct mpp_dev *mpp)
 {
 	return 0;
 }
@@ -1352,7 +1380,6 @@ static int rkvdec2_rk3568_exit(struct mpp_dev *mpp)
 {
 	struct rkvdec2_dev *dec = to_rkvdec2_dev(mpp);
 
-	rkvdec2_devfreq_remove(mpp);
 
 	if (dec->fix)
 		mpp_dma_free(dec->fix);
@@ -1363,7 +1390,6 @@ static int rkvdec2_rk3568_exit(struct mpp_dev *mpp)
 /* RK3576/RK3572/RK3538 */
 static int rkvdec2_vdpu38x_exit(struct mpp_dev *mpp)
 {
-	rkvdec2_devfreq_remove(mpp);
 
 	rk3576_workaround_exit(mpp);
 
