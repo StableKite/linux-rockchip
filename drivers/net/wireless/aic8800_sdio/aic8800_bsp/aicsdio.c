@@ -943,19 +943,21 @@ int aicwf_sdio_txpkt(struct aic_sdio_dev *sdiodev, struct sk_buff *pkt)
 
 static int aicwf_sdio_intr_get_len_bytemode(struct aic_sdio_dev *sdiodev, u8 *byte_len)
 {
-	int ret = 0;
+	u8 length;
+	int ret;
 
 	if (!byte_len)
 		return -EBADE;
+	if (sdiodev->bus_if->state == BUS_DOWN_ST)
+		return -ESHUTDOWN;
 
-	if (sdiodev->bus_if->state == BUS_DOWN_ST) {
-		*byte_len = 0;
-	} else {
-		ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.bytemode_len_reg, byte_len);
-		sdiodev->rx_priv->data_len = (*byte_len)*4;
-	}
+	ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.bytemode_len_reg, &length);
+	if (ret)
+		return ret;
 
-	return ret;
+	*byte_len = length;
+	sdiodev->rx_priv->data_len = length * 4;
+	return 0;
 }
 
 static void aicwf_sdio_bus_stop(struct device *dev)
@@ -1509,32 +1511,26 @@ void aicwf_sdio_hal_irqhandler(struct sdio_func *func)
 		return;
 	}
 
-    if (sdiodev->chipid  == PRODUCT_ID_AIC8801 || sdiodev->chipid  == PRODUCT_ID_AIC8800DC ||
-        sdiodev->chipid  == PRODUCT_ID_AIC8800DW) {
-    	ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.block_cnt_reg, &intstatus);
+	if (sdiodev->chipid == PRODUCT_ID_AIC8801 ||
+	    sdiodev->chipid == PRODUCT_ID_AIC8800DC ||
+	    sdiodev->chipid == PRODUCT_ID_AIC8800DW) {
+		ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.block_cnt_reg, &intstatus);
 
-    	while(intstatus){
-    	    sdiodev->rx_priv->data_len = intstatus * SDIOWIFI_FUNC_BLOCKSIZE;
-    	    if (intstatus > 0) {
-    	        if(intstatus < 64) {
-    	            pkt = aicwf_sdio_readframes(sdiodev, 0);
-    	        } else {
-    	            aicwf_sdio_intr_get_len_bytemode(sdiodev, &byte_len);//byte_len must<= 128
-    	            sdio_info("byte mode len=%d\r\n", byte_len);
-    	            pkt = aicwf_sdio_readframes(sdiodev, 0);
-    	        }
-    	    } else {
-    	#ifndef CONFIG_PLATFORM_ALLWINNER
-    	        sdio_err("Interrupt but no data\n");
-    	#endif
-    	    }
+		while (intstatus) {
+			if (intstatus >= 64) {
+				if (aicwf_sdio_intr_get_len_bytemode(sdiodev, &byte_len))
+					break;
+				sdio_info("byte mode len=%d\n", byte_len);
+			} else {
+				sdiodev->rx_priv->data_len = intstatus * SDIOWIFI_FUNC_BLOCKSIZE;
+			}
+			pkt = aicwf_sdio_readframes(sdiodev, 0);
+			if (pkt)
+				aicwf_sdio_enq_rxpkt(sdiodev, pkt);
 
-    	    if (pkt)
-    	        aicwf_sdio_enq_rxpkt(sdiodev, pkt);
-
-    	    ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.block_cnt_reg, &intstatus);
-    	}
-    }else if (sdiodev->chipid  == PRODUCT_ID_AIC8800D80) {
+			ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.block_cnt_reg, &intstatus);
+		}
+	} else if (sdiodev->chipid == PRODUCT_ID_AIC8800D80) {
         do {
             ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.misc_int_status_reg, &intstatus);
             if (!ret) {
@@ -1559,8 +1555,8 @@ void aicwf_sdio_hal_irqhandler(struct sdio_func *func)
             uint8_t intmaskf2 = intstatus | (0x1UL << 3);
             if (intmaskf2 > 120U) { // func2
                 if (intmaskf2 == 127U) { // byte mode
-                    //aicwf_sdio_intr_get_len_bytemode(sdiodev, &byte_len, 1);//byte_len must<= 128
-                    aicwf_sdio_intr_get_len_bytemode(sdiodev, &byte_len);//byte_len must<= 128
+                    if (aicwf_sdio_intr_get_len_bytemode(sdiodev, &byte_len))
+                        goto complete_rx;
                     sdio_info("byte mode len=%d\r\n", byte_len);
                     pkt = aicwf_sdio_readframes(sdiodev, 1);
                 } else { // block mode
@@ -1569,8 +1565,8 @@ void aicwf_sdio_hal_irqhandler(struct sdio_func *func)
                 }
             } else { // func1
                 if (intstatus == 120U) { // byte mode
-                    //aicwf_sdio_intr_get_len_bytemode(sdiodev, &byte_len, 0);//byte_len must<= 128
-                    aicwf_sdio_intr_get_len_bytemode(sdiodev, &byte_len);//byte_len must<= 128
+                    if (aicwf_sdio_intr_get_len_bytemode(sdiodev, &byte_len))
+                        goto complete_rx;
                     sdio_info("byte mode len=%d\r\n", byte_len);
                     pkt = aicwf_sdio_readframes(sdiodev, 0);
                 } else { // block mode
@@ -1588,6 +1584,7 @@ void aicwf_sdio_hal_irqhandler(struct sdio_func *func)
             aicwf_sdio_enq_rxpkt(sdiodev, pkt);
     }
 
+complete_rx:
 	complete(&bus_if->busrx_trgg);
 }
 
@@ -1624,10 +1621,12 @@ void aicwf_sdio_hal_irqhandler_func2(struct sdio_func *func)
 		return;
 
 	while (intstatus) {
-		sdiodev->rx_priv->data_len = intstatus * SDIOWIFI_FUNC_BLOCKSIZE;
 		if (intstatus >= 64) {
+			if (aicwf_sdio_intr_get_len_bytemode(sdiodev, &byte_len))
+				break;
 			sdio_info("byte mode len=%d\n", byte_len);
-			aicwf_sdio_intr_get_len_bytemode(sdiodev, &byte_len);
+		} else {
+			sdiodev->rx_priv->data_len = intstatus * SDIOWIFI_FUNC_BLOCKSIZE;
 		}
 		pkt = aicwf_sdio_readframes(sdiodev, 1);
 		if (pkt)
