@@ -1,6 +1,7 @@
 # ccflags-y += -DDEBUG
 # ccflags-y += -DKERNEL_VERSION_414
-ccflags-y += -I$(src)/../unisocwcn/include
+uwe5622_child_src := $(if $(filter /%,$(src)),$(src),$(srctree)/$(src))
+ccflags-y += -I$(abspath $(uwe5622_child_src)/../unisocwcn/include)
 ccflags-y += -DOTT_UWE
 ccflags-y += -DWOBLE_FUN
 

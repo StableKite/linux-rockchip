@@ -146,7 +146,9 @@ static long int mdbg_comm_write(char *buf,
 static void mdbg_ring_rx_task(struct work_struct *work)
 {
 	struct ring_rx_data *rx = NULL;
-	struct mdbg_ring_t *ring = NULL;
+#if defined(CONFIG_WCN_SDIO) && defined(CONFIG_WCND)
+	struct mdbg_ring_t *ring;
+#endif
 	struct mbuf_t *mbuf_node;
 	int i;
 #ifdef CONFIG_WCN_SDIO
@@ -170,7 +172,9 @@ static void mdbg_ring_rx_task(struct work_struct *work)
 	}
 	if (!list_empty(&ring_dev->rx_head))
 		schedule_work(&ring_dev->rx_task);
+#if defined(CONFIG_WCN_SDIO) && defined(CONFIG_WCND)
 	ring = ring_dev->ring;
+#endif
 	spin_unlock_bh(&ring_dev->rw_lock);
 
 	for (i = 0, mbuf_node = rx->head; i < rx->num; i++,

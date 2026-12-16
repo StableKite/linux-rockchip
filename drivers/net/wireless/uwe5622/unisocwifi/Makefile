@@ -1,7 +1,8 @@
 PWD := $(shell pwd)
 all_dependencies := driver
 
-ccflags-y += -I$(src)/../unisocwcn/include
+uwe5622_child_src := $(if $(filter /%,$(src)),$(src),$(srctree)/$(src))
+ccflags-y += -I$(abspath $(uwe5622_child_src)/../unisocwcn/include)
 ccflags-$(ORIGIN_BSP) += -I$(srctree)/../hardware/wifi/unisoc/drivers/unisocwcn/include
 
 ifneq ($(UNISOC_BSP_INCLUDE),)
