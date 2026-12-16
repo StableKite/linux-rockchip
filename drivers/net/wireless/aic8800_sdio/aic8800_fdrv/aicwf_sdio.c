@@ -701,6 +701,7 @@ static void aicwf_sdio_remove_(struct sdio_func *func){
 }
 #endif
 
+#if defined(CONFIG_PM_SLEEP) && !defined(CONFIG_FDRV_NO_REG_SDIO)
 static int aicwf_sdio_suspend(struct device *dev)
 {
 	int ret = 0;
@@ -810,6 +811,7 @@ static int aicwf_sdio_resume(struct device *dev)
 	sdio_dbg("%s exit\n", __func__);
 	return 0;
 }
+#endif
 
 static const struct sdio_device_id aicwf_sdmmc_ids[] = {
 	{SDIO_DEVICE(SDIO_VENDOR_ID_AIC8801, SDIO_DEVICE_ID_AIC8801)},
@@ -820,11 +822,11 @@ static const struct sdio_device_id aicwf_sdmmc_ids[] = {
 
 MODULE_DEVICE_TABLE(sdio, aicwf_sdmmc_ids);
 
+#ifndef CONFIG_FDRV_NO_REG_SDIO
 static const struct dev_pm_ops aicwf_sdio_pm_ops = {
 	SET_SYSTEM_SLEEP_PM_OPS(aicwf_sdio_suspend, aicwf_sdio_resume)
 };
 
-#ifndef CONFIG_FDRV_NO_REG_SDIO
 static struct sdio_driver aicwf_sdio_driver = {
 	.probe = aicwf_sdio_probe,
 	.remove = aicwf_sdio_remove,
@@ -845,11 +847,6 @@ extern struct mmc_host *aic_host_drv;
 extern int __mmc_claim_host(struct mmc_host *host, atomic_t *abort);
 extern void mmc_release_host(struct mmc_host *host);
 #endif
-#endif
-
-#ifdef CONFIG_FDRV_NO_REG_SDIO
-void aicwf_sdio_probe_(struct sdio_func *func, const struct sdio_device_id *id);
-void aicwf_sdio_remove_(struct sdio_func *func);
 #endif
 
 void aicwf_sdio_register(void)
