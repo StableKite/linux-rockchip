@@ -373,6 +373,7 @@ static inline u32 dsu_pmu_get_reset_overflow(void)
 
 /**
  * dsu_pmu_set_event_period: Set the period for the counter.
+ * @event: Performance event whose counter must be reloaded
  *
  * All DSU PMU event counters, except the cycle counter are 32bit
  * counters. To handle cases of extreme interrupt latency, we program
@@ -604,6 +605,8 @@ static struct dsu_pmu *dsu_pmu_alloc(struct platform_device *pdev)
 
 /**
  * dsu_pmu_dt_get_cpus: Get the list of CPUs in the cluster
+ * @dev: Device whose Device Tree node describes the PMU
+ * @mask: Output mask of CPUs sharing the DSU
  * from device tree.
  */
 static int dsu_pmu_dt_get_cpus(struct device *dev, cpumask_t *mask)
@@ -634,6 +637,8 @@ static int dsu_pmu_dt_get_cpus(struct device *dev, cpumask_t *mask)
 
 /**
  * dsu_pmu_acpi_get_cpus: Get the list of CPUs in the cluster
+ * @dev: Device associated with the PMU
+ * @mask: Output mask of CPUs sharing the DSU
  * from ACPI.
  */
 static int dsu_pmu_acpi_get_cpus(struct device *dev, cpumask_t *mask)

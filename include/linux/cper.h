@@ -555,6 +555,13 @@ struct cper_sec_fw_err_rec_ref {
 
 extern const char *const cper_proc_error_type_strs[4];
 
+struct acpi_hest_generic_status;
+
+void cper_estatus_print(const char *pfx,
+			const struct acpi_hest_generic_status *estatus);
+int cper_estatus_check_header(const struct acpi_hest_generic_status *estatus);
+int cper_estatus_check(const struct acpi_hest_generic_status *estatus);
+
 u64 cper_next_record_id(void);
 const char *cper_severity_str(unsigned int);
 const char *cper_mem_err_type_str(unsigned int);

@@ -15,6 +15,7 @@
 struct xenbus_device;
 
 unsigned xen_evtchn_nr_channels(void);
+irqreturn_t xen_debug_interrupt(int irq, void *dev_id);
 
 int bind_evtchn_to_irq(evtchn_port_t evtchn);
 int bind_evtchn_to_irq_lateeoi(evtchn_port_t evtchn);

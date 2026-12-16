@@ -11,6 +11,7 @@
 #include <linux/kernel.h>
 #include <linux/kexec.h>
 #include <linux/page-flags.h>
+#include <linux/reboot.h>
 #include <linux/set_memory.h>
 #include <linux/smp.h>
 
@@ -26,6 +27,7 @@
 
 /**
  * kexec_image_info - For debugging output.
+ * @_i: Kernel image whose segments are printed
  */
 #define kexec_image_info(_i) _kexec_image_info(__func__, __LINE__, _i)
 static void _kexec_image_info(const char *func, int line,
@@ -60,6 +62,7 @@ void machine_kexec_cleanup(struct kimage *kimage)
 
 /**
  * machine_kexec_prepare - Prepare for a kexec reboot.
+ * @kimage: Kernel image to prepare for execution
  *
  * Called from the core kexec code when a kernel image is loaded.
  * Forbid loading a kexec kernel if we have no way of hotplugging cpus or cpus
@@ -77,6 +80,7 @@ int machine_kexec_prepare(struct kimage *kimage)
 
 /**
  * kexec_segment_flush - Helper to flush the kimage segments to PoC.
+ * @kimage: Kernel image whose segments need cache maintenance
  */
 static void kexec_segment_flush(const struct kimage *kimage)
 {
@@ -172,6 +176,7 @@ int machine_kexec_post_load(struct kimage *kimage)
 
 /**
  * machine_kexec - Do the kexec reboot.
+ * @kimage: Prepared kernel image to execute
  *
  * Called from the core kexec code for a sys_reboot with LINUX_REBOOT_CMD_KEXEC.
  */
@@ -253,6 +258,7 @@ static void machine_kexec_mask_interrupts(void)
 
 /**
  * machine_crash_shutdown - shutdown non-crashing cpus and save registers
+ * @regs: Register state of the crashing CPU
  */
 void machine_crash_shutdown(struct pt_regs *regs)
 {

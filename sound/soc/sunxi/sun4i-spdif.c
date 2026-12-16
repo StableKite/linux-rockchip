@@ -168,6 +168,7 @@
 
 /**
  * struct sun4i_spdif_quirks - Differences between SoC variants.
+ * @mclk_multiplier: Multiplier used to derive the master clock from the sample rate
  *
  * @reg_dac_txdata: TX FIFO offset for DMA config.
  * @has_reset: SoC needs reset deasserted.

@@ -457,6 +457,10 @@ static struct rtree_node *alloc_rtree_node(gfp_t gfp_mask, int safe_needed,
 
 /**
  * add_rtree_block - Add a new leave node to the radix tree.
+ * @zone: Memory zone represented by the block
+ * @gfp_mask: Allocation flags
+ * @safe_needed: Whether the block must reside on a safe page
+ * @ca: Allocator for bitmap metadata
  *
  * The leave nodes need to be allocated in order to keep the leaves
  * linked list in order. This is guaranteed by the zone->blocks
@@ -527,6 +531,11 @@ static void free_zone_bm_rtree(struct mem_zone_bm_rtree *zone,
 
 /**
  * create_zone_bm_rtree - Create a radix tree for one zone.
+ * @gfp_mask: Allocation flags
+ * @safe_needed: Whether tree pages must avoid unsafe memory
+ * @ca: Allocator for the tree metadata
+ * @start: First page frame covered by the tree
+ * @end: First page frame beyond the tree
  *
  * Allocated the mem_zone_bm_rtree structure and initializes it.
  * This function also allocated and builds the radix tree for the
@@ -565,6 +574,8 @@ static struct mem_zone_bm_rtree *create_zone_bm_rtree(gfp_t gfp_mask,
 
 /**
  * free_zone_bm_rtree - Free the memory of the radix tree.
+ * @zone: Per-zone bitmap tree to release
+ * @clear_nosave_free: Whether to clear the nosave and free flags on released pages
  *
  * Free all node pages of the radix tree. The mem_zone_bm_rtree
  * structure itself is not freed here nor are the rtree_node
@@ -676,6 +687,9 @@ static int create_mem_extents(struct list_head *list, gfp_t gfp_mask)
 
 /**
  * memory_bm_create - Allocate memory for a memory bitmap.
+ * @bm: Memory bitmap to initialize
+ * @gfp_mask: Allocation flags
+ * @safe_needed: Whether bitmap pages must avoid unsafe memory
  */
 static int memory_bm_create(struct memory_bitmap *bm, gfp_t gfp_mask,
 			    int safe_needed)
@@ -718,6 +732,7 @@ static int memory_bm_create(struct memory_bitmap *bm, gfp_t gfp_mask,
 
 /**
  * memory_bm_free - Free memory occupied by the memory bitmap.
+ * @clear_nosave_free: Whether to clear the nosave and free flags on released pages
  * @bm: Memory bitmap.
  */
 static void memory_bm_free(struct memory_bitmap *bm, int clear_nosave_free)
@@ -734,6 +749,10 @@ static void memory_bm_free(struct memory_bitmap *bm, int clear_nosave_free)
 
 /**
  * memory_bm_find_bit - Find the bit for a given PFN in a memory bitmap.
+ * @bm: Bitmap to search
+ * @pfn: Page frame whose bit is requested
+ * @addr: Output storage for the bitmap block address
+ * @bit_nr: Output storage for the bit index within the block
  *
  * Find the bit in memory bitmap @bm that corresponds to the given PFN.
  * The cur.zone, cur.block and cur.node_pfn members of @bm are updated.
@@ -978,6 +997,8 @@ static void memory_bm_recycle(struct memory_bitmap *bm)
 
 /**
  * register_nosave_region - Register a region of unsaveable memory.
+ * @start_pfn: First page frame to exclude
+ * @end_pfn: First page frame beyond the excluded region
  *
  * Register a range of page frames the contents of which should not be saved
  * during hibernation (to be used in the early initialization code).
@@ -1248,6 +1269,8 @@ static unsigned int count_free_highmem_pages(void)
 
 /**
  * saveable_highmem_page - Check if a highmem page is saveable.
+ * @zone: Memory zone containing the page
+ * @pfn: Page frame to test
  *
  * Determine whether a highmem page should be included in a hibernation image.
  *
@@ -1310,6 +1333,8 @@ static inline void *saveable_highmem_page(struct zone *z, unsigned long p)
 
 /**
  * saveable_page - Check if the given page is saveable.
+ * @zone: Memory zone containing the page
+ * @pfn: Page frame to test
  *
  * Determine whether a non-highmem page should be included in a hibernation
  * image.
@@ -1383,6 +1408,8 @@ static inline void do_copy_page(long *dst, long *src)
 
 /**
  * safe_copy_page - Copy a page in a safe way.
+ * @dst: Destination buffer
+ * @s_page: Source page to copy
  *
  * Check if the page we are going to copy is marked as present in the kernel
  * page tables. This always is the case if CONFIG_DEBUG_PAGEALLOC or
@@ -1601,6 +1628,9 @@ static unsigned long preallocate_image_highmem(unsigned long nr_pages)
 
 /**
  *  __fraction - Compute (an approximation of) x * (multiplier / base).
+ * @x: Value to scale
+ * @multiplier: Numerator of the scale factor
+ * @base: Denominator of the scale factor
  */
 static unsigned long __fraction(u64 x, u64 multiplier, u64 base)
 {
@@ -1889,6 +1919,7 @@ int hibernate_preallocate_memory(void)
 #ifdef CONFIG_HIGHMEM
 /**
  * count_pages_for_highmem - Count non-highmem pages needed for copying highmem.
+ * @nr_highmem: Number of high-memory pages in the snapshot
  *
  * Compute the number of non-highmem pages that will be necessary for creating
  * copies of highmem pages.
@@ -1910,6 +1941,8 @@ static unsigned int count_pages_for_highmem(unsigned int nr_highmem) { return 0;
 
 /**
  * enough_free_mem - Check if there is enough free memory for the image.
+ * @nr_pages: Number of low-memory image pages needed
+ * @nr_highmem: Number of high-memory image pages needed
  */
 static int enough_free_mem(unsigned int nr_pages, unsigned int nr_highmem)
 {
@@ -1930,6 +1963,7 @@ static int enough_free_mem(unsigned int nr_pages, unsigned int nr_highmem)
 #ifdef CONFIG_HIGHMEM
 /**
  * get_highmem_buffer - Allocate a buffer for highmem pages.
+ * @safe_needed: Whether the temporary buffer must avoid unsafe pages
  *
  * If there are some highmem pages in the hibernation image, we may need a
  * buffer to copy them and/or load their data.
@@ -1942,6 +1976,8 @@ static inline int get_highmem_buffer(int safe_needed)
 
 /**
  * alloc_highmem_pages - Allocate some highmem pages for the image.
+ * @bm: Bitmap tracking allocated image pages
+ * @nr_highmem: Number of high-memory pages to allocate
  *
  * Try to allocate as many pages as needed, but if the number of free highmem
  * pages is less than that, allocate them all.
@@ -1972,6 +2008,9 @@ static inline unsigned int alloc_highmem_pages(struct memory_bitmap *bm,
 
 /**
  * swsusp_alloc - Allocate memory for hibernation image.
+ * @copy_bm: Bitmap of pages used to store copies
+ * @nr_pages: Number of low-memory image pages
+ * @nr_highmem: Number of high-memory image pages
  *
  * We first try to allocate as many highmem pages as there are
  * saveable highmem pages in the system.  If that fails, we allocate
@@ -2191,6 +2230,7 @@ static void duplicate_memory_bitmap(struct memory_bitmap *dst,
 
 /**
  * mark_unsafe_pages - Mark pages that were used before hibernation.
+ * @bm: Bitmap of original pages that must not be overwritten while loading
  *
  * Mark the pages that cannot be used for storing the image during restoration,
  * because they conflict with the pages that had been used before hibernation.
@@ -2229,6 +2269,7 @@ static int check_header(struct swsusp_info *info)
 
 /**
  * load_header - Check the image header and copy the data from it.
+ * @info: Snapshot header read from the image
  */
 static int load_header(struct swsusp_info *info)
 {
@@ -2367,6 +2408,8 @@ static struct page *last_highmem_page;
 
 /**
  * get_highmem_page_buffer - Prepare a buffer to store a highmem image page.
+ * @page: High-memory page to stage
+ * @ca: Allocator for copyback entries
  *
  * For a given highmem image page get a buffer that suspend_write_next() should
  * return to its caller to write to.
@@ -2566,6 +2609,8 @@ static int prepare_image(struct memory_bitmap *new_bm, struct memory_bitmap *bm)
 
 /**
  * get_buffer - Get the address to store the next image data page.
+ * @bm: Bitmap used to select the next image page
+ * @ca: Allocator for image metadata
  *
  * Get the address that snapshot_write_next() should return to its caller to
  * write to.
@@ -2685,6 +2730,7 @@ int snapshot_write_next(struct snapshot_handle *handle)
 
 /**
  * snapshot_write_finalize - Complete the loading of a hibernation image.
+ * @handle: Snapshot handle to finish restoring
  *
  * Must be called after the last call to snapshot_write_next() in case the last
  * page in the image happens to be a highmem page and its contents should be

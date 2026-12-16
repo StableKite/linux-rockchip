@@ -163,6 +163,7 @@ enum cdns_i2c_slave_state {
 
 /**
  * struct cdns_i2c - I2C device private data structure
+ * @rinfo: Recovery callbacks and GPIO state for the I2C bus
  *
  * @dev:		Pointer to device structure
  * @membase:		Base address of the I2C device

@@ -535,6 +535,9 @@ static int swap_writer_finish(struct swap_map_handle *handle,
 
 /**
  *	save_image - save the suspend image data
+ * @handle: Swap writer for the image
+ * @snapshot: Source snapshot handle
+ * @nr_to_write: Number of image pages to write
  */
 
 static int save_image(struct swap_map_handle *handle,
@@ -581,7 +584,7 @@ static int save_image(struct swap_map_handle *handle,
 	return ret;
 }
 
-/**
+/*
  * Structure used for CRC32.
  */
 struct crc_data {
@@ -596,7 +599,7 @@ struct crc_data {
 	unsigned char *unc[LZO_THREADS];          /* uncompressed data */
 };
 
-/**
+/*
  * CRC32 update function that runs in its own thread.
  */
 static int crc32_threadfn(void *data)
@@ -623,7 +626,7 @@ static int crc32_threadfn(void *data)
 	}
 	return 0;
 }
-/**
+/*
  * Structure used for LZO data compression.
  */
 struct cmp_data {
@@ -640,7 +643,7 @@ struct cmp_data {
 	unsigned char wrk[LZO1X_1_MEM_COMPRESS];  /* compression workspace */
 };
 
-/**
+/*
  * Compression function that runs in its own thread.
  */
 static int lzo_compress_threadfn(void *data)
@@ -881,6 +884,7 @@ out_clean:
 
 /**
  *	enough_swap - Make sure we have enough swap to save the image.
+ * @nr_pages: Number of image pages that need space in swap
  *
  *	Returns TRUE or FALSE after checking the total amount of swap
  *	space available from the resume partition.
@@ -948,7 +952,7 @@ out_finish:
 	return error;
 }
 
-/**
+/*
  *	The following functions allow us to read data using a swap map
  *	in a file-alike way
  */
@@ -1051,6 +1055,9 @@ static int swap_reader_finish(struct swap_map_handle *handle)
 
 /**
  *	load_image - load the image using the swap map handle
+ * @handle: Swap reader for the image
+ * @snapshot: Destination snapshot handle
+ * @nr_to_read: Number of image pages to read
  *	@handle and the snapshot handle @snapshot
  *	(assume there are @nr_pages pages to load)
  */
@@ -1107,7 +1114,7 @@ static int load_image(struct swap_map_handle *handle,
 	return ret;
 }
 
-/**
+/*
  * Structure used for LZO data decompression.
  */
 struct dec_data {
@@ -1123,7 +1130,7 @@ struct dec_data {
 	unsigned char cmp[LZO_CMP_SIZE];          /* compressed buffer */
 };
 
-/**
+/*
  * Decompression function that runs in its own thread.
  */
 static int lzo_decompress_threadfn(void *data)
@@ -1566,6 +1573,7 @@ put:
 
 /**
  *	swsusp_close - close swap device.
+ * @mode: Access mode used when opening the swap device
  */
 
 void swsusp_close(fmode_t mode)
