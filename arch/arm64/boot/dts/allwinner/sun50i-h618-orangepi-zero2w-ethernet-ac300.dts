@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/dts-v1/;
+/plugin/;
+
+#include "sun50i-h618-orangepi-zero2w-ethernet.dtsi"
+
+&mdio1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	ethernet-phy-package@0 {
+		compatible = "x-powers,ac300-ephy-package";
+		reg = <0>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		clocks = <&pwm 5>;
+		nvmem-cells = <&ephy_config>;
+		nvmem-cell-names = "configuration";
+		vcc-supply = <&reg_vcc3v3>;
+
+		expansion_phy: ethernet-phy@0 {
+			compatible = "ethernet-phy-id0044.1400";
+			reg = <0>;
+		};
+	};
+};

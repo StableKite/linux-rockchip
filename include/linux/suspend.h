@@ -496,6 +496,7 @@ void restore_processor_state(void);
 
 /* kernel/power/main.c */
 extern int register_pm_notifier(struct notifier_block *nb);
+extern int register_pm_notifier_if_idle(struct notifier_block *nb);
 extern int unregister_pm_notifier(struct notifier_block *nb);
 extern void ksys_sync_helper(void);
 
@@ -525,6 +526,11 @@ extern void unlock_system_sleep(unsigned int);
 #else /* !CONFIG_PM_SLEEP */
 
 static inline int register_pm_notifier(struct notifier_block *nb)
+{
+	return 0;
+}
+
+static inline int register_pm_notifier_if_idle(struct notifier_block *nb)
 {
 	return 0;
 }

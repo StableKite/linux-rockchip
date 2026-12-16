@@ -10,15 +10,20 @@
 #include "ccu_gate.h"
 #include "ccu_mp.h"
 
-static void ccu_mp_find_best(unsigned long parent, unsigned long rate,
-			     unsigned int max_m, unsigned int max_p,
-			     unsigned int *m, unsigned int *p)
+static unsigned int ccu_mp_next_div(unsigned int div, bool dual_div)
+{
+	return dual_div ? div + 1 : div << 1;
+}
+
+static unsigned long ccu_mp_find_best(unsigned long parent, unsigned long rate,
+				      unsigned int max_m, unsigned int max_p,
+				      bool dual_div, unsigned int *m, unsigned int *p)
 {
 	unsigned long best_rate = 0;
 	unsigned int best_m = 0, best_p = 0;
 	unsigned int _m, _p;
 
-	for (_p = 1; _p <= max_p; _p <<= 1) {
+	for (_p = 1; _p <= max_p; _p = ccu_mp_next_div(_p, dual_div)) {
 		for (_m = 1; _m <= max_m; _m++) {
 			unsigned long tmp_rate = parent / _p / _m;
 
@@ -35,19 +40,25 @@ static void ccu_mp_find_best(unsigned long parent, unsigned long rate,
 
 	*m = best_m;
 	*p = best_p;
+
+	return best_rate;
 }
 
 static unsigned long ccu_mp_find_best_with_parent_adj(struct clk_hw *hw,
 						      unsigned long *parent,
 						      unsigned long rate,
 						      unsigned int max_m,
-						      unsigned int max_p)
+						      unsigned int max_p,
+						      bool dual_div)
 {
 	unsigned long parent_rate_saved;
 	unsigned long parent_rate, now;
 	unsigned long best_rate = 0;
 	unsigned int _m, _p, div;
 	unsigned long maxdiv;
+
+	if (!rate)
+		return 0;
 
 	parent_rate_saved = *parent;
 
@@ -58,7 +69,7 @@ static unsigned long ccu_mp_find_best_with_parent_adj(struct clk_hw *hw,
 	maxdiv = max_m * max_p;
 	maxdiv = min(ULONG_MAX / rate, maxdiv);
 
-	for (_p = 1; _p <= max_p; _p <<= 1) {
+	for (_p = 1; _p <= max_p; _p = ccu_mp_next_div(_p, dual_div)) {
 		for (_m = 1; _m <= max_m; _m++) {
 			div = _m * _p;
 
@@ -99,6 +110,7 @@ static unsigned long ccu_mp_round_rate(struct ccu_mux_internal *mux,
 				       void *data)
 {
 	struct ccu_mp *cmp = data;
+	bool dual_div = cmp->common.features & CCU_FEATURE_DUAL_DIV;
 	unsigned int max_m, max_p;
 	unsigned int m, p;
 
@@ -106,14 +118,17 @@ static unsigned long ccu_mp_round_rate(struct ccu_mux_internal *mux,
 		rate *= cmp->fixed_post_div;
 
 	max_m = cmp->m.max ?: 1 << cmp->m.width;
-	max_p = cmp->p.max ?: 1 << ((1 << cmp->p.width) - 1);
+	if (dual_div)
+		max_p = cmp->p.max ?: 1 << cmp->p.width;
+	else
+		max_p = cmp->p.max ?: 1 << ((1 << cmp->p.width) - 1);
 
 	if (!clk_hw_can_set_rate_parent(&cmp->common.hw)) {
-		ccu_mp_find_best(*parent_rate, rate, max_m, max_p, &m, &p);
-		rate = *parent_rate / p / m;
+		rate = ccu_mp_find_best(*parent_rate, rate, max_m, max_p,
+					dual_div, &m, &p);
 	} else {
 		rate = ccu_mp_find_best_with_parent_adj(hw, parent_rate, rate,
-							max_m, max_p);
+							max_m, max_p, dual_div);
 	}
 
 	if (cmp->common.features & CCU_FEATURE_FIXED_POSTDIV)
@@ -166,7 +181,10 @@ static unsigned long ccu_mp_recalc_rate(struct clk_hw *hw,
 	p = reg >> cmp->p.shift;
 	p &= (1 << cmp->p.width) - 1;
 
-	rate = (parent_rate >> p) / m;
+	if (cmp->common.features & CCU_FEATURE_DUAL_DIV)
+		rate = parent_rate / (p + cmp->p.offset) / m;
+	else
+		rate = (parent_rate >> p) / m;
 	if (cmp->common.features & CCU_FEATURE_FIXED_POSTDIV)
 		rate /= cmp->fixed_post_div;
 
@@ -187,6 +205,7 @@ static int ccu_mp_set_rate(struct clk_hw *hw, unsigned long rate,
 {
 	struct ccu_mp *cmp = hw_to_ccu_mp(hw);
 	unsigned long flags;
+	bool dual_div = cmp->common.features & CCU_FEATURE_DUAL_DIV;
 	unsigned int max_m, max_p;
 	unsigned int m, p;
 	u32 reg;
@@ -196,13 +215,17 @@ static int ccu_mp_set_rate(struct clk_hw *hw, unsigned long rate,
 						  parent_rate);
 
 	max_m = cmp->m.max ?: 1 << cmp->m.width;
-	max_p = cmp->p.max ?: 1 << ((1 << cmp->p.width) - 1);
+	if (dual_div)
+		max_p = cmp->p.max ?: 1 << cmp->p.width;
+	else
+		max_p = cmp->p.max ?: 1 << ((1 << cmp->p.width) - 1);
 
 	/* Adjust target rate according to post-dividers */
 	if (cmp->common.features & CCU_FEATURE_FIXED_POSTDIV)
 		rate = rate * cmp->fixed_post_div;
 
-	ccu_mp_find_best(parent_rate, rate, max_m, max_p, &m, &p);
+	if (!ccu_mp_find_best(parent_rate, rate, max_m, max_p, dual_div, &m, &p))
+		return -EINVAL;
 
 	spin_lock_irqsave(cmp->common.lock, flags);
 
@@ -210,7 +233,10 @@ static int ccu_mp_set_rate(struct clk_hw *hw, unsigned long rate,
 	reg &= ~GENMASK(cmp->m.width + cmp->m.shift - 1, cmp->m.shift);
 	reg &= ~GENMASK(cmp->p.width + cmp->p.shift - 1, cmp->p.shift);
 	reg |= (m - cmp->m.offset) << cmp->m.shift;
-	reg |= ilog2(p) << cmp->p.shift;
+	if (dual_div)
+		reg |= (p - cmp->p.offset) << cmp->p.shift;
+	else
+		reg |= ilog2(p) << cmp->p.shift;
 
 	writel(reg, cmp->common.base + cmp->common.reg);
 

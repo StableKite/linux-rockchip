@@ -375,10 +375,13 @@ static inline int rwnx_apm_staloss_ind(struct rwnx_hw *rwnx_hw,
 
     RWNX_DBG(RWNX_FN_ENTRY_STR);
 
-    memcpy(rwnx_hw->sta_mac_addr, ind->mac_addr, 6);
-    rwnx_hw->apm_vif_idx = ind->vif_idx;
-
-    queue_work(rwnx_hw->apmStaloss_wq, &rwnx_hw->apmStalossWork);
+    spin_lock_bh(&rwnx_hw->apm_staloss_lock);
+    if (rwnx_hw->apmStaloss_wq) {
+        memcpy(rwnx_hw->sta_mac_addr, ind->mac_addr, ETH_ALEN);
+        rwnx_hw->apm_vif_idx = ind->vif_idx;
+        queue_work(rwnx_hw->apmStaloss_wq, &rwnx_hw->apmStalossWork);
+    }
+    spin_unlock_bh(&rwnx_hw->apm_staloss_lock);
 
     return 0;
 }

@@ -439,7 +439,8 @@ static long media_device_ioctl(struct file *filp, unsigned int cmd,
 			       unsigned long __arg)
 {
 	struct media_devnode *devnode = media_devnode_data(filp);
-	struct media_device *dev = devnode->media_dev;
+	struct media_device *dev;
+	void (*put)(struct media_device *mdev);
 	const struct media_ioctl_info *info;
 	void __user *arg = (void __user *)__arg;
 	char __karg[256], *karg = __karg;
@@ -463,6 +464,12 @@ static long media_device_ioctl(struct file *filp, unsigned int cmd,
 			goto out_free;
 	}
 
+	dev = media_devnode_get_media(devnode, &put);
+	if (!dev) {
+		ret = -EIO;
+		goto out_free;
+	}
+
 	if (info->flags & MEDIA_IOC_FL_GRAPH_MUTEX)
 		mutex_lock(&dev->graph_mutex);
 
@@ -470,6 +477,9 @@ static long media_device_ioctl(struct file *filp, unsigned int cmd,
 
 	if (info->flags & MEDIA_IOC_FL_GRAPH_MUTEX)
 		mutex_unlock(&dev->graph_mutex);
+
+	if (put)
+		put(dev);
 
 	if (!ret && info->arg_to_user)
 		ret = info->arg_to_user(arg, karg, cmd);
@@ -523,15 +533,22 @@ static long media_device_compat_ioctl(struct file *filp, unsigned int cmd,
 				      unsigned long arg)
 {
 	struct media_devnode *devnode = media_devnode_data(filp);
-	struct media_device *dev = devnode->media_dev;
+	struct media_device *dev;
+	void (*put)(struct media_device *mdev);
 	long ret;
 
 	switch (cmd) {
 	case MEDIA_IOC_ENUM_LINKS32:
+		dev = media_devnode_get_media(devnode, &put);
+		if (!dev)
+			return -EIO;
+
 		mutex_lock(&dev->graph_mutex);
 		ret = media_device_enum_links32(dev,
 				(struct media_links_enum32 __user *)arg);
 		mutex_unlock(&dev->graph_mutex);
+		if (put)
+			put(dev);
 		break;
 
 	default:
@@ -720,6 +737,9 @@ int __must_check __media_device_register(struct media_device *mdev,
 {
 	struct media_devnode *devnode;
 	int ret;
+
+	if (mdev->ops && WARN_ON(!!mdev->ops->get != !!mdev->ops->put))
+		return -EINVAL;
 
 	devnode = kzalloc(sizeof(*devnode), GFP_KERNEL);
 	if (!devnode)

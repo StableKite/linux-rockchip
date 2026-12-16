@@ -45,6 +45,10 @@ extern void set_power_control_lock(int lock);
 
 static int aicbsp_platform_power_on(void);
 static void aicbsp_platform_power_off(void);
+#ifndef CONFIG_FDRV_NO_REG_SDIO
+static void aicbsp_sdio_handoff(struct aic_sdio_dev *sdiodev);
+#endif
+static DEFINE_MUTEX(aicbsp_transport_lock);
 
 struct aic_sdio_dev *aicbsp_sdiodev = NULL;
 static struct semaphore *aicbsp_notify_semaphore;
@@ -69,6 +73,7 @@ extern int testmode;
 
 
 #define SDIO_DEVICE_ID_AIC8801_FUNC2	0x0146
+#define SDIO_DEVICE_ID_AIC8800DC_FUNC2	0xc18d
 #define SDIO_DEVICE_ID_AIC8800D80_FUNC2	0x0182
 
 /* SDIO Device ID */
@@ -81,22 +86,48 @@ extern int testmode;
 #define SDIO_DEVICE_ID_AIC8800D80           0x0082
 
 
+static bool aicbsp_matching_sdio_pair(struct sdio_func *data,
+				      struct sdio_func *message)
+{
+	if (!data || !message || data->vendor != message->vendor)
+		return false;
+
+	switch (data->device) {
+	case SDIO_DEVICE_ID_AIC8801:
+		return data->vendor == SDIO_VENDOR_ID_AIC8801 &&
+		       (message->device == SDIO_DEVICE_ID_AIC8801_FUNC2 ||
+			message->device == data->device);
+	case SDIO_DEVICE_ID_AIC8800DC:
+		return data->vendor == SDIO_VENDOR_ID_AIC8800DC &&
+		       (message->device == SDIO_DEVICE_ID_AIC8800DC_FUNC2 ||
+			message->device == data->device);
+	case SDIO_DEVICE_ID_AIC8800D80:
+		return data->vendor == SDIO_VENDOR_ID_AIC8800D80 &&
+		       (message->device == SDIO_DEVICE_ID_AIC8800D80_FUNC2 ||
+			message->device == data->device);
+	default:
+		return false;
+	}
+}
+
 static int aicbsp_dummy_probe(struct sdio_func *func, const struct sdio_device_id *id)
 {
-	if (func && (func->num != 2))
-		return 0;
+	struct sdio_func *data = func->card->sdio_func[0];
+	struct sdio_func *message = func->card->sdio_func[1];
 
-	if(func->vendor != SDIO_VENDOR_ID_AIC8801 &&
-		func->device != SDIO_DEVICE_ID_AIC8801 &&
-		func->device != SDIO_DEVICE_ID_AIC8801_FUNC2 &&
-		func->vendor != SDIO_VENDOR_ID_AIC8800DC &&
-		func->device != SDIO_DEVICE_ID_AIC8800DC &&
-		func->vendor != SDIO_VENDOR_ID_AIC8800D80 &&
-		func->device != SDIO_DEVICE_ID_AIC8800D80 &&
-		func->device != SDIO_DEVICE_ID_AIC8800D80_FUNC2){
-			printk("VID:%x DID:%X \r\n", func->vendor, func->device);
-			aicbsp_load_fw_in_fdrv = true;
-    }
+	if (func->num == 1) {
+		if (aicbsp_matching_sdio_pair(data, message) ||
+		    (func->device != SDIO_DEVICE_ID_AIC8801 &&
+		     func->device != SDIO_DEVICE_ID_AIC8800DC &&
+		     func->device != SDIO_DEVICE_ID_AIC8800D80))
+			return -ENODEV;
+		/* Allow the existing firmware handoff to the function-1 driver. */
+		aicbsp_set_feature_chip(func->device == SDIO_DEVICE_ID_AIC8800D80 ?
+				       PRODUCT_ID_AIC8800D80 : PRODUCT_ID_AIC8801);
+		aicbsp_load_fw_in_fdrv = true;
+	} else if (func->num != 2 || !aicbsp_matching_sdio_pair(data, func)) {
+		return -ENODEV;
+	}
 
 	if (aicbsp_notify_semaphore)
 		up(aicbsp_notify_semaphore);
@@ -116,14 +147,20 @@ static struct sdio_driver aicbsp_dummy_sdmmc_driver = {
 
 static int aicbsp_reg_sdio_notify(void *semaphore)
 {
+	int ret;
+
 	aicbsp_notify_semaphore = semaphore;
-	return sdio_register_driver(&aicbsp_dummy_sdmmc_driver);
+	ret = sdio_register_driver(&aicbsp_dummy_sdmmc_driver);
+	if (ret)
+		aicbsp_notify_semaphore = NULL;
+	return ret;
 }
 
 static void aicbsp_unreg_sdio_notify(void)
 {
 	mdelay(15);
 	sdio_unregister_driver(&aicbsp_dummy_sdmmc_driver);
+	aicbsp_notify_semaphore = NULL;
 }
 
 static const char *aicbsp_subsys_name(int subsys)
@@ -156,6 +193,7 @@ int aicbsp_set_subsys(int subsys, int state)
 	int cur_power_map;
 	int pre_power_state;
 	int cur_power_state;
+	int ret;
 
 	mutex_lock(&aicbsp_power_lock);
 	aicbsp_load_fw_in_fdrv = false;
@@ -177,11 +215,21 @@ int aicbsp_set_subsys(int subsys, int state)
 				goto err0;
 			if (aicbsp_sdio_init())
 				goto err1;
-			if (aicbsp_driver_fw_init(aicbsp_sdiodev))
+			mutex_lock(&aicbsp_transport_lock);
+			if (!aicbsp_sdiodev) {
+				mutex_unlock(&aicbsp_transport_lock);
 				goto err2;
+			}
+			ret = aicbsp_driver_fw_init(aicbsp_sdiodev);
+			if (ret)
+				aicbsp_sdio_release(aicbsp_sdiodev);
 #ifndef CONFIG_FDRV_NO_REG_SDIO
-			aicbsp_sdio_release(aicbsp_sdiodev);
+			else
+				aicbsp_sdio_handoff(aicbsp_sdiodev);
 #endif
+			mutex_unlock(&aicbsp_transport_lock);
+			if (ret)
+				goto err2;
 
 #if defined CONFIG_PLATFORM_ROCKCHIP || defined CONFIG_PLATFORM_ROCKCHIP2
 #ifdef CONFIG_GPIO_WAKEUP
@@ -209,7 +257,6 @@ int aicbsp_set_subsys(int subsys, int state)
 	return cur_power_state;
 
 err2:
-	aicbsp_sdio_release(aicbsp_sdiodev);
 	aicbsp_sdio_exit();
 
 err1:
@@ -256,8 +303,8 @@ void *aicbsp_get_drvdata(void *args)
 }
 
 
-static int aicbsp_sdio_probe(struct sdio_func *func,
-	const struct sdio_device_id *id)
+static int aicbsp_sdio_probe_data(struct sdio_func *func,
+				 struct sdio_func *control)
 {
 	struct mmc_host *host;
 	struct aic_sdio_dev *sdiodev;
@@ -267,23 +314,6 @@ static int aicbsp_sdio_probe(struct sdio_func *func,
 	sdio_dbg("%s:%d vid:0x%04X  did:0x%04X\n", __func__, func->num,
 		func->vendor, func->device);
 
-	if(func->vendor != SDIO_VENDOR_ID_AIC8801 &&
-		func->device != SDIO_DEVICE_ID_AIC8801 &&
-		func->device != SDIO_DEVICE_ID_AIC8801_FUNC2 &&
-		func->vendor != SDIO_VENDOR_ID_AIC8800DC &&
-		func->device != SDIO_DEVICE_ID_AIC8800DC &&
-		func->vendor != SDIO_VENDOR_ID_AIC8800D80 &&
-		func->device != SDIO_DEVICE_ID_AIC8800D80 &&
-		func->device != SDIO_DEVICE_ID_AIC8800D80_FUNC2){
-		aicbsp_load_fw_in_fdrv = true;
-		return err;
-	}
-
-	if (func->num != 2) {
-		return err;
-	}
-
-	func = func->card->sdio_func[1 - 1]; //replace 2 with 1
 	host = func->card->host;
 	sdio_dbg("%s after replace:%d\n", __func__, func->num);
 
@@ -300,11 +330,16 @@ static int aicbsp_sdio_probe(struct sdio_func *func,
 		kfree(bus_if);
 		return -ENOMEM;
 	}
-    aicbsp_sdiodev = sdiodev;
-
 	err = aicwf_sdio_chipmatch(sdiodev, func->vendor, func->device);
+	if (err) {
+		err = -ENODEV;
+		goto free_devices;
+	}
 
+	/* Feature queries also run during func_init, before probe is published. */
+	aicbsp_set_feature_chip(sdiodev->chipid);
 	sdiodev->func = func;
+	sdiodev->bsp_func = control;
 	if(sdiodev->chipid == PRODUCT_ID_AIC8800DC || sdiodev->chipid == PRODUCT_ID_AIC8800DW){
 		sdiodev->func_msg = func->card->sdio_func[1];
 	}
@@ -327,59 +362,102 @@ static int aicbsp_sdio_probe(struct sdio_func *func,
 		goto fail;
 	}
 
-	if (aicwf_sdio_bus_init(sdiodev) == NULL) {
-		sdio_err("sdio bus init err\r\n");
+	aicbsp_platform_init(sdiodev);
+	if (!aicwf_sdio_bus_init(sdiodev)) {
+		sdio_err("sdio bus init err\n");
+		if (sdiodev->cmd_mgr.state != RWNX_CMD_MGR_STATE_DEINIT)
+			rwnx_cmd_mgr_deinit(&sdiodev->cmd_mgr);
+		err = -EIO;
 		goto fail;
 	}
-	host->caps |= MMC_CAP_NONREMOVABLE;
-	aicbsp_platform_init(sdiodev);
 
+	sdiodev->added_nonremovable = !(host->caps & MMC_CAP_NONREMOVABLE);
+	host->caps |= MMC_CAP_NONREMOVABLE;
+	get_device(&func->dev);
+	aicbsp_sdiodev = sdiodev;
 	return 0;
+
 fail:
 	aicwf_sdio_func_deinit(sdiodev);
+	if (sdiodev->func_msg)
+		dev_set_drvdata(&sdiodev->func_msg->dev, NULL);
 	dev_set_drvdata(&func->dev, NULL);
+free_devices:
 	kfree(sdiodev);
 	kfree(bus_if);
 	return err;
 }
 
+static int aicbsp_sdio_probe(struct sdio_func *func,
+			     const struct sdio_device_id *id)
+{
+	struct sdio_func *data = func->card->sdio_func[0];
+	int ret = -EBUSY;
+
+	if (func->num != 2 || !aicbsp_matching_sdio_pair(data, func))
+		return -ENODEV;
+
+	mutex_lock(&aicbsp_transport_lock);
+	device_lock(&data->dev);
+	if (!aicbsp_sdiodev && !dev_get_drvdata(&data->dev))
+		ret = aicbsp_sdio_probe_data(data, func);
+	device_unlock(&data->dev);
+	mutex_unlock(&aicbsp_transport_lock);
+	return ret;
+}
+
+#ifndef CONFIG_FDRV_NO_REG_SDIO
+static void aicbsp_sdio_handoff(struct aic_sdio_dev *sdiodev)
+{
+	struct sdio_func *data = sdiodev->func;
+
+	device_lock(&data->dev);
+	aicwf_sdio_release(sdiodev);
+	if (sdiodev->added_nonremovable) {
+		data->card->host->caps &= ~MMC_CAP_NONREMOVABLE;
+		sdiodev->added_nonremovable = false;
+	}
+	if (sdiodev->func_msg)
+		dev_set_drvdata(&sdiodev->func_msg->dev, NULL);
+	dev_set_drvdata(&data->dev, NULL);
+	/* Leave the data function enabled so the downloaded firmware can run. */
+	sdiodev->transport_released = true;
+	device_unlock(&data->dev);
+}
+#endif
+
 static void aicbsp_sdio_remove(struct sdio_func *func)
 {
-	struct mmc_host *host;
-	struct aicwf_bus *bus_if = NULL;
-	struct aic_sdio_dev *sdiodev = NULL;
+	struct aic_sdio_dev *sdiodev;
 
-	sdio_dbg("%s\n", __func__);
-	if (aicbsp_sdiodev == NULL) {
-		sdio_dbg("%s: allready unregister\n", __func__);
-		return;
+	mutex_lock(&aicbsp_transport_lock);
+	sdiodev = aicbsp_sdiodev;
+	if (!sdiodev || func != sdiodev->bsp_func)
+		goto unlock;
+
+	if (!sdiodev->transport_released) {
+		device_lock(&sdiodev->func->dev);
+		aicwf_sdio_release(sdiodev);
+		aicwf_sdio_func_deinit(sdiodev);
+		if (sdiodev->added_nonremovable)
+			func->card->host->caps &= ~MMC_CAP_NONREMOVABLE;
+		if (sdiodev->func_msg)
+			dev_set_drvdata(&sdiodev->func_msg->dev, NULL);
+		dev_set_drvdata(&sdiodev->func->dev, NULL);
+		device_unlock(&sdiodev->func->dev);
+	} else if (sdiodev->func_msg) {
+		/* The BSP may still own the message function on DC/DW. */
+		sdio_claim_host(func);
+		sdio_disable_func(func);
+		sdio_release_host(func);
 	}
 
-    bus_if = aicbsp_get_drvdata(&func->dev);
-
-	if (!bus_if) {
-        AICWFDBG(LOGERROR, "%s bus_if is NULL \r\n", __func__);
-		return;
-	}
-
-	func = aicbsp_sdiodev->func;
-	host = func->card->host;
-	host->caps &= ~MMC_CAP_NONREMOVABLE;
-
-	sdiodev = bus_if->bus_priv.sdio;
-	if (!sdiodev) {
-        AICWFDBG(LOGERROR, "%s sdiodev is NULL \r\n", __func__);
-		return;
-	}
-
-	aicwf_sdio_release(sdiodev);
-	aicwf_sdio_func_deinit(sdiodev);
-
-	dev_set_drvdata(&sdiodev->func->dev, NULL);
-	kfree(sdiodev);
-	kfree(bus_if);
 	aicbsp_sdiodev = NULL;
-	sdio_dbg("%s done\n", __func__);
+	put_device(&sdiodev->func->dev);
+	kfree(sdiodev->bus_if);
+	kfree(sdiodev);
+unlock:
+	mutex_unlock(&aicbsp_transport_lock);
 }
 
 static int aicbsp_sdio_suspend(struct device *dev)
@@ -447,7 +525,12 @@ static int aicbsp_sdio_resume(struct device *dev)
 }
 
 static const struct sdio_device_id aicbsp_sdmmc_ids[] = {
-	{SDIO_DEVICE_CLASS(SDIO_CLASS_WLAN)},
+	{SDIO_DEVICE(SDIO_VENDOR_ID_AIC8801, SDIO_DEVICE_ID_AIC8801)},
+	{SDIO_DEVICE(SDIO_VENDOR_ID_AIC8801, SDIO_DEVICE_ID_AIC8801_FUNC2)},
+	{SDIO_DEVICE(SDIO_VENDOR_ID_AIC8800DC, SDIO_DEVICE_ID_AIC8800DC)},
+	{SDIO_DEVICE(SDIO_VENDOR_ID_AIC8800DC, SDIO_DEVICE_ID_AIC8800DC_FUNC2)},
+	{SDIO_DEVICE(SDIO_VENDOR_ID_AIC8800D80, SDIO_DEVICE_ID_AIC8800D80)},
+	{SDIO_DEVICE(SDIO_VENDOR_ID_AIC8800D80, SDIO_DEVICE_ID_AIC8800D80_FUNC2)},
 	{ },
 };
 
@@ -464,6 +547,7 @@ static struct sdio_driver aicbsp_sdio_driver = {
 	.id_table = aicbsp_sdmmc_ids,
 	.drv = {
 		.pm = &aicbsp_sdio_pm_ops,
+		.probe_type = PROBE_FORCE_SYNCHRONOUS,
 	},
 };
 
@@ -570,10 +654,14 @@ static void aicbsp_platform_power_off(void)
 
 int aicbsp_sdio_init(void)
 {
-	if (sdio_register_driver(&aicbsp_sdio_driver)) {
-		return -1;
-	} else {
-		//may add mmc_rescan here
+	int ret;
+
+	ret = sdio_register_driver(&aicbsp_sdio_driver);
+	if (ret)
+		return ret;
+	if (!READ_ONCE(aicbsp_sdiodev)) {
+		sdio_unregister_driver(&aicbsp_sdio_driver);
+		return -ENODEV;
 	}
 	return 0;
 }
@@ -1402,7 +1490,7 @@ static void aicwf_sdio_enq_rxpkt(struct aic_sdio_dev *sdiodev, struct sk_buff *p
 void aicwf_sdio_hal_irqhandler(struct sdio_func *func)
 {
 	struct aicwf_bus *bus_if = dev_get_drvdata(&func->dev);
-	struct aic_sdio_dev *sdiodev = bus_if->bus_priv.sdio;
+	struct aic_sdio_dev *sdiodev;
 	u8 intstatus = 0;
 	u8 byte_len = 0;
 	struct sk_buff *pkt = NULL;
@@ -1410,12 +1498,16 @@ void aicwf_sdio_hal_irqhandler(struct sdio_func *func)
 
     //AICWFDBG(LOGDEBUG,"%s bsp enter \r\n", __func__);
 
-    if(aicbsp_sdiodev->sdio_hal_irqhandler){
-        aicbsp_sdiodev->sdio_hal_irqhandler(func);
-        return;
-    }
+	if (!bus_if)
+		return;
 
-	if (!bus_if || bus_if->state == BUS_DOWN_ST) {
+	sdiodev = bus_if->bus_priv.sdio;
+	if (sdiodev->sdio_hal_irqhandler) {
+		sdiodev->sdio_hal_irqhandler(func);
+		return;
+	}
+
+	if (bus_if->state == BUS_DOWN_ST) {
 		sdio_err("bus err\n");
 		return;
 	}
@@ -1605,7 +1697,7 @@ void aicwf_sdio_release(struct aic_sdio_dev *sdiodev)
 
 	sdio_dbg("%s\n", __func__);
 
-	bus_if = aicbsp_get_drvdata(sdiodev->dev);
+	bus_if = sdiodev->bus_if;
 	bus_if->state = BUS_DOWN_ST;
 
 	sdio_claim_host(sdiodev->func);
@@ -1877,14 +1969,16 @@ void *aicwf_sdio_bus_init(struct aic_sdio_dev *sdiodev)
 	rx_priv = aicwf_rx_init(sdiodev);
 	if (!rx_priv) {
 		sdio_err("rx init fail\n");
-		goto fail;
+		return NULL;
 	}
 	sdiodev->rx_priv = rx_priv;
 
 	tx_priv = aicwf_tx_init(sdiodev);
 	if (!tx_priv) {
 		sdio_err("tx init fail\n");
-		goto fail;
+		aicwf_rx_deinit(sdiodev->rx_priv);
+		sdiodev->rx_priv = NULL;
+		return NULL;
 	}
 	sdiodev->tx_priv = tx_priv;
 	aicwf_frame_queue_init(&tx_priv->txq, 8, TXQLEN);

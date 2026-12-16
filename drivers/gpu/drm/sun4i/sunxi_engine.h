@@ -21,6 +21,14 @@ struct sunxi_engine;
  */
 struct sunxi_engine_ops {
 	/**
+	 * @flush_event:
+	 *
+	 * Keep the page-flip event in the atomic state until commit has
+	 * waited for the register update. Older engines arm it at begin.
+	 */
+	bool flush_event;
+
+	/**
 	 * @atomic_begin:
 	 *
 	 * This callback allows to prepare our engine for an atomic
@@ -60,6 +68,14 @@ struct sunxi_engine_ops {
 	 * This function is optional.
 	 */
 	void (*commit)(struct sunxi_engine *engine);
+
+	/**
+	 * @stop:
+	 *
+	 * Optional final scanout shutdown before the DRM core releases
+	 * framebuffer objects and destroys the mode configuration.
+	 */
+	void (*stop)(struct sunxi_engine *engine);
 
 	/**
 	 * @layers_init:

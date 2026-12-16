@@ -19,6 +19,7 @@
 
 #define SUN4I_TCON_GCTL_REG			0x0
 #define SUN4I_TCON_GCTL_TCON_ENABLE			BIT(31)
+#define SUN4I_TCON_GCTL_PAD_SEL				BIT(1)
 #define SUN4I_TCON_GCTL_IOMAP_MASK			BIT(0)
 #define SUN4I_TCON_GCTL_IOMAP_TCON1			(1 << 0)
 #define SUN4I_TCON_GCTL_IOMAP_TCON0			(0 << 0)
@@ -229,6 +230,12 @@
 #define SUN4I_TCON1_FILL_BEG2_REG		0x31c
 #define SUN4I_TCON1_FILL_END2_REG		0x320
 #define SUN4I_TCON1_FILL_DATA2_REG		0x324
+#define SUN4I_TCON1_DATA_IO_POL0_REG		0x330
+#define SUN4I_TCON1_DATA_IO_POL1_REG		0x334
+#define SUN4I_TCON1_DATA_IO_TRI0_REG		0x338
+#define SUN4I_TCON1_DATA_IO_TRI1_REG		0x33c
+#define SUN4I_TCON1_PIXEL_DEPTH_REG		0x340
+#define SUN4I_TCON1_PIXEL_DEPTH_8BIT		0
 #define SUN4I_TCON1_GAMMA_TABLE_REG		0x400
 
 #define SUN4I_TCON_MAX_CHANNELS		2
@@ -243,6 +250,10 @@ struct sun4i_tcon_quirks {
 	bool    needs_edp_reset; /* a80 edp reset needed for tcon0 access */
 	bool	supports_lvds;   /* Does the TCON support an LVDS output? */
 	bool	polarity_in_ch0; /* some tcon1 channels have polarity bits in tcon0 pol register */
+	bool	hdmi_pad;	/* h616 has to enable pad for HDMI */
+	bool	basic1_vtotal; /* sun60i tcon-tv stores extended vtotal in BASIC1 */
+	bool	has_power_domain;
+	bool	has_pixel_depth; /* sun60i tcon-tv has data io pol/tri and pixel depth regs */
 	u8	dclk_min_div;	/* minimum divider for TCON0 DCLK */
 
 	/* callback to handle tcon muxing options */
@@ -256,6 +267,9 @@ struct sun4i_tcon {
 	struct device			*dev;
 	struct drm_device		*drm;
 	struct regmap			*regs;
+	bool				bus_clock_enabled;
+	bool				bus_irq_disabled;
+	int				irq;
 
 	/* Main bus clock */
 	struct clk			*clk;
@@ -292,7 +306,7 @@ struct drm_bridge *sun4i_tcon_find_bridge(struct device_node *node);
 struct drm_panel *sun4i_tcon_find_panel(struct device_node *node);
 
 void sun4i_tcon_enable_vblank(struct sun4i_tcon *tcon, bool enable);
-void sun4i_tcon_mode_set(struct sun4i_tcon *tcon,
+int sun4i_tcon_mode_set(struct sun4i_tcon *tcon,
 			 const struct drm_encoder *encoder,
 			 const struct drm_display_mode *mode);
 void sun4i_tcon_set_status(struct sun4i_tcon *crtc,

@@ -16,6 +16,7 @@
 #include <linux/pm_runtime.h>
 
 #include <media/videobuf2-dma-contig.h>
+#include <media/videobuf2-vmalloc.h>
 #include <media/v4l2-device.h>
 #include <media/v4l2-ioctl.h>
 #include <media/v4l2-event.h>
@@ -463,10 +464,26 @@ static int cedrus_buf_prepare(struct vb2_buffer *vb)
 	 * (for OUTPUT buffers, if userspace passes 0 bytesused, v4l2-core sets
 	 * it to buffer length).
 	 */
-	if (V4L2_TYPE_IS_CAPTURE(vq->type))
+	if (V4L2_TYPE_IS_CAPTURE(vq->type)) {
 		vb2_set_plane_payload(vb, 0, pix_fmt->sizeimage);
+		if (ctx->a733_dma)
+			return cedrus_a733_capture_prepare(ctx, vb);
+	}
 
 	return 0;
+}
+
+static void cedrus_buf_finish(struct vb2_buffer *vb)
+{
+	struct vb2_queue *vq = vb->vb2_queue;
+	struct cedrus_ctx *ctx = vb2_get_drv_priv(vq);
+
+	if (!ctx->a733_dma || !V4L2_TYPE_IS_CAPTURE(vq->type) || vb->state != VB2_BUF_STATE_DONE)
+		return;
+	if (!READ_ONCE(ctx->dev->a733_online) || cedrus_a733_capture_publish(ctx, vb)) {
+		vb->state = VB2_BUF_STATE_ERROR;
+		vb2_set_plane_payload(vb, 0, 0);
+	}
 }
 
 static int cedrus_start_streaming(struct vb2_queue *vq, unsigned int count)
@@ -500,16 +517,23 @@ static int cedrus_start_streaming(struct vb2_queue *vq, unsigned int count)
 		ret = pm_runtime_resume_and_get(dev->dev);
 		if (ret < 0)
 			goto err_cleanup;
+		if (dev->a733) {
+			ret = cedrus_a733_input_alloc(ctx);
+			if (ret)
+				goto err_pm;
+		}
 
 		if (dev->dec_ops[ctx->current_codec]->start) {
 			ret = dev->dec_ops[ctx->current_codec]->start(ctx);
 			if (ret)
-				goto err_pm;
+				goto err_input;
 		}
 	}
 
 	return 0;
 
+err_input:
+	cedrus_a733_input_free(ctx);
 err_pm:
 	pm_runtime_put(dev->dev);
 err_cleanup:
@@ -526,6 +550,8 @@ static void cedrus_stop_streaming(struct vb2_queue *vq)
 	if (V4L2_TYPE_IS_OUTPUT(vq->type)) {
 		if (dev->dec_ops[ctx->current_codec]->stop)
 			dev->dec_ops[ctx->current_codec]->stop(ctx);
+		cedrus_a733_workspace_cleanup(ctx);
+		cedrus_a733_input_free(ctx);
 
 		pm_runtime_put(dev->dev);
 	}
@@ -551,6 +577,7 @@ static void cedrus_buf_request_complete(struct vb2_buffer *vb)
 static struct vb2_ops cedrus_qops = {
 	.queue_setup		= cedrus_queue_setup,
 	.buf_prepare		= cedrus_buf_prepare,
+	.buf_finish		= cedrus_buf_finish,
 	.buf_queue		= cedrus_buf_queue,
 	.buf_out_validate	= cedrus_buf_out_validate,
 	.buf_request_complete	= cedrus_buf_request_complete,
@@ -571,7 +598,7 @@ int cedrus_queue_init(void *priv, struct vb2_queue *src_vq,
 	src_vq->drv_priv = ctx;
 	src_vq->buf_struct_size = sizeof(struct cedrus_buffer);
 	src_vq->ops = &cedrus_qops;
-	src_vq->mem_ops = &vb2_dma_contig_memops;
+	src_vq->mem_ops = ctx->dev->a733 ? &vb2_vmalloc_memops : &vb2_dma_contig_memops;
 	src_vq->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_COPY;
 	src_vq->lock = &ctx->dev->dev_mutex;
 	src_vq->dev = ctx->dev->dev;
@@ -587,7 +614,7 @@ int cedrus_queue_init(void *priv, struct vb2_queue *src_vq,
 	dst_vq->drv_priv = ctx;
 	dst_vq->buf_struct_size = sizeof(struct cedrus_buffer);
 	dst_vq->ops = &cedrus_qops;
-	dst_vq->mem_ops = &vb2_dma_contig_memops;
+	dst_vq->mem_ops = ctx->dev->a733 ? &vb2_vmalloc_memops : &vb2_dma_contig_memops;
 	dst_vq->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_COPY;
 	dst_vq->lock = &ctx->dev->dev_mutex;
 	dst_vq->dev = ctx->dev->dev;

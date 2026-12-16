@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
+/dts-v1/;
+/plugin/;
+
+/* Apply with the UFS overlay when R1133 populates the device VCCQ2 rail. */
+&ufs {
+	vccq2-supply = <&reg_dcdc8>;
+};

@@ -42,6 +42,7 @@
 #include "rwnx_version.h"
 #include "rwnx_main.h"
 #include "aicwf_txrxif.h"
+#include "rwnx_rx.h"
 #ifdef AICWF_SDIO_SUPPORT
 #include "aicwf_sdio.h"
 #endif
@@ -4286,29 +4287,41 @@ void apm_staloss_work_process(struct work_struct *work)
 	struct aicwf_rx_priv *rx_priv;
 #endif
 	struct rwnx_vif *rwnx_vif;
-    bool_l found = false;
-	const u8 *mac = rwnx_hw->sta_mac_addr;
+	bool found = false;
+	u8 mac[ETH_ALEN], vif_idx;
 
 	RWNX_DBG(RWNX_FN_ENTRY_STR);
 
-    // Look for VIF entry
-    list_for_each_entry(rwnx_vif, &rwnx_hw->vifs, list) {
-        if (rwnx_vif->vif_index == rwnx_hw->apm_vif_idx) {
-            found = true;
-            break;
-        }
-    }
+	/*
+	 * Keep the VIF registered and serialize with cfg80211 station
+	 * operations until the firmware command and local cleanup finish.
+	 * The full-device teardown drains this work before taking RTNL.
+	 */
+	rtnl_lock();
+	wiphy_lock(rwnx_hw->wiphy);
+	spin_lock_bh(&rwnx_hw->apm_staloss_lock);
+	if (!rwnx_hw->apmStaloss_wq) {
+		spin_unlock_bh(&rwnx_hw->apm_staloss_lock);
+		goto unlock;
+	}
+	memcpy(mac, rwnx_hw->sta_mac_addr, sizeof(mac));
+	vif_idx = rwnx_hw->apm_vif_idx;
+	spin_unlock_bh(&rwnx_hw->apm_staloss_lock);
 
-    printk("apm vif idx=%d, found=%d, mac addr=%pM\n", rwnx_hw->apm_vif_idx, found, mac);
-    if (!found || !rwnx_vif || (RWNX_VIF_TYPE(rwnx_vif) != NL80211_IFTYPE_AP && RWNX_VIF_TYPE(rwnx_vif) != NL80211_IFTYPE_P2P_GO))
-    {
-        return;
-    }
+	if (vif_idx >= ARRAY_SIZE(rwnx_hw->vif_table))
+		goto unlock;
 
-	found = false;
 	spin_lock_bh(&rwnx_hw->cb_lock);
+	rwnx_vif = rwnx_hw->vif_table[vif_idx];
+	if (!rwnx_vif || !rwnx_vif->up || !rwnx_vif->ndev ||
+	    (RWNX_VIF_TYPE(rwnx_vif) != NL80211_IFTYPE_AP &&
+	     RWNX_VIF_TYPE(rwnx_vif) != NL80211_IFTYPE_P2P_GO)) {
+		spin_unlock_bh(&rwnx_hw->cb_lock);
+		goto unlock;
+	}
+
 	list_for_each_entry_safe(cur, tmp, &rwnx_vif->ap.sta_list, list) {
-		if ((mac) && (!memcmp(cur->mac_addr, mac, ETH_ALEN))) {
+		if (!memcmp(cur->mac_addr, mac, ETH_ALEN)) {
 			found = true;
 			break;
 		}
@@ -4322,10 +4335,11 @@ void apm_staloss_work_process(struct work_struct *work)
 
 	if(found) {
 		netdev_info(rwnx_vif->ndev, "Del sta %d (%pM)", cur->sta_idx, cur->mac_addr);
-		if (cur->vif_idx != cur->vlan_idx) {
+		if (cur->vif_idx != cur->vlan_idx &&
+		    cur->vlan_idx < ARRAY_SIZE(rwnx_hw->vif_table)) {
 			struct rwnx_vif *vlan_vif;
 			vlan_vif = rwnx_hw->vif_table[cur->vlan_idx];
-			if (vlan_vif->up) {
+			if (vlan_vif && vlan_vif->up) {
 				if ((RWNX_VIF_TYPE(vlan_vif) == NL80211_IFTYPE_AP_VLAN) &&
 					(vlan_vif->use_4addr)) {
 					vlan_vif->ap_vlan.sta_4a = NULL;
@@ -4364,7 +4378,7 @@ void apm_staloss_work_process(struct work_struct *work)
 		rwnx_txq_sta_deinit(rwnx_hw, cur);
 		error = rwnx_send_me_sta_del(rwnx_hw, cur->sta_idx, false);
 		if ((error != 0) && (error != -EPIPE))
-			return;
+			goto unlock;
 
 #ifdef CONFIG_RWNX_BFMER
 		// Disable Beamformer if supported
@@ -4377,11 +4391,29 @@ void apm_staloss_work_process(struct work_struct *work)
 #endif
 	}else {
 		printk("sta not found: %pM\n", mac);
-		return;
+		goto unlock;
 	}
 
 	rwnx_update_mesh_power_mode(rwnx_vif);
+
+unlock:
+	wiphy_unlock(rwnx_hw->wiphy);
+	rtnl_unlock();
 }
+
+static void rwnx_stop_apm_staloss(struct rwnx_hw *rwnx_hw)
+{
+	struct workqueue_struct *workqueue;
+
+	spin_lock_bh(&rwnx_hw->apm_staloss_lock);
+	workqueue = rwnx_hw->apmStaloss_wq;
+	rwnx_hw->apmStaloss_wq = NULL;
+	spin_unlock_bh(&rwnx_hw->apm_staloss_lock);
+
+	if (workqueue)
+		destroy_workqueue(workqueue);
+}
+
 
 
 void apm_probe_sta_work_process(struct work_struct *work)
@@ -6510,6 +6542,16 @@ static void rwnx_wdev_unregister(struct rwnx_hw *rwnx_hw)
 	struct rwnx_vif *rwnx_vif, *tmp;
 
 	rtnl_lock();
+#ifdef AICWF_SDIO_SUPPORT
+	/* Close still needs firmware confirmations. Stop DMA-facing workers
+	 * before any VIF that those workers can access is unregistered.
+	 */
+	list_for_each_entry(rwnx_vif, &rwnx_hw->vifs, list) {
+		if (rwnx_vif->ndev && netif_running(rwnx_vif->ndev))
+			dev_close(rwnx_vif->ndev);
+	}
+	aicwf_sdio_quiesce(rwnx_hw->sdiodev);
+#endif
 	list_for_each_entry_safe(rwnx_vif, tmp, &rwnx_hw->vifs, list) {
 		rwnx_cfg80211_del_iface(rwnx_hw->wiphy, &rwnx_vif->wdev);
 	}
@@ -6771,6 +6813,9 @@ int rwnx_cfg80211_init(struct rwnx_plat *rwnx_plat, void **platform_data)
 	}
 
 	rwnx_hw = wiphy_priv(wiphy);
+	INIT_LIST_HEAD(&rwnx_hw->vifs);
+	rwnx_rx_defrag_init(rwnx_hw);
+	spin_lock_init(&rwnx_hw->apm_staloss_lock);
 	rwnx_hw->wiphy = wiphy;
 	rwnx_hw->plat = rwnx_plat;
 	rwnx_hw->dev = rwnx_platform_get_dev(rwnx_plat);
@@ -6790,8 +6835,10 @@ int rwnx_cfg80211_init(struct rwnx_plat *rwnx_plat, void **platform_data)
     rwnx_hw->is_sched_scan = false;
 #endif//CONFIG_SCHED_SCAN
 
-    aicwf_wakeup_lock_init(rwnx_hw);
-	rwnx_init_aic(rwnx_hw);
+	aicwf_wakeup_lock_init(rwnx_hw);
+	ret = rwnx_init_aic(rwnx_hw);
+	if (ret)
+		goto err_cache;
 	/* set device pointer for wiphy */
 	set_wiphy_dev(wiphy, rwnx_hw->dev);
 
@@ -6843,9 +6890,6 @@ int rwnx_cfg80211_init(struct rwnx_plat *rwnx_plat, void **platform_data)
 	/* Cookie can not be 0 */
 	rwnx_hw->roc_cookie_cnt = 1;
 
-	INIT_LIST_HEAD(&rwnx_hw->vifs);
-	INIT_LIST_HEAD(&rwnx_hw->defrag_list);
-	spin_lock_init(&rwnx_hw->defrag_lock);
 	mutex_init(&rwnx_hw->mutex);
 	mutex_init(&rwnx_hw->dbgdump_elem.mutex);
 	spin_lock_init(&rwnx_hw->tx_lock);
@@ -6861,6 +6905,13 @@ int rwnx_cfg80211_init(struct rwnx_plat *rwnx_plat, void **platform_data)
 	wiphy->mgmt_stypes = rwnx_default_mgmt_stypes;
 	rwnx_hw->fwlog_en = feature.fwlog_en;
 
+
+#ifdef AICWF_SDIO_SUPPORT
+	/* Firmware events can arrive as soon as the SDIO IRQ is unmasked. */
+	ret = aicwf_bus_start(rwnx_hw->sdiodev->bus_if);
+	if (ret)
+		goto err_cache;
+#endif
 
 	//init ic system
 	if((ret = rwnx_ic_system_init(rwnx_hw))){
@@ -7126,6 +7177,8 @@ int rwnx_cfg80211_init(struct rwnx_plat *rwnx_plat, void **platform_data)
 	return 0;
 
 err_add_interface:
+	rwnx_stop_apm_staloss(rwnx_hw);
+	rwnx_wdev_unregister(rwnx_hw);
 #ifdef CONFIG_DEBUG_FS
 	rwnx_dbgfs_unregister(rwnx_hw);
 err_debugfs:
@@ -7133,13 +7186,17 @@ err_debugfs:
 	wiphy_unregister(rwnx_hw->wiphy);
 err_register_wiphy:
 err_lmac_reqs:
-	printk("err_lmac_reqs\n");
+	rwnx_stop_apm_staloss(rwnx_hw);
 	rwnx_platform_off(rwnx_hw, NULL);
-//err_platon:
-//err_config:
-	kmem_cache_destroy(rwnx_hw->sw_txhdr_cache);
 err_cache:
-    aicwf_wakeup_lock_deinit(rwnx_hw);
+	rwnx_stop_apm_staloss(rwnx_hw);
+#ifdef AICWF_SDIO_SUPPORT
+	aicwf_sdio_quiesce(rwnx_hw->sdiodev);
+#endif
+	rwnx_rx_defrag_stop(rwnx_hw);
+	if (rwnx_hw->sw_txhdr_cache)
+		kmem_cache_destroy(rwnx_hw->sw_txhdr_cache);
+	aicwf_wakeup_lock_deinit(rwnx_hw);
 	wiphy_free(wiphy);
 err_out:
 	return ret;
@@ -7151,9 +7208,11 @@ err_out:
 void rwnx_cfg80211_deinit(struct rwnx_hw *rwnx_hw)
 {
 	struct mm_set_stack_start_cfm set_start_cfm;
-	struct defrag_ctrl_info *defrag_ctrl = NULL;
 
 	RWNX_DBG(RWNX_FN_ENTRY_STR);
+
+	/* The station-loss worker uses VIFs and can send firmware commands. */
+	rwnx_stop_apm_staloss(rwnx_hw);
 
 #ifdef AICWF_USB_SUPPORT
 	if (rwnx_hw->usbdev->bus_if->state != BUS_DOWN_ST)
@@ -7163,24 +7222,12 @@ void rwnx_cfg80211_deinit(struct rwnx_hw *rwnx_hw)
 		rwnx_send_set_stack_start_req(rwnx_hw, 0, 0, 0, 0, &set_start_cfm);
 
 	rwnx_hw->fwlog_en = 0;
-	spin_lock_bh(&rwnx_hw->defrag_lock);
-	if (!list_empty(&rwnx_hw->defrag_list)) {
-		list_for_each_entry(defrag_ctrl, &rwnx_hw->defrag_list, list) {
-			list_del_init(&defrag_ctrl->list);
-			if (timer_pending(&defrag_ctrl->defrag_timer))
-				del_timer_sync(&defrag_ctrl->defrag_timer);
-			dev_kfree_skb(defrag_ctrl->skb);
-			kfree(defrag_ctrl);
-		}
-	}
-	spin_unlock_bh(&rwnx_hw->defrag_lock);
 #ifdef CONFIG_DEBUG_FS
 	rwnx_dbgfs_unregister(rwnx_hw);
 #endif
-	flush_workqueue(rwnx_hw->apmStaloss_wq);
-	destroy_workqueue(rwnx_hw->apmStaloss_wq);
 
 	rwnx_wdev_unregister(rwnx_hw);
+	rwnx_rx_defrag_stop(rwnx_hw);
 	wiphy_unregister(rwnx_hw->wiphy);
 	rwnx_radar_detection_deinit(&rwnx_hw->radar);
 	rwnx_platform_off(rwnx_hw, NULL);

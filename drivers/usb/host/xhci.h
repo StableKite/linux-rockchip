@@ -1497,6 +1497,9 @@ struct xhci_port {
 	int			hcd_portnum;
 	struct xhci_hub		*rhub;
 	struct xhci_port_cap	*port_cap;
+	u32			cleared_change_bits;
+	bool			last_connected;
+	bool			connection_change;
 	unsigned int		lpm_incapable:1;
 };
 
@@ -1515,6 +1518,7 @@ struct xhci_hub {
 struct xhci_hcd {
 	struct usb_hcd *main_hcd;
 	struct usb_hcd *shared_hcd;
+	int (*post_setup_reset)(struct usb_hcd *hcd);
 	/* glue to PCI and HCD framework */
 	struct xhci_cap_regs __iomem *cap_regs;
 	struct xhci_op_regs __iomem *op_regs;
@@ -1665,6 +1669,7 @@ struct xhci_hcd {
 #define XHCI_CDNS_SCTX_QUIRK	BIT_ULL(48)
 #define XHCI_LIMIT_ENDPOINT_INTERVAL_9 BIT_ULL(49)
 #define XHCI_U2_BROKEN_SUSPEND	BIT_ULL(50)
+#define XHCI_A733_PORT_CHANGE	BIT_ULL(51)
 
 	unsigned int		num_active_eps;
 	unsigned int		limit_active_eps;

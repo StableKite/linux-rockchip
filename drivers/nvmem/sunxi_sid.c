@@ -29,6 +29,8 @@
 struct sunxi_sid_cfg {
 	u32	value_offset;
 	u32	size;
+	const struct nvmem_keepout *keepout;
+	unsigned int nkeepout;
 	bool	need_register_readout;
 };
 
@@ -147,7 +149,8 @@ static int sunxi_sid_probe(struct platform_device *pdev)
 	if (IS_ERR(sid->base))
 		return PTR_ERR(sid->base);
 
-	size = cfg->size;
+	/* Keep direct entropy collection within the first readable range. */
+	size = cfg->nkeepout ? cfg->keepout[0].start : cfg->size;
 
 	nvmem_cfg = devm_kzalloc(dev, sizeof(*nvmem_cfg), GFP_KERNEL);
 	if (!nvmem_cfg)
@@ -158,6 +161,8 @@ static int sunxi_sid_probe(struct platform_device *pdev)
 	nvmem_cfg->type = NVMEM_TYPE_OTP;
 	nvmem_cfg->read_only = true;
 	nvmem_cfg->size = cfg->size;
+	nvmem_cfg->keepout = cfg->keepout;
+	nvmem_cfg->nkeepout = cfg->nkeepout;
 	nvmem_cfg->word_size = 1;
 	nvmem_cfg->stride = 4;
 	nvmem_cfg->priv = sid;
@@ -213,6 +218,18 @@ static const struct sunxi_sid_cfg sun50i_h6_cfg = {
 	.size = 0x200,
 };
 
+/* Preserve the gap between the existing window and the UFS calibration. */
+static const struct nvmem_keepout sun60i_a733_keepout[] = {
+	{ .start = 0x50, .end = 0x60 },
+};
+
+static const struct sunxi_sid_cfg sun60i_a733_cfg = {
+	.value_offset = 0x200,
+	.size = 0x68,
+	.keepout = sun60i_a733_keepout,
+	.nkeepout = ARRAY_SIZE(sun60i_a733_keepout),
+};
+
 static const struct of_device_id sunxi_sid_of_match[] = {
 	{ .compatible = "allwinner,sun4i-a10-sid", .data = &sun4i_a10_cfg },
 	{ .compatible = "allwinner,sun7i-a20-sid", .data = &sun7i_a20_cfg },
@@ -222,6 +239,7 @@ static const struct of_device_id sunxi_sid_of_match[] = {
 	{ .compatible = "allwinner,sun50i-a64-sid", .data = &sun50i_a64_cfg },
 	{ .compatible = "allwinner,sun50i-h5-sid", .data = &sun50i_a64_cfg },
 	{ .compatible = "allwinner,sun50i-h6-sid", .data = &sun50i_h6_cfg },
+	{ .compatible = "allwinner,sun60i-a733-sid", .data = &sun60i_a733_cfg },
 	{/* sentinel */},
 };
 MODULE_DEVICE_TABLE(of, sunxi_sid_of_match);

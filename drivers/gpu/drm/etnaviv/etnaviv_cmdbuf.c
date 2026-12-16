@@ -83,14 +83,14 @@ void etnaviv_cmdbuf_suballoc_destroy(struct etnaviv_cmdbuf_suballoc *suballoc)
 }
 
 int etnaviv_cmdbuf_init(struct etnaviv_cmdbuf_suballoc *suballoc,
-			struct etnaviv_cmdbuf *cmdbuf, u32 size)
+			struct etnaviv_cmdbuf *cmdbuf, u32 size, u32 trailer)
 {
 	int granule_offs, order, ret;
 
-	cmdbuf->suballoc = suballoc;
-	cmdbuf->size = size;
+	if (!size || size > SUBALLOC_SIZE || trailer > SUBALLOC_SIZE - size)
+		return -EINVAL;
 
-	order = order_base_2(ALIGN(size, SUBALLOC_GRANULE) / SUBALLOC_GRANULE);
+	order = order_base_2(ALIGN(size + trailer, SUBALLOC_GRANULE) / SUBALLOC_GRANULE);
 retry:
 	mutex_lock(&suballoc->lock);
 	granule_offs = bitmap_find_free_region(suballoc->granule_map,
@@ -106,11 +106,16 @@ retry:
 				"Timeout waiting for cmdbuf space\n");
 			return -ETIMEDOUT;
 		}
+		if (ret < 0)
+			return ret;
 		goto retry;
 	}
 	mutex_unlock(&suballoc->lock);
 	cmdbuf->suballoc_offset = granule_offs * SUBALLOC_GRANULE;
 	cmdbuf->vaddr = suballoc->vaddr + cmdbuf->suballoc_offset;
+	cmdbuf->size = size;
+	cmdbuf->suballoc_order = order;
+	cmdbuf->suballoc = suballoc;
 
 	return 0;
 }
@@ -118,13 +123,11 @@ retry:
 void etnaviv_cmdbuf_free(struct etnaviv_cmdbuf *cmdbuf)
 {
 	struct etnaviv_cmdbuf_suballoc *suballoc = cmdbuf->suballoc;
-	int order = order_base_2(ALIGN(cmdbuf->size, SUBALLOC_GRANULE) /
-				 SUBALLOC_GRANULE);
 
 	mutex_lock(&suballoc->lock);
 	bitmap_release_region(suballoc->granule_map,
 			      cmdbuf->suballoc_offset / SUBALLOC_GRANULE,
-			      order);
+			      cmdbuf->suballoc_order);
 	suballoc->free_space = 1;
 	mutex_unlock(&suballoc->lock);
 	wake_up_all(&suballoc->free_event);

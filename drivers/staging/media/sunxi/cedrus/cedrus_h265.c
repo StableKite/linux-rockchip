@@ -224,9 +224,10 @@ static void cedrus_h265_pred_weight_write(struct cedrus_dev *dev,
 	}
 }
 
-static void cedrus_h265_skip_bits(struct cedrus_dev *dev, int num)
+static int cedrus_h265_skip_bits(struct cedrus_dev *dev, int num)
 {
 	int count = 0;
+	int ret;
 
 	while (count < num) {
 		int tmp = min(num - count, 32);
@@ -235,23 +236,62 @@ static void cedrus_h265_skip_bits(struct cedrus_dev *dev, int num)
 			     VE_DEC_H265_TRIGGER_FLUSH_BITS |
 			     VE_DEC_H265_TRIGGER_TYPE_N_BITS(tmp));
 
-		if (cedrus_wait_for(dev, VE_DEC_H265_STATUS, VE_DEC_H265_STATUS_VLD_BUSY))
+		ret = cedrus_wait_for(dev, VE_DEC_H265_STATUS, VE_DEC_H265_STATUS_VLD_BUSY);
+		if (ret) {
 			dev_err_ratelimited(dev->dev, "timed out waiting to skip bits\n");
+			if (dev->a733)
+				return ret;
+		}
 
 		count += tmp;
 	}
+	return 0;
 }
 
-static u32 cedrus_h265_show_bits(struct cedrus_dev *dev, int num)
+static int cedrus_h265_show_bits(struct cedrus_dev *dev, int num, u32 *bits)
 {
+	int ret;
+
 	cedrus_write(dev, VE_DEC_H265_TRIGGER,
 		     VE_DEC_H265_TRIGGER_SHOW_BITS |
 		     VE_DEC_H265_TRIGGER_TYPE_N_BITS(num));
 
-	cedrus_wait_for(dev, VE_DEC_H265_STATUS,
-			VE_DEC_H265_STATUS_VLD_BUSY);
+	ret = cedrus_wait_for(dev, VE_DEC_H265_STATUS, VE_DEC_H265_STATUS_VLD_BUSY);
+	if (ret && dev->a733)
+		return ret;
+	*bits = cedrus_read(dev, VE_DEC_H265_BITS_READ);
+	return 0;
+}
 
-	return cedrus_read(dev, VE_DEC_H265_BITS_READ);
+static int cedrus_h265_align_bitstream(struct cedrus_ctx *ctx, unsigned int data_byte_offset)
+{
+	struct cedrus_dev *dev = ctx->dev;
+	unsigned int count;
+	u32 padding;
+	int ret;
+
+	ret = cedrus_h265_skip_bits(dev, (data_byte_offset - 1) * 8);
+	if (ret)
+		goto failed;
+	ret = cedrus_h265_show_bits(dev, 8, &padding);
+	if (ret)
+		goto failed;
+
+	padding &= 0xff;
+	if (!padding) {
+		ret = -EINVAL;
+		goto failed;
+	}
+	count = __ffs(padding) + 1;
+	ret = cedrus_h265_skip_bits(dev, 8 - count);
+	if (!ret)
+		return 0;
+
+failed:
+	/* INIT_SWDEC has already allowed the engine to read the bitstream. */
+	if (dev->a733)
+		cedrus_a733_dma_retain(ctx);
+	return ret;
 }
 
 static void cedrus_h265_write_scaling_list(struct cedrus_ctx *ctx,
@@ -419,8 +459,7 @@ static int cedrus_h265_setup(struct cedrus_ctx *ctx, struct cedrus_run *run)
 	u32 output_pic_list_index;
 	u32 pic_order_cnt[2];
 	size_t slice_bytes;
-	u8 padding;
-	int count;
+	int ret;
 	u32 reg;
 
 	sps = run->h265.sps;
@@ -438,6 +477,11 @@ static int cedrus_h265_setup(struct cedrus_ctx *ctx, struct cedrus_run *run)
 	 */
 	if (num_entry_point_offsets &&
 	    num_entry_point_offsets != run->h265.entry_points_count)
+		return -ERANGE;
+	if (!slice_params->data_byte_offset)
+		return -EOPNOTSUPP;
+	if (slice_params->data_byte_offset > slice_bytes ||
+	    slice_params->data_byte_offset > U32_MAX / 8)
 		return -ERANGE;
 
 	log2_max_luma_coding_block_size =
@@ -461,10 +505,10 @@ static int cedrus_h265_setup(struct cedrus_ctx *ctx, struct cedrus_run *run)
 
 		/* Buffer is never accessed by CPU, so we can skip kernel mapping. */
 		cedrus_buf->codec.h265.mv_col_buf =
-			dma_alloc_attrs(dev->dev,
-					cedrus_buf->codec.h265.mv_col_buf_size,
-					&cedrus_buf->codec.h265.mv_col_buf_dma,
-					GFP_KERNEL, DMA_ATTR_NO_KERNEL_MAPPING);
+			cedrus_dma_alloc(ctx,
+					 cedrus_buf->codec.h265.mv_col_buf_size,
+					 &cedrus_buf->codec.h265.mv_col_buf_dma,
+					 DMA_ATTR_NO_KERNEL_MAPPING);
 		if (!cedrus_buf->codec.h265.mv_col_buf) {
 			cedrus_buf->codec.h265.mv_col_buf_size = 0;
 			return -ENOMEM;
@@ -483,7 +527,7 @@ static int cedrus_h265_setup(struct cedrus_ctx *ctx, struct cedrus_run *run)
 
 	/* Source beginning and end addresses. */
 
-	src_buf_addr = vb2_dma_contig_plane_dma_addr(&run->src->vb2_buf, 0);
+	src_buf_addr = cedrus_src_buf_addr(ctx, &run->src->vb2_buf);
 
 	reg = VE_DEC_H265_BITS_ADDR_BASE(src_buf_addr);
 	reg |= VE_DEC_H265_BITS_ADDR_VALID_SLICE_DATA;
@@ -523,25 +567,9 @@ static int cedrus_h265_setup(struct cedrus_ctx *ctx, struct cedrus_run *run)
 	 * at most seven bits set to 0), so we have to inspect only one byte before slice data.
 	 */
 
-	if (slice_params->data_byte_offset == 0)
-		return -EOPNOTSUPP;
-
-	cedrus_h265_skip_bits(dev, (slice_params->data_byte_offset - 1) * 8);
-
-	padding = cedrus_h265_show_bits(dev, 8);
-
-	/* at least one bit must be set in that byte */
-	if (padding == 0)
-		return -EINVAL;
-
-	for (count = 0; count < 8; count++)
-		if (padding & (1 << count))
-			break;
-
-	/* Include the one bit. */
-	count++;
-
-	cedrus_h265_skip_bits(dev, 8 - count);
+	ret = cedrus_h265_align_bitstream(ctx, slice_params->data_byte_offset);
+	if (ret)
+		return ret;
 
 	/* Bitstream parameters. */
 
@@ -808,25 +836,22 @@ static int cedrus_h265_setup(struct cedrus_ctx *ctx, struct cedrus_run *run)
 
 static int cedrus_h265_start(struct cedrus_ctx *ctx)
 {
-	struct cedrus_dev *dev = ctx->dev;
-
 	/* Buffer is never accessed by CPU, so we can skip kernel mapping. */
 	ctx->codec.h265.neighbor_info_buf =
-		dma_alloc_attrs(dev->dev, CEDRUS_H265_NEIGHBOR_INFO_BUF_SIZE,
-				&ctx->codec.h265.neighbor_info_buf_addr,
-				GFP_KERNEL, DMA_ATTR_NO_KERNEL_MAPPING);
+		cedrus_dma_alloc(ctx, CEDRUS_H265_NEIGHBOR_INFO_BUF_SIZE,
+				 &ctx->codec.h265.neighbor_info_buf_addr,
+				 DMA_ATTR_NO_KERNEL_MAPPING);
 	if (!ctx->codec.h265.neighbor_info_buf)
 		return -ENOMEM;
 
 	ctx->codec.h265.entry_points_buf =
-		dma_alloc_coherent(dev->dev, CEDRUS_H265_ENTRY_POINTS_BUF_SIZE,
-				   &ctx->codec.h265.entry_points_buf_addr,
-				   GFP_KERNEL);
+		cedrus_dma_alloc(ctx, CEDRUS_H265_ENTRY_POINTS_BUF_SIZE,
+				 &ctx->codec.h265.entry_points_buf_addr, 0);
 	if (!ctx->codec.h265.entry_points_buf) {
-		dma_free_attrs(dev->dev, CEDRUS_H265_NEIGHBOR_INFO_BUF_SIZE,
-			       ctx->codec.h265.neighbor_info_buf,
-			       ctx->codec.h265.neighbor_info_buf_addr,
-			       DMA_ATTR_NO_KERNEL_MAPPING);
+		cedrus_dma_free(ctx, CEDRUS_H265_NEIGHBOR_INFO_BUF_SIZE,
+				ctx->codec.h265.neighbor_info_buf,
+				ctx->codec.h265.neighbor_info_buf_addr,
+				DMA_ATTR_NO_KERNEL_MAPPING);
 		return -ENOMEM;
 	}
 
@@ -835,7 +860,6 @@ static int cedrus_h265_start(struct cedrus_ctx *ctx)
 
 static void cedrus_h265_stop(struct cedrus_ctx *ctx)
 {
-	struct cedrus_dev *dev = ctx->dev;
 	struct cedrus_buffer *buf;
 	struct vb2_queue *vq;
 	unsigned int i;
@@ -846,23 +870,23 @@ static void cedrus_h265_stop(struct cedrus_ctx *ctx)
 		buf = vb2_to_cedrus_buffer(vb2_get_buffer(vq, i));
 
 		if (buf->codec.h265.mv_col_buf_size > 0) {
-			dma_free_attrs(dev->dev,
-				       buf->codec.h265.mv_col_buf_size,
-				       buf->codec.h265.mv_col_buf,
-				       buf->codec.h265.mv_col_buf_dma,
-				       DMA_ATTR_NO_KERNEL_MAPPING);
+			cedrus_dma_free(ctx,
+					buf->codec.h265.mv_col_buf_size,
+					buf->codec.h265.mv_col_buf,
+					buf->codec.h265.mv_col_buf_dma,
+					DMA_ATTR_NO_KERNEL_MAPPING);
 
 			buf->codec.h265.mv_col_buf_size = 0;
 		}
 	}
 
-	dma_free_attrs(dev->dev, CEDRUS_H265_NEIGHBOR_INFO_BUF_SIZE,
-		       ctx->codec.h265.neighbor_info_buf,
-		       ctx->codec.h265.neighbor_info_buf_addr,
-		       DMA_ATTR_NO_KERNEL_MAPPING);
-	dma_free_coherent(dev->dev, CEDRUS_H265_ENTRY_POINTS_BUF_SIZE,
-			  ctx->codec.h265.entry_points_buf,
-			  ctx->codec.h265.entry_points_buf_addr);
+	cedrus_dma_free(ctx, CEDRUS_H265_NEIGHBOR_INFO_BUF_SIZE,
+			ctx->codec.h265.neighbor_info_buf,
+			ctx->codec.h265.neighbor_info_buf_addr,
+			DMA_ATTR_NO_KERNEL_MAPPING);
+	cedrus_dma_free(ctx, CEDRUS_H265_ENTRY_POINTS_BUF_SIZE,
+			ctx->codec.h265.entry_points_buf,
+			ctx->codec.h265.entry_points_buf_addr, 0);
 }
 
 static void cedrus_h265_trigger(struct cedrus_ctx *ctx)

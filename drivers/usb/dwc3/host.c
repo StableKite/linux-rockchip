@@ -13,6 +13,7 @@
 #include <linux/usb.h>
 #include <linux/usb/hcd.h>
 
+#include "../host/xhci.h"
 #include "../host/xhci-plat.h"
 #include "core.h"
 
@@ -32,6 +33,23 @@ static void dwc3_xhci_plat_start(struct usb_hcd *hcd)
 
 static const struct xhci_plat_priv dwc3_xhci_plat_quirk = {
 	.plat_start = dwc3_xhci_plat_start,
+};
+
+static int dwc3_a733_xhci_post_reset(struct usb_hcd *hcd)
+{
+	struct dwc3 *dwc = dev_get_drvdata(hcd->self.controller->parent);
+	int ret;
+
+	ret = phy_calibrate(dwc->usb3_generic_phy);
+	if (ret)
+		dev_err(dwc->dev, "failed to switch xHCI to the COMB0 clock: %d\n", ret);
+	return ret;
+}
+
+static const struct xhci_plat_priv dwc3_a733_xhci_plat_quirk = {
+	.quirks = XHCI_A733_PORT_CHANGE,
+	.plat_start = dwc3_xhci_plat_start,
+	.post_setup_reset = dwc3_a733_xhci_post_reset,
 };
 
 static void dwc3_host_fill_xhci_irq_res(struct dwc3 *dwc,
@@ -146,7 +164,8 @@ int dwc3_host_init(struct dwc3 *dwc)
 		}
 	}
 
-	ret = platform_device_add_data(xhci, &dwc3_xhci_plat_quirk,
+	ret = platform_device_add_data(xhci, dwc->a733_superspeed ?
+				       &dwc3_a733_xhci_plat_quirk : &dwc3_xhci_plat_quirk,
 				       sizeof(struct xhci_plat_priv));
 	if (ret)
 		goto err;

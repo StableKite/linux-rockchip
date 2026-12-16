@@ -87,6 +87,7 @@ struct etnaviv_event {
 };
 
 struct etnaviv_cmdbuf_suballoc;
+struct etnaviv_vip_power;
 struct regulator;
 struct clk;
 
@@ -103,6 +104,7 @@ struct etnaviv_gpu {
 	struct drm_gpu_scheduler sched;
 	bool initialized;
 	bool fe_running;
+	bool a733_fe_faulted;
 
 	/* 'ring'-buffer: */
 	struct etnaviv_cmdbuf buffer;
@@ -112,6 +114,9 @@ struct etnaviv_gpu {
 	DECLARE_BITMAP(event_bitmap, ETNA_NR_EVENTS);
 	struct etnaviv_event event[ETNA_NR_EVENTS];
 	struct completion event_free;
+	atomic_t vip_pending_irq;
+	struct work_struct vip_recovery_work;
+	bool vip_recovery_stopped;
 	spinlock_t event_spinlock;
 
 	u32 idle_mask;
@@ -144,6 +149,7 @@ struct etnaviv_gpu {
 	struct clk *clk_reg;
 	struct clk *clk_core;
 	struct clk *clk_shader;
+	struct etnaviv_vip_power *vip_power;
 
 	unsigned int freq_scale;
 	unsigned long base_rate_core;
@@ -183,13 +189,16 @@ static inline u32 gpu_read_power(struct etnaviv_gpu *gpu, u32 reg)
 int etnaviv_gpu_get_param(struct etnaviv_gpu *gpu, u32 param, u64 *value);
 
 int etnaviv_gpu_init(struct etnaviv_gpu *gpu);
+#define ETNAVIV_A733_NPU_COMPATIBLE "allwinner,sun60i-a733-npu"
+
+bool etnaviv_gpu_is_a733_vip9000(const struct etnaviv_gpu *gpu);
 bool etnaviv_fill_identity_from_hwdb(struct etnaviv_gpu *gpu);
 
 #ifdef CONFIG_DEBUG_FS
 int etnaviv_gpu_debugfs(struct etnaviv_gpu *gpu, struct seq_file *m);
 #endif
 
-void etnaviv_gpu_recover_hang(struct etnaviv_gpu *gpu);
+int etnaviv_gpu_recover_hang(struct etnaviv_gpu *gpu);
 void etnaviv_gpu_retire(struct etnaviv_gpu *gpu);
 int etnaviv_gpu_wait_fence_interruptible(struct etnaviv_gpu *gpu,
 	u32 fence, struct drm_etnaviv_timespec *timeout);

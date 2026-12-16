@@ -16,6 +16,7 @@
 #include <linux/platform_device.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/of_device.h>
 #include <linux/pm.h>
 
 #include <media/v4l2-device.h>
@@ -27,6 +28,7 @@
 #include "cedrus_video.h"
 #include "cedrus_dec.h"
 #include "cedrus_hw.h"
+#include "cedrus_regs.h"
 
 static int cedrus_try_ctrl(struct v4l2_ctrl *ctrl)
 {
@@ -340,6 +342,10 @@ static int cedrus_open(struct file *file)
 
 	if (mutex_lock_interruptible(&dev->dev_mutex))
 		return -ERESTARTSYS;
+	if (dev->a733 && !dev->a733_online) {
+		mutex_unlock(&dev->dev_mutex);
+		return -ENODEV;
+	}
 
 	ctx = kzalloc(sizeof(*ctx), GFP_KERNEL);
 	if (!ctx) {
@@ -354,12 +360,15 @@ static int cedrus_open(struct file *file)
 	ret = cedrus_init_ctrls(dev, ctx);
 	if (ret)
 		goto err_free;
+	ret = cedrus_a733_dma_init(ctx);
+	if (ret)
+		goto err_ctrls;
 
 	ctx->fh.m2m_ctx = v4l2_m2m_ctx_init(dev->m2m_dev, ctx,
 					    &cedrus_queue_init);
 	if (IS_ERR(ctx->fh.m2m_ctx)) {
 		ret = PTR_ERR(ctx->fh.m2m_ctx);
-		goto err_ctrls;
+		goto err_dma;
 	}
 	ctx->dst_fmt.pixelformat = V4L2_PIX_FMT_NV12_32L32;
 	cedrus_prepare_format(&ctx->dst_fmt);
@@ -373,11 +382,15 @@ static int cedrus_open(struct file *file)
 	cedrus_prepare_format(&ctx->src_fmt);
 
 	v4l2_fh_add(&ctx->fh);
+	if (dev->a733)
+		list_add_tail(&ctx->a733_entry, &dev->a733_contexts);
 
 	mutex_unlock(&dev->dev_mutex);
 
 	return 0;
 
+err_dma:
+	cedrus_a733_dma_cleanup(ctx);
 err_ctrls:
 	v4l2_ctrl_handler_free(&ctx->hdl);
 err_free:
@@ -396,7 +409,10 @@ static int cedrus_release(struct file *file)
 	mutex_lock(&dev->dev_mutex);
 
 	v4l2_fh_del(&ctx->fh);
+	if (dev->a733)
+		list_del(&ctx->a733_entry);
 	v4l2_m2m_ctx_release(ctx->fh.m2m_ctx);
+	cedrus_a733_dma_cleanup(ctx);
 
 	v4l2_ctrl_handler_free(&ctx->hdl);
 	kfree(ctx->ctrls);
@@ -408,6 +424,30 @@ static int cedrus_release(struct file *file)
 	mutex_unlock(&dev->dev_mutex);
 
 	return 0;
+}
+
+static void cedrus_a733_release(struct kref *ref)
+{
+	struct cedrus_dev *dev = container_of(ref, struct cedrus_dev, a733_ref);
+
+	if (dev->m2m_dev)
+		v4l2_m2m_release(dev->m2m_dev);
+	if (dev->a733_media_initialized)
+		media_device_cleanup(&dev->mdev);
+	put_device(dev->dev);
+	kfree(dev);
+}
+
+static void cedrus_a733_put(void *data)
+{
+	struct cedrus_dev *dev = data;
+
+	kref_put(&dev->a733_ref, cedrus_a733_release);
+}
+
+static void cedrus_video_release(struct video_device *vfd)
+{
+	cedrus_a733_put(video_get_drvdata(vfd));
 }
 
 static const struct v4l2_file_operations cedrus_fops = {
@@ -438,20 +478,64 @@ static const struct media_device_ops cedrus_m2m_media_ops = {
 	.req_queue	= v4l2_m2m_request_queue,
 };
 
+static void cedrus_a733_media_get(struct media_device *mdev)
+{
+	struct cedrus_dev *dev = container_of(mdev, struct cedrus_dev, mdev);
+
+	kref_get(&dev->a733_ref);
+}
+
+static void cedrus_a733_media_put(struct media_device *mdev)
+{
+	struct cedrus_dev *dev = container_of(mdev, struct cedrus_dev, mdev);
+
+	cedrus_a733_put(dev);
+}
+
+static int cedrus_a733_request_check(struct media_device *mdev)
+{
+	struct cedrus_dev *dev = container_of(mdev, struct cedrus_dev, mdev);
+
+	lockdep_assert_held(&mdev->req_queue_mutex);
+	return dev->a733_online ? 0 : -ENODEV;
+}
+
+static const struct media_device_ops cedrus_a733_media_ops = {
+	.owner		= THIS_MODULE,
+	.get		= cedrus_a733_media_get,
+	.put		= cedrus_a733_media_put,
+	.req_check	= cedrus_a733_request_check,
+	.req_validate	= cedrus_request_validate,
+	.req_queue	= v4l2_m2m_request_queue,
+};
+
 static int cedrus_probe(struct platform_device *pdev)
 {
+	const struct cedrus_variant *variant = of_device_get_match_data(&pdev->dev);
 	struct cedrus_dev *dev;
 	struct video_device *vfd;
 	int ret;
 
-	dev = devm_kzalloc(&pdev->dev, sizeof(*dev), GFP_KERNEL);
-	if (!dev)
-		return -ENOMEM;
+	if (variant && variant->a733) {
+		dev = kzalloc(sizeof(*dev), GFP_KERNEL);
+		if (!dev)
+			return -ENOMEM;
+		dev->dev = get_device(&pdev->dev);
+		kref_init(&dev->a733_ref);
+		INIT_LIST_HEAD(&dev->a733_contexts);
+		ret = devm_add_action_or_reset(&pdev->dev, cedrus_a733_put, dev);
+		if (ret)
+			return ret;
+	} else {
+		dev = devm_kzalloc(&pdev->dev, sizeof(*dev), GFP_KERNEL);
+		if (!dev)
+			return -ENOMEM;
+		dev->dev = &pdev->dev;
+	}
 
 	platform_set_drvdata(pdev, dev);
 
 	dev->vfd = cedrus_video_device;
-	dev->dev = &pdev->dev;
 	dev->pdev = pdev;
 
 	ret = cedrus_hw_probe(dev);
@@ -487,6 +571,7 @@ static int cedrus_probe(struct platform_device *pdev)
 		v4l2_err(&dev->v4l2_dev,
 			 "Failed to initialize V4L2 M2M device\n");
 		ret = PTR_ERR(dev->m2m_dev);
+		dev->m2m_dev = NULL;
 
 		goto err_v4l2;
 	}
@@ -500,8 +585,18 @@ static int cedrus_probe(struct platform_device *pdev)
 	dev->mdev.ops = &cedrus_m2m_media_ops;
 	dev->v4l2_dev.mdev = &dev->mdev;
 
+	if (dev->a733) {
+		dev->a733_media_initialized = true;
+		dev->mdev.ops = &cedrus_a733_media_ops;
+		strscpy(dev->mdev.driver_name, pdev->dev.driver->name,
+			sizeof(dev->mdev.driver_name));
+		vfd->release = cedrus_video_release;
+		kref_get(&dev->a733_ref);
+	}
 	ret = video_register_device(vfd, VFL_TYPE_VIDEO, 0);
 	if (ret) {
+		if (dev->a733)
+			cedrus_a733_put(dev);
 		v4l2_err(&dev->v4l2_dev, "Failed to register video device\n");
 		goto err_m2m;
 	}
@@ -523,6 +618,13 @@ static int cedrus_probe(struct platform_device *pdev)
 		goto err_m2m_mc;
 	}
 
+	if (dev->a733) {
+		mutex_lock(&dev->mdev.req_queue_mutex);
+		mutex_lock(&dev->dev_mutex);
+		WRITE_ONCE(dev->a733_online, true);
+		mutex_unlock(&dev->dev_mutex);
+		mutex_unlock(&dev->mdev.req_queue_mutex);
+	}
 	return 0;
 
 err_m2m_mc:
@@ -531,15 +633,57 @@ err_video:
 	video_unregister_device(&dev->vfd);
 err_m2m:
 	v4l2_m2m_release(dev->m2m_dev);
+	dev->m2m_dev = NULL;
 err_v4l2:
 	v4l2_device_unregister(&dev->v4l2_dev);
 
 	return ret;
 }
 
+static void cedrus_a733_remove(struct cedrus_dev *dev)
+{
+	struct cedrus_ctx *ctx;
+
+	/* Match the lock order used by V4L2 ioctls and file release. */
+	mutex_lock(&dev->mdev.req_queue_mutex);
+	mutex_lock(&dev->dev_mutex);
+	WRITE_ONCE(dev->a733_online, false);
+	list_for_each_entry(ctx, &dev->a733_contexts, a733_entry) {
+		vb2_queue_error(v4l2_m2m_get_src_vq(ctx->fh.m2m_ctx));
+		vb2_queue_error(v4l2_m2m_get_dst_vq(ctx->fh.m2m_ctx));
+	}
+
+	/* Keep IRQ and watchdog service available until the running job exits. */
+	v4l2_m2m_suspend(dev->m2m_dev);
+	list_for_each_entry(ctx, &dev->a733_contexts, a733_entry) {
+		struct v4l2_m2m_ctx *m2m = ctx->fh.m2m_ctx;
+
+		if (vb2_is_streaming(v4l2_m2m_get_src_vq(m2m)))
+			v4l2_m2m_streamoff(NULL, m2m, V4L2_BUF_TYPE_VIDEO_OUTPUT);
+		if (vb2_is_streaming(v4l2_m2m_get_dst_vq(m2m)))
+			v4l2_m2m_streamoff(NULL, m2m, V4L2_BUF_TYPE_VIDEO_CAPTURE);
+		cedrus_a733_dma_cleanup(ctx);
+		ctx->a733_dma = NULL;
+	}
+	cancel_delayed_work_sync(&dev->watchdog_work);
+	cedrus_hw_remove(dev);
+
+	media_device_unregister(&dev->mdev);
+	v4l2_m2m_unregister_media_controller(dev->m2m_dev);
+	video_unregister_device(&dev->vfd);
+	v4l2_device_unregister(&dev->v4l2_dev);
+	mutex_unlock(&dev->dev_mutex);
+	mutex_unlock(&dev->mdev.req_queue_mutex);
+}
+
 static int cedrus_remove(struct platform_device *pdev)
 {
 	struct cedrus_dev *dev = platform_get_drvdata(pdev);
+
+	if (dev->a733) {
+		cedrus_a733_remove(dev);
+		return 0;
+	}
 
 	cancel_delayed_work_sync(&dev->watchdog_work);
 	if (media_devnode_is_registered(dev->mdev.devnode)) {
@@ -645,6 +789,28 @@ static const struct cedrus_variant sun50i_h6_cedrus_variant = {
 	.mod_rate	= 600000000,
 };
 
+static const struct cedrus_variant sun50i_h616_cedrus_variant = {
+	.capabilities	= CEDRUS_CAPABILITY_UNTILED |
+			  CEDRUS_CAPABILITY_MPEG2_DEC |
+			  CEDRUS_CAPABILITY_H264_DEC |
+			  CEDRUS_CAPABILITY_H265_DEC |
+			  CEDRUS_CAPABILITY_H265_10_DEC |
+			  CEDRUS_CAPABILITY_VP8_DEC,
+	.mod_rate	= 600000000,
+	.ve_mode_ddr	= VE_MODE_DDR_MODE_BW_256,
+};
+
+static const struct cedrus_variant sun60i_a733_cedrus_variant = {
+	.capabilities	= CEDRUS_CAPABILITY_UNTILED |
+			  CEDRUS_CAPABILITY_MPEG2_DEC |
+			  CEDRUS_CAPABILITY_H264_DEC |
+			  CEDRUS_CAPABILITY_H265_DEC |
+			  CEDRUS_CAPABILITY_H265_10_DEC |
+			  CEDRUS_CAPABILITY_VP8_DEC,
+	.mod_rate	= 400000000,
+	.a733		= true,
+};
+
 static const struct of_device_id cedrus_dt_match[] = {
 	{
 		.compatible = "allwinner,sun4i-a10-video-engine",
@@ -690,6 +856,14 @@ static const struct of_device_id cedrus_dt_match[] = {
 		.compatible = "allwinner,sun50i-h6-video-engine",
 		.data = &sun50i_h6_cedrus_variant,
 	},
+	{
+		.compatible = "allwinner,sun50i-h616-video-engine",
+		.data = &sun50i_h616_cedrus_variant,
+	},
+	{
+		.compatible = "allwinner,sun60i-a733-video-engine",
+		.data = &sun60i_a733_cedrus_variant,
+	},
 	{ /* sentinel */ }
 };
 MODULE_DEVICE_TABLE(of, cedrus_dt_match);
@@ -715,3 +889,4 @@ MODULE_AUTHOR("Florent Revest <florent.revest@free-electrons.com>");
 MODULE_AUTHOR("Paul Kocialkowski <paul.kocialkowski@bootlin.com>");
 MODULE_AUTHOR("Maxime Ripard <maxime.ripard@bootlin.com>");
 MODULE_DESCRIPTION("Cedrus VPU driver");
+MODULE_IMPORT_NS(DMA_BUF);

@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
+
+#include "sun60i-a733-orangepi-zero3w.dts"
+
+/* Standalone RGB scanout through mixer0, TCON TV0 and micro HDMI. */
+&de {
+	status = "okay";
+};
+
+&hdmi {
+	status = "okay";
+};

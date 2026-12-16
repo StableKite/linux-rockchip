@@ -1580,6 +1580,15 @@ static const struct dma_map_ops iommu_dma_ops = {
 	.max_mapping_size       = iommu_dma_max_mapping_size,
 };
 
+bool iommu_dma_ops_active(struct device *dev)
+{
+#ifdef CONFIG_DMA_OPS_BYPASS
+	if (dev->dma_ops_bypass)
+		return false;
+#endif
+	return get_dma_ops(dev) == &iommu_dma_ops;
+}
+
 /*
  * The IOMMU core code allocates the default DMA domain, which the underlying
  * IOMMU driver needs to support via the dma-iommu layer.

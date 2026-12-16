@@ -1,6 +1,7 @@
 #include <linux/module.h>
 #include <linux/inetdevice.h>
 #include <linux/errno.h>
+#include <linux/err.h>
 #include <linux/init.h>
 #include <linux/kernel.h>
 #include <linux/version.h>
@@ -35,35 +36,35 @@ static int __init aic_bluetooth_mod_init(void)
 		return ret;
 	}
 
-	aicbt_pdev = platform_device_alloc("aic-bt", -1);
-	ret = platform_device_add(aicbt_pdev);
-	if (ret) {
+	aicbt_pdev = platform_device_register_simple("aic-bt", PLATFORM_DEVID_NONE, NULL, 0);
+	if (IS_ERR(aicbt_pdev)) {
+		ret = PTR_ERR(aicbt_pdev);
 		pr_err("register platform device failed: %d\n", ret);
-		goto err0;
+		goto err_driver;
 	}
 
 	ret = rfkill_bluetooth_init(aicbt_pdev);
 	if (ret) {
 		pr_err("rfkill init fail\n");
-		goto err1;
+		goto err_device;
 	}
 #if defined(ANDROID_PLATFORM) && !defined(CONFIG_PLATFORM_ROCKCHIP) && !defined(CONFIG_PLATFORM_ROCKCHIP2)
 	ret = bluesleep_init(aicbt_pdev);
 	if (ret) {
 		pr_err("bluesleep init fail\n");
-		goto err2;
+		goto err_rfkill;
 	}
 #endif
 
 	return 0;
 
 #if defined(ANDROID_PLATFORM) && !defined(CONFIG_PLATFORM_ROCKCHIP) && !defined(CONFIG_PLATFORM_ROCKCHIP2)
-err2:
-#endif
+err_rfkill:
 	rfkill_bluetooth_remove(aicbt_pdev);
-err1:
-	platform_device_del(aicbt_pdev);
-err0:
+#endif
+err_device:
+	platform_device_unregister(aicbt_pdev);
+err_driver:
 	platform_driver_unregister(&aicbt_driver);
 	return ret;
 }
@@ -75,7 +76,7 @@ static void __exit aic_bluetooth_mod_exit(void)
 	bluesleep_exit(aicbt_pdev);
 #endif
 	rfkill_bluetooth_remove(aicbt_pdev);
-	platform_device_del(aicbt_pdev);
+	platform_device_unregister(aicbt_pdev);
 	platform_driver_unregister(&aicbt_driver);
 }
 

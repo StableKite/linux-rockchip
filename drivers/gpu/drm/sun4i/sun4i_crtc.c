@@ -70,7 +70,10 @@ static void sun4i_crtc_atomic_begin(struct drm_crtc *crtc,
 	struct sunxi_engine *engine = scrtc->engine;
 	unsigned long flags;
 
-	if (crtc->state->event) {
+	if (scrtc->modeset_error)
+		return;
+
+	if (crtc->state->event && !engine->ops->flush_event) {
 		WARN_ON(drm_crtc_vblank_get(crtc) != 0);
 
 		spin_lock_irqsave(&dev->event_lock, flags);
@@ -91,13 +94,14 @@ static void sun4i_crtc_atomic_flush(struct drm_crtc *crtc,
 
 	DRM_DEBUG_DRIVER("Committing plane changes\n");
 
-	sunxi_engine_commit(scrtc->engine);
+	if (!scrtc->modeset_error)
+		sunxi_engine_commit(scrtc->engine);
 
 	if (event) {
 		crtc->state->event = NULL;
 
 		spin_lock_irq(&crtc->dev->event_lock);
-		if (drm_crtc_vblank_get(crtc) == 0)
+		if (!scrtc->modeset_error && drm_crtc_vblank_get(crtc) == 0)
 			drm_crtc_arm_vblank_event(crtc, event);
 		else
 			drm_crtc_send_vblank_event(crtc, event);
@@ -134,6 +138,9 @@ static void sun4i_crtc_atomic_enable(struct drm_crtc *crtc,
 
 	DRM_DEBUG_DRIVER("Enabling the CRTC\n");
 
+	if (scrtc->modeset_error)
+		return;
+
 	sun4i_tcon_set_status(scrtc->tcon, encoder, true);
 
 	drm_crtc_vblank_on(crtc);
@@ -144,8 +151,15 @@ static void sun4i_crtc_mode_set_nofb(struct drm_crtc *crtc)
 	struct drm_display_mode *mode = &crtc->state->adjusted_mode;
 	struct drm_encoder *encoder = sun4i_crtc_get_encoder(crtc);
 	struct sun4i_crtc *scrtc = drm_crtc_to_sun4i_crtc(crtc);
+	int ret;
 
-	sun4i_tcon_mode_set(scrtc->tcon, encoder, mode);
+	ret = sun4i_tcon_mode_set(scrtc->tcon, encoder, mode);
+	WRITE_ONCE(scrtc->modeset_error, ret);
+	if (ret) {
+		drm_err(crtc->dev, "TCON modeset failed: %d\n", ret);
+		return;
+	}
+
 	sunxi_engine_mode_set(scrtc->engine, mode);
 }
 
@@ -161,6 +175,10 @@ static const struct drm_crtc_helper_funcs sun4i_crtc_helper_funcs = {
 static int sun4i_crtc_enable_vblank(struct drm_crtc *crtc)
 {
 	struct sun4i_crtc *scrtc = drm_crtc_to_sun4i_crtc(crtc);
+	int ret = READ_ONCE(scrtc->modeset_error);
+
+	if (ret)
+		return ret;
 
 	DRM_DEBUG_DRIVER("Enabling VBLANK on crtc %p\n", crtc);
 

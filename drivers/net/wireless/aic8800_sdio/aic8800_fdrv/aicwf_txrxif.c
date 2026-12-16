@@ -96,14 +96,30 @@ int aicwf_bus_init(uint bus_hdrlen, struct device *dev)
     init_completion(&bus_if->busirq_trgg);
 #ifdef AICWF_SDIO_SUPPORT
 	spin_lock_init(&bus_if->bus_priv.sdio->wslock);//AIDEN test
-	bus_if->bustx_thread = kthread_run(sdio_bustx_thread, (void *)bus_if, "aicwf_bustx_thread");
-	bus_if->busrx_thread = kthread_run(sdio_busrx_thread, (void *)bus_if->bus_priv.sdio->rx_priv, "aicwf_busrx_thread");
-    //new oob feature
+	bus_if->bustx_thread = kthread_run(sdio_bustx_thread, bus_if, "aicwf_bustx_thread");
+	if (IS_ERR(bus_if->bustx_thread)) {
+		ret = PTR_ERR(bus_if->bustx_thread);
+		bus_if->bustx_thread = NULL;
+		goto fail;
+	}
+	bus_if->busrx_thread = kthread_run(sdio_busrx_thread, bus_if->bus_priv.sdio->rx_priv,
+					 "aicwf_busrx_thread");
+	if (IS_ERR(bus_if->busrx_thread)) {
+		ret = PTR_ERR(bus_if->busrx_thread);
+		bus_if->busrx_thread = NULL;
+		goto fail;
+	}
 #ifdef CONFIG_OOB
-    if(bus_if->bus_priv.sdio->oob_enable){
-        bus_if->busirq_thread = kthread_run(sdio_busirq_thread, (void *)bus_if->bus_priv.sdio->rx_priv, "aicwf_busirq_thread");
-    }
-#endif //CONFIG_OOB
+	if (bus_if->bus_priv.sdio->oob_enable) {
+		bus_if->busirq_thread = kthread_run(sdio_busirq_thread, bus_if->bus_priv.sdio->rx_priv,
+						  "aicwf_busirq_thread");
+		if (IS_ERR(bus_if->busirq_thread)) {
+			ret = PTR_ERR(bus_if->busirq_thread);
+			bus_if->busirq_thread = NULL;
+			goto fail;
+		}
+	}
+#endif
 #endif
 #ifdef AICWF_USB_SUPPORT
 	bus_if->bustx_thread = kthread_run(usb_bustx_thread, (void *)bus_if, "aicwf_bustx_thread");
@@ -124,8 +140,9 @@ int aicwf_bus_init(uint bus_hdrlen, struct device *dev)
 
 	return ret;
 fail:
+#ifndef AICWF_SDIO_SUPPORT
 	aicwf_bus_deinit(dev);
-
+#endif
 	return ret;
 }
 
@@ -134,9 +151,6 @@ void aicwf_bus_deinit(struct device *dev)
 	struct aicwf_bus *bus_if;
 #ifdef AICWF_USB_SUPPORT
 	struct aic_usb_dev *usb;
-#endif
-#ifdef AICWF_SDIO_SUPPORT
-	struct aic_sdio_dev *sdiodev;
 #endif
 
 	if (!dev) {
@@ -152,23 +166,13 @@ void aicwf_bus_deinit(struct device *dev)
 	if (g_rwnx_plat->enabled)
 		rwnx_platform_deinit(usb->rwnx_hw);
 #endif
-#ifdef AICWF_SDIO_SUPPORT
-	sdiodev = bus_if->bus_priv.sdio;
-	if (g_rwnx_plat && g_rwnx_plat->enabled) {
-		rwnx_platform_deinit(sdiodev->rwnx_hw);
-	}
-#endif
-
-	if (bus_if->cmd_buf) {
-		kfree(bus_if->cmd_buf);
-		bus_if->cmd_buf = NULL;
-	}
-
 	if (bus_if->bustx_thread) {
 		complete_all(&bus_if->bustx_trgg);
 		kthread_stop(bus_if->bustx_thread);
 		bus_if->bustx_thread = NULL;
 	}
+	kfree(bus_if->cmd_buf);
+	bus_if->cmd_buf = NULL;
 	AICWFDBG(LOGINFO, "%s Exit\r\n", __func__);
 }
 
@@ -591,6 +595,26 @@ static void aicwf_recvframe_queue_deinit(struct list_head *q)
 	}
 }
 
+#ifdef AICWF_SDIO_SUPPORT
+void aicwf_sdio_stop_rx(struct aic_sdio_dev *sdiodev)
+{
+	struct aicwf_bus *bus_if = sdiodev->bus_if;
+
+#ifdef CONFIG_OOB
+	if (bus_if->busirq_thread) {
+		complete_all(&bus_if->busirq_trgg);
+		kthread_stop(bus_if->busirq_thread);
+		bus_if->busirq_thread = NULL;
+	}
+#endif
+	if (bus_if->busrx_thread) {
+		complete_all(&bus_if->busrx_trgg);
+		kthread_stop(bus_if->busrx_thread);
+		bus_if->busrx_thread = NULL;
+	}
+}
+#endif
+
 void aicwf_rx_deinit(struct aicwf_rx_priv *rx_priv)
 {
 #ifdef AICWF_RX_REORDER
@@ -607,22 +631,7 @@ void aicwf_rx_deinit(struct aicwf_rx_priv *rx_priv)
 #endif
 
 #ifdef AICWF_SDIO_SUPPORT
-	AICWFDBG(LOGINFO, "sdio rx thread\n");
-	if (rx_priv->sdiodev->bus_if->busrx_thread) {
-		complete_all(&rx_priv->sdiodev->bus_if->busrx_trgg);
-		kthread_stop(rx_priv->sdiodev->bus_if->busrx_thread);
-		rx_priv->sdiodev->bus_if->busrx_thread = NULL;
-	}
-#ifdef CONFIG_OOB
-    if(rx_priv->sdiodev->oob_enable){
-        //new oob feature
-        if (rx_priv->sdiodev->bus_if->busirq_thread) {
-            complete_all(&rx_priv->sdiodev->bus_if->busirq_trgg);
-            kthread_stop(rx_priv->sdiodev->bus_if->busirq_thread);
-            rx_priv->sdiodev->bus_if->busirq_thread = NULL;
-        }
-    }
-#endif //CONFIG_OOB
+	aicwf_sdio_stop_rx(rx_priv->sdiodev);
 #endif
 #ifdef AICWF_USB_SUPPORT
 	if (rx_priv->usbdev->bus_if->busrx_thread) {

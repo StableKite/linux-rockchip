@@ -24,6 +24,8 @@ properties:
       - allwinner,sun50i-a64-video-engine
       - allwinner,sun50i-h5-video-engine
       - allwinner,sun50i-h6-video-engine
+      - allwinner,sun50i-h616-video-engine
+      - allwinner,sun60i-a733-video-engine
 
   reg:
     maxItems: 1
@@ -32,29 +34,33 @@ properties:
     maxItems: 1
 
   clocks:
-    items:
-      - description: Bus Clock
-      - description: Module Clock
-      - description: RAM Clock
+    minItems: 3
+    maxItems: 5
 
   clock-names:
-    items:
-      - const: ahb
-      - const: mod
-      - const: ram
+    minItems: 3
+    maxItems: 5
 
   resets:
     maxItems: 1
 
   allwinner,sram:
     $ref: /schemas/types.yaml#/definitions/phandle-array
+    minItems: 1
     items:
       - items:
-          - description: phandle to SRAM
-          - description: register value for device
-    description: Phandle to the device SRAM
+          - description: phandle to device SRAM
+          - description: mux selector
+      - items:
+          - description: phandle to the SRAM alias
+          - description: mux selector
+    description: Controller selections for the video engine SRAM and its alias
 
   iommus:
+    minItems: 1
+    maxItems: 2
+
+  power-domains:
     maxItems: 1
 
   memory-region:
@@ -70,7 +76,91 @@ required:
   - clocks
   - clock-names
   - resets
-  - allwinner,sram
+
+allOf:
+  - if:
+      properties:
+        compatible:
+          const: allwinner,sun60i-a733-video-engine
+    then:
+      properties:
+        clocks:
+          items:
+            - description: AHB master gate
+            - description: MBUS master gate
+            - description: MBUS clock
+            - description: Bus clock
+            - description: Module clock
+        clock-names:
+          items:
+            - const: ahb-master
+            - const: mbus-master
+            - const: ram
+            - const: ahb
+            - const: mod
+        iommus:
+          items:
+            - description: First decoder DMA master
+            - description: Second decoder DMA master
+        allwinner,sram: false
+      required:
+        - power-domains
+    else:
+      properties:
+        clocks:
+          items:
+            - description: Bus Clock
+            - description: Module Clock
+            - description: RAM Clock
+        clock-names:
+          items:
+            - const: ahb
+            - const: mod
+            - const: ram
+        power-domains: false
+      required:
+        - allwinner,sram
+
+  - if:
+      properties:
+        compatible:
+          const: allwinner,sun60i-a733-video-engine
+        status:
+          not:
+            const: disabled
+    then:
+      required:
+        - iommus
+
+  - if:
+      properties:
+        compatible:
+          const: allwinner,sun50i-h616-video-engine
+    then:
+      properties:
+        allwinner,sram:
+          minItems: 2
+        iommus:
+          minItems: 2
+      required:
+        - iommus
+    else:
+      properties:
+        allwinner,sram:
+          maxItems: 1
+
+  - if:
+      properties:
+        compatible:
+          not:
+            contains:
+              enum:
+                - allwinner,sun50i-h616-video-engine
+                - allwinner,sun60i-a733-video-engine
+    then:
+      properties:
+        iommus:
+          maxItems: 1
 
 additionalProperties: false
 

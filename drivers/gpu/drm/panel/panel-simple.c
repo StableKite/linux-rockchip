@@ -1016,9 +1016,11 @@ static int panel_simple_probe(struct device *dev, const struct panel_desc *desc)
 
 	drm_panel_add(&panel->base);
 
-	panel->sub_dev.of_node = dev->of_node;
-	panel->sub_dev.loader_protect = panel_simple_loader_protect;
-	rockchip_drm_register_sub_dev(&panel->sub_dev);
+	if (IS_REACHABLE(CONFIG_DRM_ROCKCHIP)) {
+		panel->sub_dev.of_node = dev->of_node;
+		panel->sub_dev.loader_protect = panel_simple_loader_protect;
+		rockchip_drm_register_sub_dev(&panel->sub_dev);
+	}
 
 	return 0;
 
@@ -1033,7 +1035,8 @@ static void panel_simple_remove(struct device *dev)
 {
 	struct panel_simple *panel = dev_get_drvdata(dev);
 
-	rockchip_drm_unregister_sub_dev(&panel->sub_dev);
+	if (IS_REACHABLE(CONFIG_DRM_ROCKCHIP))
+		rockchip_drm_unregister_sub_dev(&panel->sub_dev);
 
 	drm_panel_remove(&panel->base);
 	drm_panel_disable(&panel->base);

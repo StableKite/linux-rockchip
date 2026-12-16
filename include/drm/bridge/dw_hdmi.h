@@ -257,6 +257,7 @@ struct dw_hdmi_plat_data {
 	const char *phy_name;
 	void *phy_data;
 	unsigned int phy_force_vendor;
+	bool i2s_audio_only;
 	const struct dw_hdmi_audio_tmds_n *tmds_n_table;
 
 	/* split mode */
@@ -307,6 +308,8 @@ struct dw_hdmi_plat_data {
 	int (*get_colorimetry)(void *data, const struct edid *edid, int ext_block_num);
 	void (*set_ddc_io)(void *data, bool enable);
 	void (*set_hdcp14_mem)(void *data, bool enable);
+	/* Preserve an active bootloader image when requested by the platform. */
+	bool force_logo;
 	struct drm_display_mode *(*get_force_timing)(void *data);
 	u32 (*get_refclk_rate)(void *data);
 	void (*force_frl_rate)(void *data, u8 rate);
@@ -372,6 +375,8 @@ void dw_hdmi_phy_gen1_reset(struct dw_hdmi *hdmi);
 void dw_hdmi_phy_gen2_pddq(struct dw_hdmi *hdmi, u8 enable);
 void dw_hdmi_phy_gen2_txpwron(struct dw_hdmi *hdmi, u8 enable);
 void dw_hdmi_phy_gen2_reset(struct dw_hdmi *hdmi);
+
+void dw_hdmi_phy_enable_svsret(struct dw_hdmi *hdmi, u8 enable);
 
 enum drm_connector_status dw_hdmi_phy_read_hpd(struct dw_hdmi *hdmi,
 					       void *data);

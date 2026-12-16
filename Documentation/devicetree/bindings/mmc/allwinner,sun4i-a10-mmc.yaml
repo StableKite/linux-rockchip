@@ -8,6 +8,44 @@ title: Allwinner A10 MMC Controller
 
 allOf:
   - $ref: "mmc-controller.yaml"
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: allwinner,sun60i-a733-emmc
+    then:
+      properties:
+        clocks:
+          items:
+            - description: Bus clock
+            - description: Module clock
+            - description: Storage MBUS clock
+            - description: Storage MSI Lite bus clock
+        clock-names:
+          items:
+            - const: ahb
+            - const: mmc
+            - const: mbus
+            - const: msi
+      required:
+        - resets
+        - reset-names
+    else:
+      properties:
+        clocks:
+          minItems: 2
+          items:
+            - description: Bus Clock
+            - description: Module Clock
+            - description: Output Clock
+            - description: Sample Clock
+        clock-names:
+          minItems: 2
+          items:
+            - const: ahb
+            - const: mmc
+            - const: output
+            - const: sample
 
 maintainers:
   - Chen-Yu Tsai <wens@csie.org>
@@ -25,6 +63,10 @@ properties:
       - const: allwinner,sun8i-a83t-emmc
       - const: allwinner,sun9i-a80-mmc
       - const: allwinner,sun20i-d1-mmc
+      - items:
+          - const: allwinner,sun60i-a733-mmc
+          - const: allwinner,sun20i-d1-mmc
+      - const: allwinner,sun60i-a733-emmc
       - const: allwinner,sun50i-a64-emmc
       - const: allwinner,sun50i-a64-mmc
       - const: allwinner,sun50i-a100-emmc
@@ -69,21 +111,9 @@ properties:
   interrupts:
     maxItems: 1
 
-  clocks:
-    minItems: 2
-    items:
-      - description: Bus Clock
-      - description: Module Clock
-      - description: Output Clock
-      - description: Sample Clock
+  clocks: true
 
-  clock-names:
-    minItems: 2
-    items:
-      - const: ahb
-      - const: mmc
-      - const: output
-      - const: sample
+  clock-names: true
 
   resets:
     maxItems: 1

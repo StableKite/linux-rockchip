@@ -1068,6 +1068,15 @@ config STMPE_ADC
 	  Say yes here to build support for ST Microelectronics STMPE
 	  built-in ADC block (stmpe811).
 
+config SUN20I_GPADC
+	tristate "Allwinner D1, T113, R329, A523 and A733 GPADC"
+	depends on ARCH_SUNXI || COMPILE_TEST
+	depends on COMMON_CLK && HAS_IOMEM
+	help
+	  Enable the driver for the General Purpose ADC on these Allwinner SoCs.
+	  To compile this driver as a module, choose M here. The module will
+	  be called sun20i-gpadc-iio.
+
 config SUN4I_GPADC
 	tristate "Support for the Allwinner SoCs GPADC"
 	depends on IIO

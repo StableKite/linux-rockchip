@@ -88,6 +88,8 @@ static int snapshot_open(struct inode *inode, struct file *filp)
 		if (!error) {
 			error = create_basic_memory_bitmaps();
 			data->free_bitmaps = !error;
+			if (error)
+				pm_notifier_call_chain(PM_POST_RESTORE);
 		}
 	}
 	if (error)

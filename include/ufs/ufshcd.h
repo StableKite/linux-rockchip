@@ -599,6 +599,9 @@ enum ufshcd_quirks {
 	 * because it causes link startup to become unreliable.
 	 */
 	UFSHCD_QUIRK_PERFORM_LINK_STARTUP_ONCE		= 1 << 19,
+
+	/* PHY preparation and power-mode setup may veto the UIC command. */
+	UFSHCD_QUIRK_STRICT_VARIANT_SETUP		= 1 << 20,
 };
 
 enum ufshcd_caps {

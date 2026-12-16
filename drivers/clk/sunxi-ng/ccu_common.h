@@ -19,6 +19,13 @@
 #define CCU_FEATURE_SIGMA_DELTA_MOD	BIT(7)
 #define CCU_FEATURE_KEY_FIELD		BIT(8)
 
+#define CCU_FEATURE_DUAL_DIV		BIT(9)
+
+#define CCU_FEATURE_UPDATE_BIT		BIT(10)
+
+/* Gate, mux and divider writes must set the update bit on these clocks. */
+#define CCU_SUNXI_UPDATE_BIT		BIT(27)
+
 /* MMC timing mode switch bit */
 #define CCU_MMC_NEW_TIMING_MODE		BIT(30)
 

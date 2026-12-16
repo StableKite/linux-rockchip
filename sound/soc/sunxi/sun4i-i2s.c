@@ -216,6 +216,8 @@ struct sun4i_i2s {
 	unsigned int	mclk_freq;
 	unsigned int	slots;
 	unsigned int	slot_width;
+	unsigned int	hdmi_sdo_mask;
+	bool		hdmi_audio;
 
 	struct snd_dmaengine_dai_dma_data	capture_dma_data;
 	struct snd_dmaengine_dai_dma_data	playback_dma_data;
@@ -373,6 +375,10 @@ static int sun4i_i2s_set_clk_rate(struct snd_soc_dai *dai,
 	ret = clk_set_rate(i2s->mod_clk, clk_rate);
 	if (ret)
 		return ret;
+	if (i2s->hdmi_audio && clk_get_rate(i2s->mod_clk) != clk_rate)
+		return dev_err_probe(dai->dev, -EINVAL,
+				     "Cannot generate exact HDMI audio clock %u\n",
+				     clk_rate);
 
 	oversample_rate = i2s->mclk_freq / rate;
 	if (!sun4i_i2s_oversample_is_valid(oversample_rate)) {
@@ -588,6 +594,64 @@ static int sun50i_h6_i2s_set_chan_cfg(const struct sun4i_i2s *i2s,
 	return 0;
 }
 
+static int sun60i_a733_i2s_hdmi_channels(struct sun4i_i2s *i2s,
+					unsigned int channels, unsigned int slots,
+					unsigned int slot_width)
+{
+	unsigned int sdo = 0;
+	unsigned int lane;
+	int ret;
+
+	if (slots != 2 || slot_width != 32 || channels < 2 || channels > 8 ||
+	    channels % 2 || (i2s->format & SND_SOC_DAIFMT_FORMAT_MASK) !=
+			   SND_SOC_DAIFMT_I2S)
+		return -EINVAL;
+
+	ret = regmap_update_bits(i2s->regmap, SUN8I_I2S_CHAN_CFG_REG,
+				 SUN8I_I2S_CHAN_CFG_TX_SLOT_NUM_MASK,
+				 SUN8I_I2S_CHAN_CFG_TX_SLOT_NUM(channels));
+	if (ret)
+		return ret;
+
+	ret = regmap_update_bits(i2s->regmap, SUN4I_I2S_FMT0_REG,
+				 SUN8I_I2S_FMT0_LRCK_PERIOD_MASK,
+				 SUN8I_I2S_FMT0_LRCK_PERIOD(slot_width));
+	if (ret)
+		return ret;
+
+	for (lane = 0; lane < 4; lane++) {
+		unsigned int first = 2 * lane;
+		unsigned int select = 0;
+
+		if (first < channels) {
+			select = SUN50I_H6_I2S_TX_CHAN_SEL(2) |
+				 SUN50I_H6_I2S_TX_CHAN_SEL_OFFSET(1) |
+				 SUN50I_H6_I2S_TX_CHAN_EN(2);
+			sdo |= SUN4I_I2S_CTRL_SDO_EN(lane);
+		}
+
+		ret = regmap_write(i2s->regmap, SUN50I_H6_I2S_TX_CHAN_MAP0_REG(lane), 0);
+		if (ret)
+			return ret;
+		ret = regmap_write(i2s->regmap, SUN50I_H6_I2S_TX_CHAN_MAP1_REG(lane),
+				   ((first + 1) << 4) | first);
+		if (ret)
+			return ret;
+		ret = regmap_update_bits(i2s->regmap, SUN50I_H6_I2S_TX_CHAN_SEL_REG(lane),
+					 SUN50I_H6_I2S_TX_CHAN_SEL_MASK |
+					 SUN50I_H6_I2S_TX_CHAN_SEL_OFFSET_MASK |
+					 SUN50I_H6_I2S_TX_CHAN_EN_MASK, select);
+		if (ret)
+			return ret;
+	}
+
+	ret = regmap_update_bits(i2s->regmap, SUN4I_I2S_CTRL_REG,
+				 SUN4I_I2S_CTRL_SDO_EN_MASK, sdo);
+	if (!ret)
+		i2s->hdmi_sdo_mask = sdo;
+	return ret;
+}
+
 static int sun4i_i2s_hw_params(struct snd_pcm_substream *substream,
 			       struct snd_pcm_hw_params *params,
 			       struct snd_soc_dai *dai)
@@ -608,7 +672,10 @@ static int sun4i_i2s_hw_params(struct snd_pcm_substream *substream,
 	if (i2s->slot_width)
 		slot_width = i2s->slot_width;
 
-	ret = i2s->variant->set_chan_cfg(i2s, channels, slots, slot_width);
+	if (i2s->hdmi_audio)
+		ret = sun60i_a733_i2s_hdmi_channels(i2s, channels, slots, slot_width);
+	else
+		ret = i2s->variant->set_chan_cfg(i2s, channels, slots, slot_width);
 	if (ret < 0) {
 		dev_err(dai->dev, "Invalid channel configuration\n");
 		return ret;
@@ -978,15 +1045,14 @@ static void sun4i_i2s_start_capture(struct sun4i_i2s *i2s)
 			   SUN4I_I2S_DMA_INT_CTRL_RX_DRQ_EN);
 }
 
-static void sun4i_i2s_start_playback(struct sun4i_i2s *i2s)
+static void sun4i_i2s_start_playback(struct sun4i_i2s *i2s, bool flush)
 {
-	/* Flush TX FIFO */
-	regmap_update_bits(i2s->regmap, SUN4I_I2S_FIFO_CTRL_REG,
-			   SUN4I_I2S_FIFO_CTRL_FLUSH_TX,
-			   SUN4I_I2S_FIFO_CTRL_FLUSH_TX);
-
-	/* Clear TX counter */
-	regmap_write(i2s->regmap, SUN4I_I2S_TX_CNT_REG, 0);
+	if (flush) {
+		regmap_update_bits(i2s->regmap, SUN4I_I2S_FIFO_CTRL_REG,
+				   SUN4I_I2S_FIFO_CTRL_FLUSH_TX,
+				   SUN4I_I2S_FIFO_CTRL_FLUSH_TX);
+		regmap_write(i2s->regmap, SUN4I_I2S_TX_CNT_REG, 0);
+	}
 
 	/* Enable TX Block */
 	regmap_update_bits(i2s->regmap, SUN4I_I2S_CTRL_REG,
@@ -1035,7 +1101,8 @@ static int sun4i_i2s_trigger(struct snd_pcm_substream *substream, int cmd,
 	case SNDRV_PCM_TRIGGER_PAUSE_RELEASE:
 	case SNDRV_PCM_TRIGGER_RESUME:
 		if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
-			sun4i_i2s_start_playback(i2s);
+			sun4i_i2s_start_playback(i2s, !i2s->hdmi_audio ||
+						      cmd != SNDRV_PCM_TRIGGER_PAUSE_RELEASE);
 		else
 			sun4i_i2s_start_capture(i2s);
 		break;
@@ -1084,7 +1151,28 @@ static int sun4i_i2s_set_tdm_slot(struct snd_soc_dai *dai,
 	return 0;
 }
 
+static int sun4i_i2s_startup(struct snd_pcm_substream *substream,
+			    struct snd_soc_dai *dai)
+{
+	static const unsigned int hdmi_channels[] = { 2, 4, 6, 8 };
+	static const struct snd_pcm_hw_constraint_list hdmi_channel_list = {
+		.count = ARRAY_SIZE(hdmi_channels),
+		.list = hdmi_channels,
+	};
+	struct sun4i_i2s *i2s = snd_soc_dai_get_drvdata(dai);
+
+	if (!i2s->hdmi_audio)
+		return 0;
+	if (substream->stream != SNDRV_PCM_STREAM_PLAYBACK)
+		return -EINVAL;
+
+	return snd_pcm_hw_constraint_list(substream->runtime, 0,
+					  SNDRV_PCM_HW_PARAM_CHANNELS,
+					  &hdmi_channel_list);
+}
+
 static const struct snd_soc_dai_ops sun4i_i2s_dai_ops = {
+	.startup	= sun4i_i2s_startup,
 	.hw_params	= sun4i_i2s_hw_params,
 	.set_fmt	= sun4i_i2s_set_fmt,
 	.set_sysclk	= sun4i_i2s_set_sysclk,
@@ -1304,10 +1392,10 @@ static int sun4i_i2s_runtime_resume(struct device *dev)
 	regmap_update_bits(i2s->regmap, SUN4I_I2S_CTRL_REG,
 			   SUN4I_I2S_CTRL_GL_EN, SUN4I_I2S_CTRL_GL_EN);
 
-	/* Enable the first output line */
 	regmap_update_bits(i2s->regmap, SUN4I_I2S_CTRL_REG,
 			   SUN4I_I2S_CTRL_SDO_EN_MASK,
-			   SUN4I_I2S_CTRL_SDO_EN(0));
+			   i2s->hdmi_audio ? i2s->hdmi_sdo_mask :
+					    SUN4I_I2S_CTRL_SDO_EN(0));
 
 	ret = clk_prepare_enable(i2s->mod_clk);
 	if (ret) {
@@ -1525,6 +1613,10 @@ static int sun4i_i2s_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev, "Failed to determine the quirks to use\n");
 		return -ENODEV;
 	}
+
+	i2s->hdmi_audio = of_device_is_compatible(pdev->dev.of_node,
+						 "allwinner,sun60i-a733-i2s") &&
+			  of_property_read_bool(pdev->dev.of_node, "allwinner,hdmi-audio");
 
 	i2s->bus_clk = devm_clk_get(&pdev->dev, "apb");
 	if (IS_ERR(i2s->bus_clk)) {

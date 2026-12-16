@@ -32,7 +32,6 @@
 
 extern int adap_test;
 extern char aic_fw_path[FW_PATH_MAX];
-extern struct aic_sdio_dev *aicbsp_sdiodev;
 
 static void cmd_dump(const struct rwnx_cmd *cmd)
 {
@@ -1949,15 +1948,17 @@ int aicbsp_driver_fw_init(struct aic_sdio_dev *sdiodev)
 	return 0;
 }
 
+static enum AICWF_IC aicbsp_feature_chip = PRODUCT_ID_AIC8801;
+
+void aicbsp_set_feature_chip(enum AICWF_IC chip)
+{
+	WRITE_ONCE(aicbsp_feature_chip, chip);
+}
+
 int aicbsp_get_feature(struct aicbsp_feature_t *feature, char *fw_path)
 {
-	if (aicbsp_sdiodev->chipid == PRODUCT_ID_AIC8801 ||
-        aicbsp_sdiodev->chipid == PRODUCT_ID_AIC8800DC ||
-        aicbsp_sdiodev->chipid == PRODUCT_ID_AIC8800DW){
-	    feature->sdio_clock = FEATURE_SDIO_CLOCK;
-	}else if (aicbsp_sdiodev->chipid == PRODUCT_ID_AIC8800D80){
-        feature->sdio_clock = FEATURE_SDIO_CLOCK_V3;
-	}
+	feature->sdio_clock = READ_ONCE(aicbsp_feature_chip) == PRODUCT_ID_AIC8800D80 ?
+			     FEATURE_SDIO_CLOCK_V3 : FEATURE_SDIO_CLOCK;
 	feature->sdio_phase = FEATURE_SDIO_PHASE;
 	feature->hwinfo     = aicbsp_info.hwinfo;
 	feature->fwlog_en   = aicbsp_info.fwlog_en;

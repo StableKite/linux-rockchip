@@ -169,6 +169,8 @@
 #define DWC3_OEVT		0xcc08
 #define DWC3_OEVTEN		0xcc0C
 #define DWC3_OSTS		0xcc10
+#define DWC3_LLUCTL0		0xd024
+#define DWC3_LLUCTL_INV_SYNC_HDR	BIT(30)
 
 /* Bit fields */
 
@@ -999,6 +1001,8 @@ struct dwc3_scratchpad_array {
  * @ref_clk: reference clock
  * @susp_clk: clock used when the SS phy is in low power (S3) state
  * @utmi_clk: clock used for USB2 PHY communication
+ * @bulk_clks: the clocks acquired as a group for the Allwinner A733
+ * @num_bulk_clks: number of clocks in @bulk_clks
  * @pipe_clk: clock used for USB3 PHY communication
  * @reset: reset control
  * @regs: base address for our registers
@@ -1031,6 +1035,7 @@ struct dwc3_scratchpad_array {
  * @role_sw: usb_role_switch handle
  * @role_switch_default_mode: default operation mode of controller while
  *			usb role is USB_ROLE_NONE.
+ * @rockchip_role_switch_quirk: use the Rockchip PHY and runtime PM role handling.
  * @current_role_sw_mode: current usb role switch mode.
  * @desired_role_sw_mode: desired usb role switch mode.
  * @usb_psy: pointer to power supply interface.
@@ -1104,6 +1109,7 @@ struct dwc3_scratchpad_array {
  * @dis_enblslpm_quirk: set if we clear enblslpm in GUSB2PHYCFG,
  *                      disabling the suspend signal to the PHY.
  * @dis_u1_entry_quirk: set if link entering into U1 state needs to be disabled.
+ * @a733_superspeed: A733 host port using the external COMB0 PHY.
  * @dis_u2_entry_quirk: set if link entering into U2 state needs to be disabled.
  * @dis_rxdet_inp3_quirk: set if we disable Rx.Detect in P3
  * @async_callbacks: if set, indicate that async callbacks will be used.
@@ -1176,6 +1182,8 @@ struct dwc3 {
 	struct clk		*susp_clk;
 	struct clk		*utmi_clk;
 	struct clk		*pipe_clk;
+	struct clk_bulk_data	*bulk_clks;
+	int			num_bulk_clks;
 
 	struct reset_control	*reset;
 
@@ -1202,6 +1210,7 @@ struct dwc3 {
 	struct usb_role_switch	*role_sw;
 	enum usb_dr_mode	role_switch_default_mode;
 #if defined(CONFIG_ARCH_ROCKCHIP) && defined(CONFIG_NO_GKI)
+	bool			rockchip_role_switch_quirk;
 	u32			current_role_sw_mode;
 	u32			desired_role_sw_mode;
 #endif
@@ -1345,6 +1354,7 @@ struct dwc3 {
 	unsigned		dis_u2_susphy_quirk:1;
 	unsigned		dis_enblslpm_quirk:1;
 	unsigned		dis_u1_entry_quirk:1;
+	unsigned		a733_superspeed:1;
 	unsigned		dis_u2_entry_quirk:1;
 	unsigned		dis_rxdet_inp3_quirk:1;
 	unsigned		dis_u2_freeclk_exists_quirk:1;

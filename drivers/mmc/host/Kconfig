@@ -977,6 +977,14 @@ config MMC_SUNXI
 	  This selects support for the SD/MMC Host Controller on
 	  Allwinner sunxi SoCs.
 
+config MMC_SUNXI_CQE
+	bool "Allwinner A733 eMMC Command Queue Engine support"
+	depends on MMC_SUNXI && HAS_DMA
+	select MMC_CQHCI
+	help
+	  Enable the A733 SMHC2 command queue when the device tree requests
+	  CQE and the eMMC supports queued commands.
+
 config MMC_CQHCI
 	tristate "Command Queue Host Controller Interface support"
 	depends on HAS_DMA

@@ -82,8 +82,8 @@ static void cedrus_fill_ref_pic(struct cedrus_ctx *ctx,
 	pic->bottom_field_order_cnt = cpu_to_le32(bottom_field_order_cnt);
 	pic->frame_info = cpu_to_le32(buf->codec.h264.pic_type << 8);
 
-	pic->luma_ptr = cpu_to_le32(cedrus_buf_addr(vbuf, &ctx->dst_fmt, 0));
-	pic->chroma_ptr = cpu_to_le32(cedrus_buf_addr(vbuf, &ctx->dst_fmt, 1));
+	pic->luma_ptr = cpu_to_le32(cedrus_dst_buf_addr(ctx, vbuf, 0));
+	pic->chroma_ptr = cpu_to_le32(cedrus_dst_buf_addr(ctx, vbuf, 1));
 	pic->mv_col_top_ptr =
 		cpu_to_le32(cedrus_h264_mv_col_buf_addr(ctx, position, 0));
 	pic->mv_col_bot_ptr =
@@ -336,7 +336,7 @@ static void cedrus_set_params(struct cedrus_ctx *ctx,
 	cedrus_write(dev, VE_H264_VLD_LEN, slice_bytes * 8);
 	cedrus_write(dev, VE_H264_VLD_OFFSET, 0);
 
-	src_buf_addr = vb2_dma_contig_plane_dma_addr(src_buf, 0);
+	src_buf_addr = cedrus_src_buf_addr(ctx, src_buf);
 	cedrus_write(dev, VE_H264_VLD_END, src_buf_addr + slice_bytes);
 	cedrus_write(dev, VE_H264_VLD_ADDR,
 		     VE_H264_VLD_ADDR_VAL(src_buf_addr) |
@@ -515,7 +515,6 @@ static int cedrus_h264_setup(struct cedrus_ctx *ctx, struct cedrus_run *run)
 
 static int cedrus_h264_start(struct cedrus_ctx *ctx)
 {
-	struct cedrus_dev *dev = ctx->dev;
 	unsigned int pic_info_size;
 	unsigned int field_size;
 	unsigned int mv_col_size;
@@ -544,9 +543,9 @@ static int cedrus_h264_start(struct cedrus_ctx *ctx)
 
 	ctx->codec.h264.pic_info_buf_size = pic_info_size;
 	ctx->codec.h264.pic_info_buf =
-		dma_alloc_attrs(dev->dev, ctx->codec.h264.pic_info_buf_size,
-				&ctx->codec.h264.pic_info_buf_dma,
-				GFP_KERNEL, DMA_ATTR_NO_KERNEL_MAPPING);
+		cedrus_dma_alloc(ctx, ctx->codec.h264.pic_info_buf_size,
+				 &ctx->codec.h264.pic_info_buf_dma,
+				 DMA_ATTR_NO_KERNEL_MAPPING);
 	if (!ctx->codec.h264.pic_info_buf)
 		return -ENOMEM;
 
@@ -558,9 +557,9 @@ static int cedrus_h264_start(struct cedrus_ctx *ctx)
 	 * so we don't have to overallocate.
 	 */
 	ctx->codec.h264.neighbor_info_buf =
-		dma_alloc_attrs(dev->dev, CEDRUS_NEIGHBOR_INFO_BUF_SIZE,
-				&ctx->codec.h264.neighbor_info_buf_dma,
-				GFP_KERNEL, DMA_ATTR_NO_KERNEL_MAPPING);
+		cedrus_dma_alloc(ctx, CEDRUS_NEIGHBOR_INFO_BUF_SIZE,
+				 &ctx->codec.h264.neighbor_info_buf_dma,
+				 DMA_ATTR_NO_KERNEL_MAPPING);
 	if (!ctx->codec.h264.neighbor_info_buf) {
 		ret = -ENOMEM;
 		goto err_pic_buf;
@@ -589,10 +588,10 @@ static int cedrus_h264_start(struct cedrus_ctx *ctx)
 	mv_col_size = field_size * 2 * CEDRUS_H264_FRAME_NUM;
 	ctx->codec.h264.mv_col_buf_size = mv_col_size;
 	ctx->codec.h264.mv_col_buf =
-		dma_alloc_attrs(dev->dev,
-				ctx->codec.h264.mv_col_buf_size,
-				&ctx->codec.h264.mv_col_buf_dma,
-				GFP_KERNEL, DMA_ATTR_NO_KERNEL_MAPPING);
+		cedrus_dma_alloc(ctx,
+				 ctx->codec.h264.mv_col_buf_size,
+				 &ctx->codec.h264.mv_col_buf_dma,
+				 DMA_ATTR_NO_KERNEL_MAPPING);
 	if (!ctx->codec.h264.mv_col_buf) {
 		ret = -ENOMEM;
 		goto err_neighbor_buf;
@@ -607,10 +606,10 @@ static int cedrus_h264_start(struct cedrus_ctx *ctx)
 		ctx->codec.h264.deblk_buf_size =
 			ALIGN(ctx->src_fmt.width, 32) * 12;
 		ctx->codec.h264.deblk_buf =
-			dma_alloc_attrs(dev->dev,
-					ctx->codec.h264.deblk_buf_size,
-					&ctx->codec.h264.deblk_buf_dma,
-					GFP_KERNEL, DMA_ATTR_NO_KERNEL_MAPPING);
+			cedrus_dma_alloc(ctx,
+					 ctx->codec.h264.deblk_buf_size,
+					 &ctx->codec.h264.deblk_buf_dma,
+					 DMA_ATTR_NO_KERNEL_MAPPING);
 		if (!ctx->codec.h264.deblk_buf) {
 			ret = -ENOMEM;
 			goto err_mv_col_buf;
@@ -623,10 +622,10 @@ static int cedrus_h264_start(struct cedrus_ctx *ctx)
 		ctx->codec.h264.intra_pred_buf_size =
 			ALIGN(ctx->src_fmt.width, 64) * 5 * 2;
 		ctx->codec.h264.intra_pred_buf =
-			dma_alloc_attrs(dev->dev,
-					ctx->codec.h264.intra_pred_buf_size,
-					&ctx->codec.h264.intra_pred_buf_dma,
-					GFP_KERNEL, DMA_ATTR_NO_KERNEL_MAPPING);
+			cedrus_dma_alloc(ctx,
+					 ctx->codec.h264.intra_pred_buf_size,
+					 &ctx->codec.h264.intra_pred_buf_dma,
+					 DMA_ATTR_NO_KERNEL_MAPPING);
 		if (!ctx->codec.h264.intra_pred_buf) {
 			ret = -ENOMEM;
 			goto err_deblk_buf;
@@ -636,57 +635,55 @@ static int cedrus_h264_start(struct cedrus_ctx *ctx)
 	return 0;
 
 err_deblk_buf:
-	dma_free_attrs(dev->dev, ctx->codec.h264.deblk_buf_size,
-		       ctx->codec.h264.deblk_buf,
-		       ctx->codec.h264.deblk_buf_dma,
-		       DMA_ATTR_NO_KERNEL_MAPPING);
+	cedrus_dma_free(ctx, ctx->codec.h264.deblk_buf_size,
+			ctx->codec.h264.deblk_buf,
+			ctx->codec.h264.deblk_buf_dma,
+			DMA_ATTR_NO_KERNEL_MAPPING);
 
 err_mv_col_buf:
-	dma_free_attrs(dev->dev, ctx->codec.h264.mv_col_buf_size,
-		       ctx->codec.h264.mv_col_buf,
-		       ctx->codec.h264.mv_col_buf_dma,
-		       DMA_ATTR_NO_KERNEL_MAPPING);
+	cedrus_dma_free(ctx, ctx->codec.h264.mv_col_buf_size,
+			ctx->codec.h264.mv_col_buf,
+			ctx->codec.h264.mv_col_buf_dma,
+			DMA_ATTR_NO_KERNEL_MAPPING);
 
 err_neighbor_buf:
-	dma_free_attrs(dev->dev, CEDRUS_NEIGHBOR_INFO_BUF_SIZE,
-		       ctx->codec.h264.neighbor_info_buf,
-		       ctx->codec.h264.neighbor_info_buf_dma,
-		       DMA_ATTR_NO_KERNEL_MAPPING);
+	cedrus_dma_free(ctx, CEDRUS_NEIGHBOR_INFO_BUF_SIZE,
+			ctx->codec.h264.neighbor_info_buf,
+			ctx->codec.h264.neighbor_info_buf_dma,
+			DMA_ATTR_NO_KERNEL_MAPPING);
 
 err_pic_buf:
-	dma_free_attrs(dev->dev, ctx->codec.h264.pic_info_buf_size,
-		       ctx->codec.h264.pic_info_buf,
-		       ctx->codec.h264.pic_info_buf_dma,
-		       DMA_ATTR_NO_KERNEL_MAPPING);
+	cedrus_dma_free(ctx, ctx->codec.h264.pic_info_buf_size,
+			ctx->codec.h264.pic_info_buf,
+			ctx->codec.h264.pic_info_buf_dma,
+			DMA_ATTR_NO_KERNEL_MAPPING);
 	return ret;
 }
 
 static void cedrus_h264_stop(struct cedrus_ctx *ctx)
 {
-	struct cedrus_dev *dev = ctx->dev;
-
-	dma_free_attrs(dev->dev, ctx->codec.h264.mv_col_buf_size,
-		       ctx->codec.h264.mv_col_buf,
-		       ctx->codec.h264.mv_col_buf_dma,
-		       DMA_ATTR_NO_KERNEL_MAPPING);
-	dma_free_attrs(dev->dev, CEDRUS_NEIGHBOR_INFO_BUF_SIZE,
-		       ctx->codec.h264.neighbor_info_buf,
-		       ctx->codec.h264.neighbor_info_buf_dma,
-		       DMA_ATTR_NO_KERNEL_MAPPING);
-	dma_free_attrs(dev->dev, ctx->codec.h264.pic_info_buf_size,
-		       ctx->codec.h264.pic_info_buf,
-		       ctx->codec.h264.pic_info_buf_dma,
-		       DMA_ATTR_NO_KERNEL_MAPPING);
+	cedrus_dma_free(ctx, ctx->codec.h264.mv_col_buf_size,
+			ctx->codec.h264.mv_col_buf,
+			ctx->codec.h264.mv_col_buf_dma,
+			DMA_ATTR_NO_KERNEL_MAPPING);
+	cedrus_dma_free(ctx, CEDRUS_NEIGHBOR_INFO_BUF_SIZE,
+			ctx->codec.h264.neighbor_info_buf,
+			ctx->codec.h264.neighbor_info_buf_dma,
+			DMA_ATTR_NO_KERNEL_MAPPING);
+	cedrus_dma_free(ctx, ctx->codec.h264.pic_info_buf_size,
+			ctx->codec.h264.pic_info_buf,
+			ctx->codec.h264.pic_info_buf_dma,
+			DMA_ATTR_NO_KERNEL_MAPPING);
 	if (ctx->codec.h264.deblk_buf_size)
-		dma_free_attrs(dev->dev, ctx->codec.h264.deblk_buf_size,
-			       ctx->codec.h264.deblk_buf,
-			       ctx->codec.h264.deblk_buf_dma,
-			       DMA_ATTR_NO_KERNEL_MAPPING);
+		cedrus_dma_free(ctx, ctx->codec.h264.deblk_buf_size,
+				ctx->codec.h264.deblk_buf,
+				ctx->codec.h264.deblk_buf_dma,
+				DMA_ATTR_NO_KERNEL_MAPPING);
 	if (ctx->codec.h264.intra_pred_buf_size)
-		dma_free_attrs(dev->dev, ctx->codec.h264.intra_pred_buf_size,
-			       ctx->codec.h264.intra_pred_buf,
-			       ctx->codec.h264.intra_pred_buf_dma,
-			       DMA_ATTR_NO_KERNEL_MAPPING);
+		cedrus_dma_free(ctx, ctx->codec.h264.intra_pred_buf_size,
+				ctx->codec.h264.intra_pred_buf,
+				ctx->codec.h264.intra_pred_buf_dma,
+				DMA_ATTR_NO_KERNEL_MAPPING);
 }
 
 static void cedrus_h264_trigger(struct cedrus_ctx *ctx)

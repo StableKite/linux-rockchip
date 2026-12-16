@@ -84,6 +84,7 @@ static void xhci_plat_quirks(struct device *dev, struct xhci_hcd *xhci)
 	 * dev struct in order to setup MSI
 	 */
 	xhci->quirks |= XHCI_PLAT | priv->quirks;
+	xhci->post_setup_reset = priv->post_setup_reset;
 }
 
 /* called during probe() after chip reset completes */

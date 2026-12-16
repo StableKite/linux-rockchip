@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/* Orange Pi Zero 2W with the optional CVBS breakout connected. */
+
+/dts-v1/;
+
+#include "sun50i-h618-orangepi-zero2w.dtsi"
+#include "sun50i-h616-display-de33.dtsi"
+
+&{/soc} {
+	tv-encoder@6520000 {
+		compatible = "allwinner,sun50i-h616-tv-encoder";
+		reg = <0x06520000 0x100>, <0x06524000 0x3fc>;
+		reg-names = "top", "encoder";
+		clocks = <&ccu CLK_BUS_TVE_TOP>, <&ccu CLK_BUS_TVE0>, <&ccu CLK_TVE0>;
+		clock-names = "top", "bus", "mod";
+		resets = <&ccu RST_BUS_TVE_TOP>, <&ccu RST_BUS_TVE0>;
+		reset-names = "top", "encoder";
+		assigned-clocks = <&ccu CLK_TVE0>;
+		assigned-clock-parents = <&ccu CLK_PLL_VIDEO1>;
+		nvmem-cells = <&tvout_calibration>;
+		nvmem-cell-names = "calibration";
+
+		port {
+			tve_in_tv0: endpoint {
+				remote-endpoint = <&tcon_tv0_out>;
+			};
+		};
+	};
+};
+
+&tcon_tv0_out {
+	remote-endpoint = <&tve_in_tv0>;
+};

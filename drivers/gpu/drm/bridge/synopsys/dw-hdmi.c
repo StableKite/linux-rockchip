@@ -235,6 +235,7 @@ struct dw_hdmi_i2c {
 	struct mutex		lock;	/* used to serialize data transfers */
 	struct completion	cmp;
 	u8			stat;
+	bool			closed;
 
 	u8			slave_reg;
 	bool			is_regaddr;
@@ -294,6 +295,7 @@ struct dw_hdmi {
 	bool sink_is_hdmi;
 	bool sink_has_audio;
 	bool hpd_state;
+	bool shutting_down;
 	bool support_hdmi;
 	bool force_logo;		/* force uboot hdmi output specific resolution */
 	bool force_kernel_output;	/* force kernel hdmi output specific resolution */
@@ -458,7 +460,7 @@ static void repo_hpd_event(struct work_struct *p_work)
 			if (hdmi->plat_data->set_ddc_io)
 				hdmi->plat_data->set_ddc_io(data, hdmi->hpd_state);
 #if IS_REACHABLE(CONFIG_DRM_DW_HDMI_CEC)
-			if (hdmi->cec_adap->devnode.registered)
+			if (hdmi->cec_adap && hdmi->cec_adap->devnode.registered)
 				cec_queue_pin_hpd_event(hdmi->cec_adap,
 							hdmi->hpd_state,
 							ktime_get());
@@ -491,10 +493,64 @@ static bool check_hdmi_irq(struct dw_hdmi *hdmi, int intr_stat,
 	return true;
 }
 
-static void init_hpd_work(struct dw_hdmi *hdmi)
+static int init_hpd_work(struct dw_hdmi *hdmi)
 {
 	hdmi->workqueue = create_workqueue("hpd_queue");
+	if (!hdmi->workqueue)
+		return -ENOMEM;
+
 	INIT_DELAYED_WORK(&hdmi->work, repo_hpd_event);
+	return 0;
+}
+
+static void dw_hdmi_ddc_close(struct dw_hdmi *hdmi)
+{
+	struct dw_hdmi_i2c *i2c = hdmi->i2c;
+
+	if (!i2c)
+		return;
+
+	/* An in-flight transfer needs the completion interrupt until it exits. */
+	mutex_lock(&i2c->lock);
+	i2c->closed = true;
+	mutex_unlock(&i2c->lock);
+}
+
+static void dw_hdmi_mask_hpd_hdcp_irqs(struct dw_hdmi *hdmi)
+{
+	hdmi_writeb(hdmi, 0xff, HDMI_IH_MUTE_PHY_STAT0);
+	hdmi_writeb(hdmi, 0xff, HDMI_A_APIINTMSK);
+	hdmi_writeb(hdmi, 0xff, HDMI_HDCP22REG_MASK);
+	hdmi_writeb(hdmi, 0xff, HDMI_HDCP22REG_MUTE);
+}
+
+static void dw_hdmi_stop_hpd(struct dw_hdmi *hdmi)
+{
+	WRITE_ONCE(hdmi->shutting_down, true);
+
+	if (hdmi->irq) {
+		/* Keep the DDC completion interrupt live while draining users. */
+		dw_hdmi_mask_hpd_hdcp_irqs(hdmi);
+		synchronize_irq(hdmi->irq);
+		/* A handler already running may have rearmed its source. */
+		dw_hdmi_mask_hpd_hdcp_irqs(hdmi);
+	}
+
+	dw_hdmi_ddc_close(hdmi);
+	cancel_delayed_work_sync(&hdmi->work);
+	destroy_workqueue(hdmi->workqueue);
+}
+
+static void dw_hdmi_release_ddc_irq(struct dw_hdmi *hdmi)
+{
+	if (hdmi->i2c)
+		i2c_del_adapter(&hdmi->i2c->adap);
+	else if (hdmi->ddc)
+		i2c_put_adapter(hdmi->ddc);
+	hdmi->ddc = NULL;
+
+	if (hdmi->irq)
+		devm_free_irq(hdmi->dev, hdmi->irq, hdmi);
 }
 
 static void dw_hdmi_i2c_set_divs(struct dw_hdmi *hdmi)
@@ -801,7 +857,7 @@ static int dw_hdmi_i2c_xfer(struct i2c_adapter *adap,
 			    struct i2c_msg *msgs, int num)
 {
 	struct dw_hdmi *hdmi = i2c_get_adapdata(adap);
-	struct dw_hdmi_i2c *i2c = hdmi->i2c;
+	struct dw_hdmi_i2c *i2c = container_of(adap, struct dw_hdmi_i2c, adap);
 	u8 addr = msgs[0].addr;
 	int i, ret = 0;
 
@@ -826,6 +882,10 @@ static int dw_hdmi_i2c_xfer(struct i2c_adapter *adap,
 	}
 
 	mutex_lock(&i2c->lock);
+	if (i2c->closed) {
+		ret = -ESHUTDOWN;
+		goto unlock;
+	}
 
 	hdmi_writeb(hdmi, 0, HDMI_I2CM_SOFTRSTZ);
 	udelay(100);
@@ -870,6 +930,7 @@ static int dw_hdmi_i2c_xfer(struct i2c_adapter *adap,
 	hdmi_writeb(hdmi, HDMI_IH_I2CM_STAT0_ERROR | HDMI_IH_I2CM_STAT0_DONE,
 		    HDMI_IH_MUTE_I2CM_STAT0);
 
+unlock:
 	mutex_unlock(&i2c->lock);
 
 	return ret;
@@ -897,6 +958,7 @@ static struct i2c_adapter *dw_hdmi_i2c_adapter(struct dw_hdmi *hdmi)
 
 	mutex_init(&i2c->lock);
 	init_completion(&i2c->cmp);
+	i2c->closed = true;
 
 	adap = &i2c->adap;
 	adap->class = I2C_CLASS_DDC;
@@ -1904,12 +1966,13 @@ static void dw_hdmi_phy_enable_tmds(struct dw_hdmi *hdmi, u8 enable)
 			 HDMI_PHY_CONF0_ENTMDS_MASK);
 }
 
-static void dw_hdmi_phy_enable_svsret(struct dw_hdmi *hdmi, u8 enable)
+void dw_hdmi_phy_enable_svsret(struct dw_hdmi *hdmi, u8 enable)
 {
 	hdmi_mask_writeb(hdmi, enable, HDMI_PHY_CONF0,
 			 HDMI_PHY_CONF0_SVSRET_OFFSET,
 			 HDMI_PHY_CONF0_SVSRET_MASK);
 }
+EXPORT_SYMBOL_GPL(dw_hdmi_phy_enable_svsret);
 
 void dw_hdmi_phy_gen2_pddq(struct dw_hdmi *hdmi, u8 enable)
 {
@@ -4450,6 +4513,10 @@ static irqreturn_t dw_hdmi_hardirq(int irq, void *dev_id)
 
 	if (hdmi->i2c)
 		ret = dw_hdmi_i2c_irq(hdmi);
+	if (READ_ONCE(hdmi->shutting_down)) {
+		dw_hdmi_mask_hpd_hdcp_irqs(hdmi);
+		return ret;
+	}
 
 	intr_stat = hdmi_readb(hdmi, HDMI_IH_PHY_STAT0);
 	if (intr_stat) {
@@ -4527,6 +4594,9 @@ static irqreturn_t dw_hdmi_irq(int irq, void *dev_id)
 	struct drm_connector_state *conn_state;
 	u8 intr_stat, phy_int_pol, phy_pol_mask, phy_stat, hdcp14_stat, hdcp22_stat;
 	u32 val;
+
+	if (READ_ONCE(hdmi->shutting_down))
+		return IRQ_HANDLED;
 
 	intr_stat = hdmi_readb(hdmi, HDMI_IH_PHY_STAT0);
 	phy_int_pol = hdmi_readb(hdmi, HDMI_PHY_POL0);
@@ -5097,48 +5167,6 @@ static void dw_hdmi_register_hdcp(struct device *dev, struct dw_hdmi *hdmi, u32 
 		hdmi->hdcp = hdmi->hdcp_dev->dev.platform_data;
 }
 
-static int get_force_logo_property(struct dw_hdmi *hdmi)
-{
-	struct device_node *dss;
-	struct device_node *route;
-	struct device_node *route_hdmi;
-
-	dss = of_find_node_by_name(NULL, "display-subsystem");
-	if (!dss) {
-		dev_err(hdmi->dev, "can't find display-subsystem\n");
-		return -ENODEV;
-	}
-
-	route = of_find_node_by_name(dss, "route");
-	if (!route) {
-		dev_err(hdmi->dev, "can't find route\n");
-		of_node_put(dss);
-		return -ENODEV;
-	}
-	of_node_put(dss);
-
-	route_hdmi = of_find_node_by_name(route, "route-hdmi");
-	if (!route_hdmi) {
-		dev_err(hdmi->dev, "can't find route-hdmi\n");
-		of_node_put(route);
-		return -ENODEV;
-	}
-	of_node_put(route);
-
-	if (!of_device_is_available(route_hdmi)) {
-		dev_dbg(hdmi->dev, "route-hdmi is disabled\n");
-		of_node_put(route_hdmi);
-		return 0;
-	}
-
-	hdmi->force_logo =
-		of_property_read_bool(route_hdmi, "force-output");
-
-	of_node_put(route_hdmi);
-
-	return 0;
-}
-
 void
 dw_hdmi_cec_wake_ops_register(struct dw_hdmi *hdmi, const struct dw_hdmi_cec_wake_ops *cec_ops)
 {
@@ -5269,7 +5297,8 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 			break;
 		default:
 			dev_err(dev, "reg-io-width must be 1 or 4\n");
-			return ERR_PTR(-EINVAL);
+			ret = -EINVAL;
+			goto err_res;
 		}
 
 		iores = platform_get_resource(pdev, IORESOURCE_MEM, 0);
@@ -5346,23 +5375,22 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 		dev_err(dev, "Unsupported HDMI controller (%04x:%02x:%02x)\n",
 			hdmi->version, prod_id0, prod_id1);
 		ret = -ENODEV;
-		goto err_iahb;
+		goto err_cec;
 	}
 
 	ret = dw_hdmi_detect_phy(hdmi);
 	if (ret < 0)
-		goto err_iahb;
+		goto err_cec;
 
 	dev_info(dev, "Detected HDMI TX controller v%x.%03x %s HDCP (%s)\n",
 		 hdmi->version >> 12, hdmi->version & 0xfff,
 		 prod_id1 & HDMI_PRODUCT_ID1_HDCP ? "with" : "without",
 		 hdmi->phy.name);
 
-	ret = get_force_logo_property(hdmi);
-	if (ret)
-		goto err_iahb;
+	hdmi->force_logo = plat_data->force_logo;
 
-	if (hdmi->plat_data->get_force_timing(hdmi->plat_data->phy_data))
+	if (hdmi->plat_data->get_force_timing &&
+	    hdmi->plat_data->get_force_timing(hdmi->plat_data->phy_data))
 		hdmi->force_kernel_output = true;
 
 	hdmi->logo_plug_out = false;
@@ -5385,20 +5413,22 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 			hdmi->plat_data->set_ddc_io(hdmi->plat_data->phy_data, false);
 	}
 
-	init_hpd_work(hdmi);
+	ret = init_hpd_work(hdmi);
+	if (ret)
+		goto err_cec;
 
 	irq = platform_get_irq(pdev, 0);
 	if (irq < 0) {
 		ret = irq;
-		goto err_iahb;
+		goto err_hpd;
 	}
 
-	hdmi->irq = irq;
 	ret = devm_request_threaded_irq(dev, irq, dw_hdmi_hardirq,
 					dw_hdmi_irq, IRQF_SHARED | IRQF_ONESHOT,
 					dev_name(dev), hdmi);
 	if (ret)
-		goto err_iahb;
+		goto err_hpd;
+	hdmi->irq = irq;
 
 	/*
 	 * To prevent overflows in HDMI_IH_FC_STAT2, set the clk regenerator
@@ -5427,8 +5457,11 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 		}
 
 		hdmi->ddc = dw_hdmi_i2c_adapter(hdmi);
-		if (IS_ERR(hdmi->ddc))
+		if (IS_ERR(hdmi->ddc)) {
+			ret = PTR_ERR(hdmi->ddc);
 			hdmi->ddc = NULL;
+			goto err_hpd;
+		}
 		/*
 		 * Read high and low time from device tree. If not available use
 		 * the default timing scl clock rate is about 99.6KHz.
@@ -5442,6 +5475,11 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 	}
 
 	dw_hdmi_init_hw(hdmi);
+	if (hdmi->i2c) {
+		mutex_lock(&hdmi->i2c->lock);
+		hdmi->i2c->closed = false;
+		mutex_unlock(&hdmi->i2c->lock);
+	}
 
 	hdmi->bridge.driver_private = hdmi;
 	hdmi->bridge.funcs = &dw_hdmi_bridge_funcs;
@@ -5461,7 +5499,7 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 		if (!remote || !of_device_is_available(remote)) {
 			of_node_put(remote);
 			ret = -ENODEV;
-			goto err_iahb;
+			goto err_hpd;
 		}
 
 		hdmi->next_bridge = of_drm_find_bridge(remote);
@@ -5469,11 +5507,41 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 		if (!hdmi->next_bridge) {
 			dev_err(hdmi->dev, "can't find next bridge\n");
 			ret = -EPROBE_DEFER;
-			goto err_iahb;
+			goto err_hpd;
 		}
 
 		hdmi->sink_is_hdmi = true;
 		hdmi->sink_has_audio = true;
+	}
+
+	hdmi->extcon = devm_extcon_dev_allocate(hdmi->dev, dw_hdmi_cable);
+	if (IS_ERR(hdmi->extcon)) {
+		ret = PTR_ERR(hdmi->extcon);
+		dev_err(hdmi->dev, "allocate extcon failed: %d\n", ret);
+		goto err_hpd;
+	}
+
+	ret = devm_extcon_dev_register(hdmi->dev, hdmi->extcon);
+	if (ret) {
+		dev_err(hdmi->dev, "failed to register extcon: %d\n",
+			ret);
+		goto err_hpd;
+	}
+
+	ret = extcon_set_property_capability(hdmi->extcon, EXTCON_DISP_HDMI,
+					     EXTCON_PROP_DISP_HPD);
+	if (ret) {
+		dev_err(hdmi->dev,
+			"failed to set USB property capability: %d\n",
+			ret);
+		goto err_hpd;
+	}
+
+	hdmi->hdcp2_nb.notifier_call = dw_hdmi_hdcp2_notifier_callback;
+	ret = dw_hdcp_register_notifier(&hdmi->hdcp2_nb);
+	if (ret) {
+		dev_err(&pdev->dev, "Failed to register notifier: %d\n", ret);
+		goto err_hpd;
 	}
 
 	memset(&pdevinfo, 0, sizeof(pdevinfo));
@@ -5485,7 +5553,7 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 
 	hdmi->cts_manual = of_property_read_bool(np, "rockchip,cts-manual");
 
-	if (iores && config3 & HDMI_CONFIG3_AHBAUDDMA) {
+	if (!plat_data->i2s_audio_only && iores && config3 & HDMI_CONFIG3_AHBAUDDMA) {
 		struct dw_hdmi_audio_data audio;
 
 		audio.phys = iores->start;
@@ -5517,7 +5585,7 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 		pdevinfo.size_data = sizeof(audio);
 		pdevinfo.dma_mask = DMA_BIT_MASK(32);
 		hdmi->audio = platform_device_register_full(&pdevinfo);
-	} else if (iores && config3 & HDMI_CONFIG3_GPAUD) {
+	} else if (!plat_data->i2s_audio_only && iores && config3 & HDMI_CONFIG3_GPAUD) {
 		struct dw_hdmi_audio_data audio;
 
 		audio.phys = iores->start;
@@ -5535,6 +5603,8 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 		pdevinfo.size_data = sizeof(audio);
 		pdevinfo.dma_mask = DMA_BIT_MASK(32);
 		hdmi->audio = platform_device_register_full(&pdevinfo);
+	} else if (plat_data->i2s_audio_only) {
+		dev_warn(dev, "HDMI transmitter does not advertise an I2S audio interface\n");
 	}
 
 	if (!plat_data->disable_cec && (config0 & HDMI_CONFIG0_CEC)) {
@@ -5556,35 +5626,6 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 		hdmi->cec = platform_device_register_full(&pdevinfo);
 	}
 
-	hdmi->extcon = devm_extcon_dev_allocate(hdmi->dev, dw_hdmi_cable);
-	if (IS_ERR(hdmi->extcon)) {
-		ret = PTR_ERR(hdmi->extcon);
-		dev_err(hdmi->dev, "allocate extcon failed: %d\n", ret);
-		goto err_iahb;
-	}
-
-	ret = devm_extcon_dev_register(hdmi->dev, hdmi->extcon);
-	if (ret) {
-		dev_err(hdmi->dev, "failed to register extcon: %d\n",
-			ret);
-		goto err_iahb;
-	}
-
-	ret = extcon_set_property_capability(hdmi->extcon, EXTCON_DISP_HDMI,
-					     EXTCON_PROP_DISP_HPD);
-	if (ret) {
-		dev_err(hdmi->dev,
-			"failed to set USB property capability: %d\n",
-			ret);
-		goto err_iahb;
-	}
-
-	hdmi->hdcp2_nb.notifier_call = dw_hdmi_hdcp2_notifier_callback;
-	ret = dw_hdcp_register_notifier(&hdmi->hdcp2_nb);
-	if (ret) {
-		dev_err(&pdev->dev, "Failed to register notifier: %d\n", ret);
-		goto err_iahb;
-	}
 
 	drm_bridge_add(&hdmi->bridge);
 
@@ -5596,15 +5637,17 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 
 	return hdmi;
 
+err_hpd:
+	dw_hdmi_stop_hpd(hdmi);
+	dw_hdmi_release_ddc_irq(hdmi);
+err_cec:
+	clk_disable_unprepare(hdmi->cec_clk);
 err_iahb:
 	clk_disable_unprepare(hdmi->iahb_clk);
-	clk_disable_unprepare(hdmi->cec_clk);
 err_isfr:
 	clk_disable_unprepare(hdmi->isfr_clk);
 err_res:
-	if (hdmi->i2c)
-		i2c_del_adapter(&hdmi->i2c->adap);
-	else
+	if (hdmi->ddc)
 		i2c_put_adapter(hdmi->ddc);
 
 	return ERR_PTR(ret);
@@ -5613,28 +5656,20 @@ EXPORT_SYMBOL_GPL(dw_hdmi_probe);
 
 void dw_hdmi_remove(struct dw_hdmi *hdmi)
 {
-	if (hdmi->irq)
-		disable_irq(hdmi->irq);
-
-	cancel_delayed_work(&hdmi->work);
-	flush_workqueue(hdmi->workqueue);
-	destroy_workqueue(hdmi->workqueue);
+	dw_hdmi_stop_hpd(hdmi);
 
 	dw_hdcp_unregister_notifier(&hdmi->hdcp2_nb);
 
 	drm_bridge_remove(&hdmi->bridge);
 
-	if (hdmi->audio && !IS_ERR(hdmi->audio))
-		platform_device_unregister(hdmi->audio);
-	if (hdmi->hdcp_dev && !IS_ERR(hdmi->hdcp_dev))
+	if (!IS_ERR_OR_NULL(hdmi->hdcp_dev))
 		platform_device_unregister(hdmi->hdcp_dev);
-	if (!IS_ERR(hdmi->cec))
+	if (!IS_ERR_OR_NULL(hdmi->cec))
 		platform_device_unregister(hdmi->cec);
+	if (!IS_ERR_OR_NULL(hdmi->audio))
+		platform_device_unregister(hdmi->audio);
 
-	/* Disable all interrupts */
-	hdmi_writeb(hdmi, ~0, HDMI_IH_MUTE_PHY_STAT0);
-
-	if (!hdmi->next_bridge) {
+	if (hdmi->connector.funcs) {
 		dw_hdmi_destroy_properties(hdmi);
 		hdmi->connector.funcs->destroy(&hdmi->connector);
 	}
@@ -5642,14 +5677,11 @@ void dw_hdmi_remove(struct dw_hdmi *hdmi)
 	if (hdmi->bridge.encoder)
 		hdmi->bridge.encoder->funcs->destroy(hdmi->bridge.encoder);
 
+	dw_hdmi_release_ddc_irq(hdmi);
+
 	clk_disable_unprepare(hdmi->iahb_clk);
 	clk_disable_unprepare(hdmi->isfr_clk);
 	clk_disable_unprepare(hdmi->cec_clk);
-
-	if (hdmi->i2c)
-		i2c_del_adapter(&hdmi->i2c->adap);
-	else
-		i2c_put_adapter(hdmi->ddc);
 }
 EXPORT_SYMBOL_GPL(dw_hdmi_remove);
 

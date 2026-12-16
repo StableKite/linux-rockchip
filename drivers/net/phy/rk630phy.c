@@ -17,6 +17,7 @@
 #include <linux/mii.h>
 #include <linux/netdevice.h>
 #include <linux/nvmem-consumer.h>
+#include <linux/of.h>
 #include <linux/of_irq.h>
 #include <linux/phy.h>
 #include <linux/platform_device.h>
@@ -768,11 +769,39 @@ static int rk630_phy_resume(struct phy_device *phydev)
 	return genphy_resume(phydev);
 }
 
+static int rk630_phy_match(struct phy_device *phydev)
+{
+	static const char * const xpowers_packages[] = {
+		"x-powers,ac200-ephy-package",
+		"x-powers,ac300-ephy-package",
+		"x-powers,acx00-ephy-package",
+		NULL,
+	};
+	struct device_node *package;
+	bool match = phydev->phy_id == RK630_PHY_ID;
+
+	if (phydev->is_c45) {
+		match = false;
+		for (unsigned int i = 1; i < ARRAY_SIZE(phydev->c45_ids.device_ids); i++)
+			match |= phydev->c45_ids.device_ids[i] == RK630_PHY_ID;
+	}
+	if (!match)
+		return 0;
+
+	/* The X-Powers link PHYs use the same Clause 22 identifier. */
+	package = of_get_parent(phydev->mdio.dev.of_node);
+	match = !of_device_compatible_match(package, xpowers_packages);
+	of_node_put(package);
+
+	return match;
+}
+
 static struct phy_driver rk630_phy_driver[] = {
 {
 	.phy_id			= RK630_PHY_ID,
 	.phy_id_mask		= 0xffffffff,
 	.name			= "RK630 PHY",
+	.match_phy_device	= rk630_phy_match,
 	.features		= PHY_BASIC_FEATURES,
 	.flags			= 0,
 	.link_change_notify	= rk630_phy_link_change_notify,

@@ -587,8 +587,38 @@ static void xhci_disable_port(struct usb_hcd *hcd, struct xhci_hcd *xhci,
 		 hcd->self.busnum, wIndex + 1, port_status);
 }
 
+static bool xhci_a733_ss_port(struct xhci_hcd *xhci, struct xhci_port *port)
+{
+	return (xhci->quirks & XHCI_A733_PORT_CHANGE) &&
+	       port->rhub->hcd->speed >= HCD_USB3;
+}
+
+/* Called with xhci->lock held in both root hub status paths. */
+static u32 xhci_a733_portsc(struct xhci_hcd *xhci, struct xhci_port *port,
+			   u32 portsc)
+{
+	bool connected = portsc & PORT_CONNECT;
+
+	if (!xhci_a733_ss_port(xhci, port))
+		return portsc;
+
+	port->cleared_change_bits &= portsc;
+	if (!(portsc & (PORT_RESET | PORT_WR)) &&
+	    connected != port->last_connected) {
+		port->last_connected = connected;
+		port->connection_change = true;
+		/* Treat changes on the new connection as a new generation. */
+		port->cleared_change_bits = 0;
+	}
+
+	portsc &= ~port->cleared_change_bits;
+	if (port->connection_change)
+		portsc |= PORT_CSC;
+	return portsc;
+}
+
 static void xhci_clear_port_change_bit(struct xhci_hcd *xhci, u16 wValue,
-		u16 wIndex, __le32 __iomem *addr, u32 port_status)
+		u16 wIndex, struct xhci_port *port, u32 port_status)
 {
 	char *port_change_bit;
 	u32 status;
@@ -631,8 +661,15 @@ static void xhci_clear_port_change_bit(struct xhci_hcd *xhci, u16 wValue,
 		return;
 	}
 	/* Change bits are all write 1 to clear */
-	writel(port_status | status, addr);
-	port_status = readl(addr);
+	writel(port_status | status, port->addr);
+	port_status = readl(port->addr);
+
+	if (xhci_a733_ss_port(xhci, port) && port_status != U32_MAX) {
+		port->cleared_change_bits &= ~status;
+		port->cleared_change_bits |= port_status & status;
+		if (status == PORT_CSC)
+			port->connection_change = false;
+	}
 
 	xhci_dbg(xhci, "clear port%d %s change, portsc: 0x%x\n",
 		 wIndex + 1, port_change_bit, port_status);
@@ -1130,6 +1167,7 @@ static u32 xhci_get_port_status(struct usb_hcd *hcd,
 
 	rhub = xhci_get_rhub(hcd);
 	port = rhub->ports[wIndex];
+	raw_port_status = xhci_a733_portsc(hcd_to_xhci(hcd), port, raw_port_status);
 
 	/* common wPortChange bits */
 	if (raw_port_status & PORT_CSC)
@@ -1477,7 +1515,12 @@ int xhci_hub_control(struct usb_hcd *hcd, u16 typeReq, u16 wValue,
 			xhci_set_port_power(xhci, hcd, wIndex, true, &flags);
 			break;
 		case USB_PORT_FEAT_RESET:
-			temp = (temp | PORT_RESET);
+			if (xhci_a733_ss_port(xhci, ports[wIndex])) {
+				ports[wIndex]->cleared_change_bits &= ~(PORT_RC | PORT_WRC);
+				temp |= PORT_WR;
+			} else {
+				temp |= PORT_RESET;
+			}
 			writel(temp, ports[wIndex]->addr);
 
 			temp = readl(ports[wIndex]->addr);
@@ -1492,6 +1535,8 @@ int xhci_hub_control(struct usb_hcd *hcd, u16 typeReq, u16 wValue,
 				 hcd->self.busnum, wIndex + 1, temp);
 			break;
 		case USB_PORT_FEAT_BH_PORT_RESET:
+			if (xhci_a733_ss_port(xhci, ports[wIndex]))
+				ports[wIndex]->cleared_change_bits &= ~PORT_WRC;
 			temp |= PORT_WR;
 			writel(temp, ports[wIndex]->addr);
 			temp = readl(ports[wIndex]->addr);
@@ -1584,7 +1629,7 @@ int xhci_hub_control(struct usb_hcd *hcd, u16 typeReq, u16 wValue,
 		case USB_PORT_FEAT_C_PORT_LINK_STATE:
 		case USB_PORT_FEAT_C_PORT_CONFIG_ERROR:
 			xhci_clear_port_change_bit(xhci, wValue, wIndex,
-					ports[wIndex]->addr, temp);
+					ports[wIndex], temp);
 			break;
 		case USB_PORT_FEAT_ENABLE:
 			xhci_disable_port(hcd, xhci, wIndex,
@@ -1669,6 +1714,7 @@ int xhci_hub_status_data(struct usb_hcd *hcd, char *buf)
 			break;
 		}
 		trace_xhci_hub_status_data(i, temp);
+		temp = xhci_a733_portsc(xhci, ports[i], temp);
 
 		if ((temp & mask) != 0 ||
 			(bus_state->port_c_suspend & 1 << i) ||
@@ -1682,7 +1728,9 @@ int xhci_hub_status_data(struct usb_hcd *hcd, char *buf)
 		if (temp & PORT_OC)
 			status = 1;
 	}
-	if (!status && !reset_change) {
+	/* A stuck change bit may prevent delivery of the next port event. */
+	if (!status && !reset_change &&
+	    !((xhci->quirks & XHCI_A733_PORT_CHANGE) && hcd->speed >= HCD_USB3)) {
 		xhci_dbg(xhci, "%s: stopping usb%d port polling\n",
 			 __func__, hcd->self.busnum);
 		clear_bit(HCD_FLAG_POLL_RH, &hcd->flags);

@@ -137,3 +137,11 @@ config SCSI_UFS_ROCKCHIP
 
 	  Select this if you have UFS controller on Rockchip chipset.
 	  If unsure, say N.
+
+config SCSI_UFS_SUNXI
+	tristate "Allwinner A733 UFS host controller"
+	depends on SCSI_UFSHCD_PLATFORM && (ARCH_SUNXI || COMPILE_TEST)
+	depends on NVMEM
+	help
+	  Enable the A733 UFS platform host controller and its integrated M-PHY.
+	  The controller uses factory trim values from the Allwinner SID.
