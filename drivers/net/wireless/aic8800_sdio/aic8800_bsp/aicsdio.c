@@ -1501,6 +1501,8 @@ void aicwf_sdio_hal_irqhandler(struct sdio_func *func)
 		return;
 
 	sdiodev = bus_if->bus_priv.sdio;
+	if (!sdiodev)
+		return;
 	if (sdiodev->sdio_hal_irqhandler) {
 		sdiodev->sdio_hal_irqhandler(func);
 		return;
@@ -1515,6 +1517,8 @@ void aicwf_sdio_hal_irqhandler(struct sdio_func *func)
 	    sdiodev->chipid == PRODUCT_ID_AIC8800DC ||
 	    sdiodev->chipid == PRODUCT_ID_AIC8800DW) {
 		ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.block_cnt_reg, &intstatus);
+		if (ret)
+			return;
 
 		while (intstatus) {
 			if (intstatus >= 64) {
@@ -1529,25 +1533,25 @@ void aicwf_sdio_hal_irqhandler(struct sdio_func *func)
 				aicwf_sdio_enq_rxpkt(sdiodev, pkt);
 
 			ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.block_cnt_reg, &intstatus);
+			if (ret)
+				break;
 		}
 	} else if (sdiodev->chipid == PRODUCT_ID_AIC8800D80) {
-        do {
-            ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.misc_int_status_reg, &intstatus);
-            if (!ret) {
-                break;
-            }
-            sdio_err("ret=%d, intstatus=%x\r\n",ret, intstatus);
-        } while (1);
+        ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.misc_int_status_reg, &intstatus);
+        if (ret)
+            return;
         if (intstatus & SDIO_OTHER_INTERRUPT) {
             u8 int_pending;
             ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.sleep_reg, &int_pending);
-            if (ret < 0) {
+            if (ret) {
                 sdio_err("reg:%d read failed!\n", sdiodev->sdio_reg.sleep_reg);
+                return;
             }
             int_pending &= ~0x01; // dev to host soft irq
             ret = aicwf_sdio_writeb(sdiodev, sdiodev->sdio_reg.sleep_reg, int_pending);
-            if (ret < 0) {
+            if (ret) {
                 sdio_err("reg:%d write failed!\n", sdiodev->sdio_reg.sleep_reg);
+                return;
             }
         }
 
