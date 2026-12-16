@@ -585,9 +585,7 @@ static unsigned long num_core_regs(const struct kvm_vcpu *vcpu)
 	return copy_core_reg_indices(vcpu, NULL);
 }
 
-/**
- * ARM64 versions of the TIMER registers, always available on arm64
- */
+/* The ARM64 virtual timer registers are always available. */
 
 #define NUM_TIMER_REGS 3
 
@@ -700,7 +698,8 @@ static int copy_sve_reg_indices(const struct kvm_vcpu *vcpu,
 }
 
 /**
- * kvm_arm_num_regs - how many registers do we present via KVM_GET_ONE_REG
+ * kvm_arm_num_regs - count registers available through KVM_GET_ONE_REG
+ * @vcpu: virtual CPU whose register set is queried
  *
  * This is for all registers.
  */
@@ -718,7 +717,9 @@ unsigned long kvm_arm_num_regs(struct kvm_vcpu *vcpu)
 }
 
 /**
- * kvm_arm_copy_reg_indices - get indices of all registers.
+ * kvm_arm_copy_reg_indices - copy register IDs to userspace
+ * @vcpu: virtual CPU whose register set is queried
+ * @uindices: userspace array that receives the register IDs
  *
  * We do core registers right here, then we append system regs.
  */
@@ -907,8 +908,8 @@ int kvm_arch_vcpu_ioctl_translate(struct kvm_vcpu *vcpu,
 
 /**
  * kvm_arch_vcpu_ioctl_set_guest_debug - set up guest debugging
- * @kvm:	pointer to the KVM struct
- * @kvm_guest_debug: the ioctl data buffer
+ * @vcpu: virtual CPU whose debug state is changed
+ * @dbg: guest debugging controls supplied by the ioctl
  *
  * This sets up and enables the VM for guest debugging. Userspace
  * passes in a control flag to enable different debug types and

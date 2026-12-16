@@ -53,27 +53,17 @@ struct es7243e_priv {
 static struct snd_soc_component *tron_component[8];
 static int es7243e_codec_num = 0;
 
+#if ES7243E_CODEC_RW_TEST_EN
 static const struct regmap_config es7243e_regmap_config = {
 	.reg_bits = 8,		//Number of bits in a register address
 	.val_bits = 8,		//Number of bits in a register value
 };
+#endif /* ES7243E_CODEC_RW_TEST_EN */
 
 /*
 * ES7243 register cache
 */
-static const u8 es7243_reg[] = {
-	0x00, 0x00, 0x10, 0x04,	/* 0 */
-	0x02, 0x13, 0x00, 0x3f,	/* 4 */
-	0x11, 0x00, 0xc0, 0xc0,	/* 8 */
-	0x12, 0xa0, 0x40,	/* 12 */
-};
 
-static const struct reg_default es7243_reg_defaults[] = {
-	{0x00, 0x00}, {0x01, 0x00}, {0x02, 0x10}, {0x03, 0x04},	/* 0 */
-	{0x04, 0x02}, {0x05, 0x13}, {0x06, 0x00}, {0x07, 0x3f},	/* 4 */
-	{0x08, 0x11}, {0x09, 0x00}, {0x0a, 0xc0}, {0x0b, 0xc0},	/* 8 */
-	{0x0c, 0x12}, {0x0d, 0xa0}, {0x0e, 0x40},	/* 12 */
-};
 
 static int es7243e_read(u8 reg, u8 * rt_value, struct i2c_client *client)
 {
@@ -2456,6 +2446,7 @@ es7243e_i2c_detect(struct i2c_client *client, struct i2c_board_info *info)
 }
 #endif
 
+#if !ES7243E_MATCH_DTS_EN
 static const unsigned short es7243e_i2c_addr[] = {
 #if ES7243E_CHANNELS_MAX > 0
 	ES7243E_I2C_CHIP_ADDRESS_0,
@@ -2491,6 +2482,7 @@ static const unsigned short es7243e_i2c_addr[] = {
 
 	I2C_CLIENT_END,
 };
+#endif /* !ES7243E_MATCH_DTS_EN */
 
 /*
 * device tree source or i2c_board_info both use to transfer hardware information to linux kernel, 

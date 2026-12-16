@@ -319,6 +319,7 @@ static void dwc2_handle_session_req_intr(struct dwc2_hsotg *hsotg)
 
 /**
  * dwc2_wakeup_from_lpm_l1 - Exit the device from LPM L1 state
+ * @remotewakeup: true if the wakeup is initiated by the device
  *
  * @hsotg: Programming view of DWC_otg controller
  *

@@ -47,10 +47,10 @@
 		mmc0 = &emmc;
 		mmc1 = &sdmmc0;
 		mmc2 = &sdmmc1;
-		rkcif_mipi_lvds0= &rkcif_mipi_lvds;
-		rkcif_mipi_lvds1= &rkcif_mipi_lvds1;
-		rkcif_mipi_lvds2= &rkcif_mipi_lvds2;
-		rkcif_mipi_lvds3= &rkcif_mipi_lvds3;
+		rkcif-mipi-lvds0= &rkcif_mipi_lvds;
+		rkcif-mipi-lvds1= &rkcif_mipi_lvds1;
+		rkcif-mipi-lvds2= &rkcif_mipi_lvds2;
+		rkcif-mipi-lvds3= &rkcif_mipi_lvds3;
 		serial0 = &uart0;
 		serial1 = &uart1;
 		serial2 = &uart2;
@@ -65,136 +65,68 @@
 		spi3 = &fspi1;
 	};
 
+	xin32k: xin32k {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <32768>;
+		clock-output-names = "xin32k";
+	};
+
+	xin24m: xin24m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <24000000>;
+		clock-output-names = "xin24m";
+	};
+
+	clk_rcosc: clk_rcosc {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <96000000>;
+		clock-output-names = "clk_rcosc";
+	};
+
 	clocks {
 		compatible = "simple-bus";
 		#address-cells = <1>;
 		#size-cells = <1>;
 		ranges;
 
-		sai0_fs: sai0-fs {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "fs_inter_from_sai0";
-			status = "disabled";
-		};
-
-		sai1_fs: sai1-fs {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "fs_inter_from_sai1";
-			status = "disabled";
-		};
-
-		sai2_fs: sai2-fs {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "fs_inter_from_sai2";
-			status = "disabled";
-		};
-
-		sai0_mclkin: sai0-mclkin {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "mclk_sai0_from_io";
-			status = "disabled";
-		};
-
-		sai1_mclkin: sai1-mclkin {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "mclk_sai1_from_io";
-			status = "disabled";
-		};
-
-		sai2_mclkin: sai2-mclkin {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "mclk_sai2_from_io";
-			status = "disabled";
-		};
-
-		sai0_sclkin: sai0-sclkin {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "sclk_sai0_from_io";
-			status = "disabled";
-		};
-
-		sai1_sclkin: sai1-sclkin {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "sclk_sai1_from_io";
-			status = "disabled";
-		};
-
-		sai2_sclkin: sai2-sclkin {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "sclk_sai2_from_io";
-			status = "disabled";
-		};
-
-		xin32k: xin32k {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <32768>;
-			clock-output-names = "xin32k";
-		};
-
-		xin24m: xin24m {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <24000000>;
-			clock-output-names = "xin24m";
-		};
-
-		clk_rcosc: clk_rcosc {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <96000000>;
-			clock-output-names = "clk_rcosc";
-		};
-
-		sai0_mclkout: sai0-mclkout@20100048 {
-			compatible = "rockchip,clk-out";
+		clock-register@20100048 {
+			compatible = "rockchip,clk-out-register", "simple-mfd";
 			reg = <0x20100048 0x4>;
-			clocks = <&cru MCLK_SAI0_OUT2IO>;
-			#clock-cells = <0>;
-			clock-output-names = "mclk_sai0_to_io";
-			rockchip,bit-shift = <0>;
-			rockchip,bit-set-to-disable;
-			status = "disabled";
-		};
+			#address-cells = <1>;
+			#size-cells = <0>;
 
-		sai1_mclkout: sai1-mclkout@20100048 {
-			compatible = "rockchip,clk-out";
-			reg = <0x20100048 0x4>;
-			clocks = <&cru MCLK_SAI1_OUT2IO>;
-			#clock-cells = <0>;
-			clock-output-names = "mclk_sai1_to_io";
-			rockchip,bit-shift = <1>;
-			rockchip,bit-set-to-disable;
-			status = "disabled";
-		};
+			sai0_mclkout: clock@0 {
+				compatible = "rockchip,clk-out-bit";
+				reg = <0>;
+				clocks = <&cru MCLK_SAI0_OUT2IO>;
+				#clock-cells = <0>;
+				clock-output-names = "mclk_sai0_to_io";
+				rockchip,bit-set-to-disable;
+				status = "disabled";
+			};
 
-		sai2_mclkout: sai2-mclkout@20100048 {
-			compatible = "rockchip,clk-out";
-			reg = <0x20100048 0x4>;
-			clocks = <&cru MCLK_SAI2_OUT2IO>;
-			#clock-cells = <0>;
-			clock-output-names = "mclk_sai2_to_io";
-			rockchip,bit-shift = <2>;
-			rockchip,bit-set-to-disable;
-			status = "disabled";
+			sai1_mclkout: clock@1 {
+				compatible = "rockchip,clk-out-bit";
+				reg = <1>;
+				clocks = <&cru MCLK_SAI1_OUT2IO>;
+				#clock-cells = <0>;
+				clock-output-names = "mclk_sai1_to_io";
+				rockchip,bit-set-to-disable;
+				status = "disabled";
+			};
+
+			sai2_mclkout: clock@2 {
+				compatible = "rockchip,clk-out-bit";
+				reg = <2>;
+				clocks = <&cru MCLK_SAI2_OUT2IO>;
+				#clock-cells = <0>;
+				clock-output-names = "mclk_sai2_to_io";
+				rockchip,bit-set-to-disable;
+				status = "disabled";
+			};
 		};
 
 		pvtpll_core: pvtpll-core@20480000 {
@@ -250,6 +182,78 @@
 			nvmem-cells = <&npu_opp_info>, <&specification_serial_number>;
 			nvmem-cell-names = "opp-info", "specification_serial_number";
 		};
+	};
+
+	sai0_fs: sai0-fs {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "fs_inter_from_sai0";
+		status = "disabled";
+	};
+
+	sai1_fs: sai1-fs {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "fs_inter_from_sai1";
+		status = "disabled";
+	};
+
+	sai2_fs: sai2-fs {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "fs_inter_from_sai2";
+		status = "disabled";
+	};
+
+	sai0_mclkin: sai0-mclkin {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "mclk_sai0_from_io";
+		status = "disabled";
+	};
+
+	sai1_mclkin: sai1-mclkin {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "mclk_sai1_from_io";
+		status = "disabled";
+	};
+
+	sai2_mclkin: sai2-mclkin {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "mclk_sai2_from_io";
+		status = "disabled";
+	};
+
+	sai0_sclkin: sai0-sclkin {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "sclk_sai0_from_io";
+		status = "disabled";
+	};
+
+	sai1_sclkin: sai1-sclkin {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "sclk_sai1_from_io";
+		status = "disabled";
+	};
+
+	sai2_sclkin: sai2-sclkin {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "sclk_sai2_from_io";
+		status = "disabled";
 	};
 
 	cpus {
@@ -1148,16 +1152,17 @@
 			status = "disabled";
 
 			ports {
+#ifdef ROCKCHIP_RGB_HAS_OUTPUT_PORT
 				#address-cells = <1>;
 				#size-cells = <0>;
 
 				port@0 {
 					reg = <0>;
-					#address-cells = <1>;
-					#size-cells = <0>;
+#else
+				port {
+#endif
 
-					rgb_in_vop: endpoint@0 {
-						reg = <0>;
+					rgb_in_vop: endpoint {
 						remote-endpoint = <&vop_out_rgb>;
 					};
 				};
@@ -2114,7 +2119,7 @@
 			reg = <0x74 0x1>;
 			bits = <0 4>;
 		};
-		log_mbist_vmin: log-mbist-vmin@74 {
+		log_mbist_vmin: log-mbist-vmin@74,4 {
 			reg = <0x74 0x1>;
 			bits = <4 4>;
 		};

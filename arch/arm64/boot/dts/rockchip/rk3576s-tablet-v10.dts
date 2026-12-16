@@ -318,6 +318,8 @@
 };
 
 &dsi {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	status = "okay";
 	// auto-calculation-mode;
 	rockchip,lane-rate = <1150>;
@@ -412,11 +414,7 @@
 		};
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_dsi: endpoint {
 					remote-endpoint = <&dsi_out_panel>;
 				};

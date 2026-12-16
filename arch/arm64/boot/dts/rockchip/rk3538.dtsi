@@ -48,46 +48,25 @@
 		spi2 = &fspi;
 	};
 
+	spll: spll {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <900000000>;
+		clock-output-names = "spll";
+	};
+
+	xin24m: xin24m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <24000000>;
+		clock-output-names = "xin24m";
+	};
+
 	clocks {
 		compatible = "simple-bus";
 		#address-cells = <1>;
 		#size-cells = <1>;
 		ranges;
-
-		mclkin_sai0: mclkin-sai0 {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "mclk_sai0_from_io";
-		};
-
-		mclkin_sai1: mclkin-sai1 {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "mclk_sai1_from_io";
-		};
-
-		mclkin_sai2: mclkin-sai2 {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "mclk_sai2_from_io";
-		};
-
-		spll: spll {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <900000000>;
-			clock-output-names = "spll";
-		};
-
-		xin24m: xin24m {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <24000000>;
-			clock-output-names = "xin24m";
-		};
 
 		mclkout_sai0: mclkout-sai0@fd190000 {
 			compatible = "rockchip,clk-out";
@@ -118,6 +97,27 @@
 			rockchip,bit-shift = <15>;
 			rockchip,bit-set-to-disable;
 		};
+	};
+
+	mclkin_sai0: mclkin-sai0 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "mclk_sai0_from_io";
+	};
+
+	mclkin_sai1: mclkin-sai1 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "mclk_sai1_from_io";
+	};
+
+	mclkin_sai2: mclkin-sai2 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "mclk_sai2_from_io";
 	};
 
 	cpus {
@@ -829,6 +829,67 @@
 			     <GIC_PPI 10 (GIC_CPU_MASK_SIMPLE(4) | IRQ_TYPE_LEVEL_LOW)>;
 	};
 
+	gpu_opp_table: gpu-opp-table {
+		compatible = "operating-points-v2";
+
+		mbist-vmin = <850000 900000 950000>;
+		nvmem-cells = <&log_leakage>, <&gpu_opp_info>, <&logic_mbist_vmin>;
+		nvmem-cell-names = "leakage", "opp-info", "mbist-vmin";
+
+		rockchip,opp-clocks = <&cru CLK_GPU_CORE>;
+
+		rockchip,pvtm-voltage-sel = <
+			0	534	0
+			535	545	1
+			546	556	2
+			557	567	3
+			568	578	4
+			579	589	5
+			590	600	6
+			601	611	7
+			612	622	8
+			623	633	9
+			634	644	10
+			645	655	11
+			656	666	12
+			667	677	13
+			678	688	14
+		>;
+		rockchip,pvtm-pvtpll;
+		rockchip,pvtm-offset = <0x54>;
+		rockchip,pvtm-sample-time = <1100>;
+		rockchip,pvtm-freq = <500000>;
+		rockchip,pvtm-volt = <950000>;
+		rockchip,pvtm-ref-temp = <35>;
+		rockchip,pvtm-temp-prop = <269 269>;
+		rockchip,pvtm-thermal-zone = "soc-thermal";
+		rockchip,grf = <&gpu_pvtpll>;
+
+		rockchip,temp-hysteresis = <5000>;
+		rockchip,low-temp = <10000>;
+		rockchip,low-temp-min-volt = <950000>;
+
+		opp-400000000 {
+			opp-hz = /bits/ 64 <400000000>;
+			opp-microvolt = <850000 850000 950000>;
+			opp-microvolt-L0 = <887500 887500 950000>;
+			opp-microvolt-L1 = <875000 875000 950000>;
+			opp-microvolt-L2 = <862500 862500 950000>;
+		};
+		opp-500000000 {
+			opp-hz = /bits/ 64 <500000000>;
+			opp-microvolt = <850000 850000 950000>;
+			opp-microvolt-L0 = <937500 937500 950000>;
+			opp-microvolt-L1 = <925000 925000 950000>;
+			opp-microvolt-L2 = <912500 912500 950000>;
+			opp-microvolt-L3 = <900000 900000 950000>;
+			opp-microvolt-L4 = <887500 887500 950000>;
+			opp-microvolt-L5 = <875000 875000 950000>;
+			opp-microvolt-L6 = <862500 862500 950000>;
+			opp-microvolt-L7 = <850000 850000 950000>;
+		};
+	};
+
 	soc {
 		compatible = "simple-bus";
 		#address-cells = <1>;
@@ -872,67 +933,6 @@
 			downdifferential = <10>;
 
 			status = "disabled";
-		};
-
-		gpu_opp_table: gpu-opp-table {
-			compatible = "operating-points-v2";
-
-			mbist-vmin = <850000 900000 950000>;
-			nvmem-cells = <&log_leakage>, <&gpu_opp_info>, <&logic_mbist_vmin>;
-			nvmem-cell-names = "leakage", "opp-info", "mbist-vmin";
-
-			rockchip,opp-clocks = <&cru CLK_GPU_CORE>;
-
-			rockchip,pvtm-voltage-sel = <
-				0	534	0
-				535	545	1
-				546	556	2
-				557	567	3
-				568	578	4
-				579	589	5
-				590	600	6
-				601	611	7
-				612	622	8
-				623	633	9
-				634	644	10
-				645	655	11
-				656	666	12
-				667	677	13
-				678	688	14
-			>;
-			rockchip,pvtm-pvtpll;
-			rockchip,pvtm-offset = <0x54>;
-			rockchip,pvtm-sample-time = <1100>;
-			rockchip,pvtm-freq = <500000>;
-			rockchip,pvtm-volt = <950000>;
-			rockchip,pvtm-ref-temp = <35>;
-			rockchip,pvtm-temp-prop = <269 269>;
-			rockchip,pvtm-thermal-zone = "soc-thermal";
-			rockchip,grf = <&gpu_pvtpll>;
-
-			rockchip,temp-hysteresis = <5000>;
-			rockchip,low-temp = <10000>;
-			rockchip,low-temp-min-volt = <950000>;
-
-			opp-400000000 {
-				opp-hz = /bits/ 64 <400000000>;
-				opp-microvolt = <850000 850000 950000>;
-				opp-microvolt-L0 = <887500 887500 950000>;
-				opp-microvolt-L1 = <875000 875000 950000>;
-				opp-microvolt-L2 = <862500 862500 950000>;
-			};
-			opp-500000000 {
-				opp-hz = /bits/ 64 <500000000>;
-				opp-microvolt = <850000 850000 950000>;
-				opp-microvolt-L0 = <937500 937500 950000>;
-				opp-microvolt-L1 = <925000 925000 950000>;
-				opp-microvolt-L2 = <912500 912500 950000>;
-				opp-microvolt-L3 = <900000 900000 950000>;
-				opp-microvolt-L4 = <887500 887500 950000>;
-				opp-microvolt-L5 = <875000 875000 950000>;
-				opp-microvolt-L6 = <862500 862500 950000>;
-				opp-microvolt-L7 = <850000 850000 950000>;
-			};
 		};
 
 		usb_drd_dwc3: usb@fc000000 {
@@ -1766,7 +1766,7 @@
 			status = "disabled";
 		};
 
-		rkvdec_mmu: iommu@fda10800 {
+		rkvdec_mmu: iommu@fda10a00 {
 			compatible = "rockchip,iommu-v2";
 			reg = <0xfda10a00 0x100>;
 			interrupts = <GIC_SPI 146 IRQ_TYPE_LEVEL_HIGH>;
@@ -1824,16 +1824,8 @@
 			status = "disabled";
 
 			ports {
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				hdmi_in: port@0 {
-					reg = <0>;
-					#address-cells = <1>;
-					#size-cells = <0>;
-
-					hdmi_in_vp0: endpoint@0 {
-						reg = <0>;
+				hdmi_in: port {
+					hdmi_in_vp0: endpoint {
 						remote-endpoint = <&vp0_out_hdmi>;
 						status = "disabled";
 					};
@@ -2071,13 +2063,9 @@
 			status = "disabled";
 
 			vop_out: ports {
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				vp0: port@0 {
+				vp0: port {
 					#address-cells = <1>;
 					#size-cells = <0>;
-					reg = <0>;
 
 					vp0_out_hdmi: endpoint@0 {
 						reg = <0>;
@@ -2135,16 +2123,8 @@
 			status = "disabled";
 
 			ports {
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				port@0 {
-					reg = <0>;
-					#address-cells = <1>;
-					#size-cells = <0>;
-
-					tve_in_vp0: endpoint@0 {
-						reg = <0>;
+				port {
+					tve_in_vp0: endpoint {
 						remote-endpoint = <&vp0_out_tve>;
 						status = "disabled";
 					};
@@ -2421,7 +2401,7 @@
 			status = "disabled";
 		};
 
-		gic: interrupt-controller@fdf10000 {
+		gic: interrupt-controller@fdf11000 {
 			compatible = "arm,gic-400";
 			#interrupt-cells = <3>;
 			interrupt-controller;

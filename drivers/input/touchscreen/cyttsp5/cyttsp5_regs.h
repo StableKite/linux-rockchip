@@ -587,51 +587,8 @@ enum cyttsp5_tch_hdr {
 	CY_TCH_NUM_HDR,
 };
 
-static const char * const cyttsp5_tch_abs_string[] = {
-	[CY_TCH_X]	= "X",
-	[CY_TCH_Y]	= "Y",
-	[CY_TCH_P]	= "P",
-	[CY_TCH_T]	= "T",
-	[CY_TCH_E]	= "E",
-	[CY_TCH_O]	= "O",
-	[CY_TCH_TIP]	= "TIP",
-	[CY_TCH_MAJ]	= "MAJ",
-	[CY_TCH_MIN]	= "MIN",
-	[CY_TCH_OR]	= "OR",
-	[CY_TCH_NUM_ABS] = "INVALID",
-};
-
-static const char * const cyttsp5_tch_hdr_string[] = {
-	[CY_TCH_TIME]	= "SCAN TIME",
-	[CY_TCH_NUM]	= "NUMBER OF RECORDS",
-	[CY_TCH_LO]	= "LARGE OBJECT",
-	[CY_TCH_NOISE]	= "NOISE EFFECT",
-	[CY_TCH_COUNTER] = "REPORT_COUNTER",
-	[CY_TCH_NUM_HDR] = "INVALID",
-};
-
-static const int cyttsp5_tch_abs_field_map[] = {
-	[CY_TCH_X]	= 0x00010030 /* HID_GD_X */,
-	[CY_TCH_Y]	= 0x00010031 /* HID_GD_Y */,
-	[CY_TCH_P]	= HID_DI_PRESSURE,
-	[CY_TCH_T]	= HID_DI_CONTACTID,
-	[CY_TCH_E]	= HID_CY_EVENTID,
-	[CY_TCH_O]	= HID_CY_TOUCHTYPE,
-	[CY_TCH_TIP]	= HID_DI_TIP,
-	[CY_TCH_MAJ]	= HID_CY_MAJORAXISLENGTH,
-	[CY_TCH_MIN]	= HID_CY_MINORAXISLENGTH,
-	[CY_TCH_OR]	= HID_CY_ORIENTATION,
-	[CY_TCH_NUM_ABS] = 0,
-};
-
-static const int cyttsp5_tch_hdr_field_map[] = {
-	[CY_TCH_TIME]	= HID_DI_SCANTIME,
-	[CY_TCH_NUM]	= HID_DI_CONTACTCOUNT,
-	[CY_TCH_LO]	= HID_CY_LARGEOBJECT,
-	[CY_TCH_NOISE]	= HID_CY_NOISEEFFECTS,
-	[CY_TCH_COUNTER] = HID_CY_REPORTCOUNTER,
-	[CY_TCH_NUM_HDR] = 0,
-};
+extern const char * const cyttsp5_tch_abs_string[];
+extern const char * const cyttsp5_tch_hdr_string[];
 
 #define CY_NUM_EXT_TCH_FIELDS   3
 

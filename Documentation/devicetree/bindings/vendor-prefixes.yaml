@@ -1224,6 +1224,8 @@ patternProperties:
       (formerly part of MStar Semiconductor, Inc.)
   "^st,.*":
     description: STMicroelectronics
+  "^stablekite,.*":
+    description: StableKite Project
   "^starfive,.*":
     description: StarFive Technology Co. Ltd.
   "^starry,.*":

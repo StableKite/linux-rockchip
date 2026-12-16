@@ -351,6 +351,8 @@
 };
 
 &dsi {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	status = "okay";
 	auto-calculation-mode;
 	//rockchip,lane-rate = <1080>;
@@ -592,11 +594,7 @@
 		};
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_dsi: endpoint {
 					remote-endpoint = <&dsi_out_panel>;
 				};
@@ -1038,12 +1036,8 @@
 		status = "okay";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				usbc0_role_sw: endpoint@0 {
+			port {
+				usbc0_role_sw: endpoint {
 					remote-endpoint = <&usb_drd0_role_switch>;
 				};
 			};

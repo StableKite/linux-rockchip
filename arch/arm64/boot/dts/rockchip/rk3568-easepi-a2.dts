@@ -798,12 +798,13 @@
 };
 
 &reserved_memory {
-	linux,cma {
+	linux,cma@10000000 {
 		compatible = "shared-dma-pool";
 		inactive;
 		reusable;
 		reg = <0x0 0x10000000 0x0 0x00800000>;
 		linux,cma-default;
+		linux,cma-legacy-name = "linux,cma";
 	};
 
 	ramoops: ramoops@110000 {
@@ -1075,7 +1076,7 @@
 		#address-cells = <3>;
 		#size-cells = <2>;
 
-		pcie_eth0: pcie@00,0 {
+		pcie_eth0: pcie@0,0 {
 			compatible = "pci10ec,8125";
 			reg = <0x000000 0 0 0 0>;
 

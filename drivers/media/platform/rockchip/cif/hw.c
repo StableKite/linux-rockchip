@@ -29,6 +29,7 @@
 #include <soc/rockchip/rockchip_iommu.h>
 #include "common.h"
 
+#ifdef CONFIG_CPU_PX30
 static const struct cif_reg px30_cif_regs[] = {
 	[CIF_REG_DVP_CTRL] = CIF_REG(CIF_CTRL),
 	[CIF_REG_DVP_INTEN] = CIF_REG(CIF_INTEN),
@@ -58,20 +59,26 @@ static const struct cif_reg px30_cif_regs[] = {
 	[CIF_REG_DVP_LAST_LINE] = CIF_REG(CIF_LAST_LINE),
 	[CIF_REG_DVP_LAST_PIX] = CIF_REG(CIF_LAST_PIX),
 };
+#endif
 
+#ifdef CONFIG_CPU_PX30
 static const char * const px30_cif_clks[] = {
 	"aclk_cif",
 	"hclk_cif",
 	"pclk_cif",
 	"cif_out",
 };
+#endif
 
+#ifdef CONFIG_CPU_PX30
 static const char * const px30_cif_rsts[] = {
 	"rst_cif_a",
 	"rst_cif_h",
 	"rst_cif_pclkin",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK1808
 static const struct cif_reg rk1808_cif_regs[] = {
 	[CIF_REG_DVP_CTRL] = CIF_REG(CIF_CTRL),
 	[CIF_REG_DVP_INTEN] = CIF_REG(CIF_INTEN),
@@ -155,7 +162,9 @@ static const struct cif_reg rk1808_cif_regs[] = {
 	[CIF_REG_MMU_INT_STATUS] = CIF_REG(CIF_MMU_INT_STATUS),
 	[CIF_REG_MMU_AUTO_GATING] = CIF_REG(CIF_MMU_AUTO_GATING),
 };
+#endif
 
+#ifdef CONFIG_CPU_RK1808
 static const char * const rk1808_cif_clks[] = {
 	"aclk_cif",
 	"dclk_cif",
@@ -163,7 +172,9 @@ static const char * const rk1808_cif_clks[] = {
 	"sclk_cif_out",
 	/* "pclk_csi2host" */
 };
+#endif
 
+#ifdef CONFIG_CPU_RK1808
 static const char * const rk1808_cif_rsts[] = {
 	"rst_cif_a",
 	"rst_cif_h",
@@ -171,7 +182,9 @@ static const char * const rk1808_cif_rsts[] = {
 	"rst_cif_d",
 	"rst_cif_pclkin",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK312X
 static const struct cif_reg rk3128_cif_regs[] = {
 	[CIF_REG_DVP_CTRL] = CIF_REG(CIF_CTRL),
 	[CIF_REG_DVP_INTEN] = CIF_REG(CIF_INTEN),
@@ -191,17 +204,23 @@ static const struct cif_reg rk3128_cif_regs[] = {
 	[CIF_REG_DVP_LAST_LINE] = CIF_REG(CIF_LAST_LINE),
 	[CIF_REG_DVP_LAST_PIX] = CIF_REG(CIF_LAST_PIX),
 };
+#endif
 
+#ifdef CONFIG_CPU_RK312X
 static const char * const rk3128_cif_clks[] = {
 	"aclk_cif",
 	"hclk_cif",
 	"sclk_cif_out",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK312X
 static const char * const rk3128_cif_rsts[] = {
 	"rst_cif",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3288
 static const struct cif_reg rk3288_cif_regs[] = {
 	[CIF_REG_DVP_CTRL] = CIF_REG(CIF_CTRL),
 	[CIF_REG_DVP_INTEN] = CIF_REG(CIF_INTEN),
@@ -221,17 +240,23 @@ static const struct cif_reg rk3288_cif_regs[] = {
 	[CIF_REG_DVP_LAST_LINE] = CIF_REG(CIF_LAST_LINE),
 	[CIF_REG_DVP_LAST_PIX] = CIF_REG(CIF_LAST_PIX),
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3288
 static const char * const rk3288_cif_clks[] = {
 	"aclk_cif0",
 	"hclk_cif0",
 	"cif0_in",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3288
 static const char * const rk3288_cif_rsts[] = {
 	"rst_cif",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3328
 static const struct cif_reg rk3328_cif_regs[] = {
 	[CIF_REG_DVP_CTRL] = CIF_REG(CIF_CTRL),
 	[CIF_REG_DVP_INTEN] = CIF_REG(CIF_INTEN),
@@ -251,29 +276,39 @@ static const struct cif_reg rk3328_cif_regs[] = {
 	[CIF_REG_DVP_LAST_LINE] = CIF_REG(CIF_LAST_LINE),
 	[CIF_REG_DVP_LAST_PIX] = CIF_REG(CIF_LAST_PIX),
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3328
 static const char * const rk3328_cif_clks[] = {
 	"aclk_cif",
 	"hclk_cif",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3328
 static const char * const rk3328_cif_rsts[] = {
 	"rst_cif_a",
 	"rst_cif_p",
 	"rst_cif_h",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3368
 static const char * const rk3368_cif_clks[] = {
 	"pclk_cif",
 	"aclk_cif0",
 	"hclk_cif0",
 	"cif0_in",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3368
 static const char * const rk3368_cif_rsts[] = {
 	"rst_cif",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3368
 static const struct cif_reg rk3368_cif_regs[] = {
 	[CIF_REG_DVP_CTRL] = CIF_REG(CIF_CTRL),
 	[CIF_REG_DVP_INTEN] = CIF_REG(CIF_INTEN),
@@ -294,13 +329,17 @@ static const struct cif_reg rk3368_cif_regs[] = {
 	[CIF_REG_DVP_LAST_LINE] = CIF_REG(CIF_LAST_LINE),
 	[CIF_REG_DVP_LAST_PIX] = CIF_REG(CIF_LAST_PIX),
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const char * const rv1126_cif_clks[] = {
 	"aclk_cif",
 	"hclk_cif",
 	"dclk_cif",
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const char * const rv1126_cif_rsts[] = {
 	"rst_cif_a",
 	"rst_cif_h",
@@ -309,7 +348,9 @@ static const char * const rv1126_cif_rsts[] = {
 	"rst_cif_i",
 	"rst_cif_rx_p",
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const struct cif_reg rv1126_cif_regs[] = {
 	[CIF_REG_DVP_CTRL] = CIF_REG(CIF_CTRL),
 	[CIF_REG_DVP_INTEN] = CIF_REG(CIF_INTEN),
@@ -412,20 +453,26 @@ static const struct cif_reg rv1126_cif_regs[] = {
 	[CIF_REG_Y_STAT_VALUE] = CIF_REG(CIF_Y_STAT_VALUE),
 	[CIF_REG_GRF_CIFIO_CON] = CIF_REG(CIF_GRF_CIFIO_CON),
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const char * const rv1126_cif_lite_clks[] = {
 	"aclk_cif_lite",
 	"hclk_cif_lite",
 	"dclk_cif_lite",
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const char * const rv1126_cif_lite_rsts[] = {
 	"rst_cif_lite_a",
 	"rst_cif_lite_h",
 	"rst_cif_lite_d",
 	"rst_cif_lite_rx_p",
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const struct cif_reg rv1126_cif_lite_regs[] = {
 	[CIF_REG_MIPI_LVDS_ID0_CTRL0] = CIF_REG(CIF_CSI_ID0_CTRL0),
 	[CIF_REG_MIPI_LVDS_ID0_CTRL1] = CIF_REG(CIF_CSI_ID0_CTRL1),
@@ -481,14 +528,18 @@ static const struct cif_reg rv1126_cif_lite_regs[] = {
 	[CIF_REG_Y_STAT_CONTROL] = CIF_REG(CIF_Y_STAT_CONTROL),
 	[CIF_REG_Y_STAT_VALUE] = CIF_REG(CIF_Y_STAT_VALUE),
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3568
 static const char * const rk3568_cif_clks[] = {
 	"aclk_cif",
 	"hclk_cif",
 	"dclk_cif",
 	"iclk_cif_g",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3568
 static const char * const rk3568_cif_rsts[] = {
 	"rst_cif_a",
 	"rst_cif_h",
@@ -496,7 +547,9 @@ static const char * const rk3568_cif_rsts[] = {
 	"rst_cif_p",
 	"rst_cif_i",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3568
 static const struct cif_reg rk3568_cif_regs[] = {
 	[CIF_REG_DVP_CTRL] = CIF_REG(CIF_CTRL),
 	[CIF_REG_DVP_INTEN] = CIF_REG(CIF_INTEN),
@@ -599,7 +652,9 @@ static const struct cif_reg rk3568_cif_regs[] = {
 	[CIF_REG_GRF_CIFIO_CON] = CIF_REG(CIF_GRF_VI_CON0),
 	[CIF_REG_GRF_CIFIO_CON1] = CIF_REG(CIF_GRF_VI_CON1),
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3588
 static const char * const rk3588_cif_clks[] = {
 	"aclk_cif",
 	"hclk_cif",
@@ -607,7 +662,9 @@ static const char * const rk3588_cif_clks[] = {
 	"iclk_host0",
 	"iclk_host1",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3588
 static const char * const rk3588_cif_rsts[] = {
 	"rst_cif_a",
 	"rst_cif_h",
@@ -619,7 +676,9 @@ static const char * const rk3588_cif_rsts[] = {
 	"rst_cif_host4",
 	"rst_cif_host5",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3588
 static const struct cif_reg rk3588_cif_regs[] = {
 	[CIF_REG_DVP_CTRL] = CIF_REG(DVP_CTRL),
 	[CIF_REG_DVP_INTEN] = CIF_REG(DVP_INTEN),
@@ -734,7 +793,9 @@ static const struct cif_reg rk3588_cif_regs[] = {
 	[CIF_REG_TOISP1_CROP] = CIF_REG(TOISP1_CROP),
 	[CIF_REG_GRF_CIFIO_CON] = CIF_REG(CIF_GRF_SOC_CON2),
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1106
 static const char * const rv1106_cif_clks[] = {
 	"aclk_cif",
 	"hclk_cif",
@@ -749,7 +810,9 @@ static const char * const rv1106_cif_clks[] = {
 	"sclk_m1_cif",
 	"pclk_vepu_cif",
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1106
 static const char * const rv1106_cif_rsts[] = {
 	"rst_cif_a",
 	"rst_cif_h",
@@ -762,7 +825,9 @@ static const char * const rv1106_cif_rsts[] = {
 	"rst_cif_isp0",
 	"rst_cif_pclk_vepu",
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1106
 static const struct cif_reg rv1106_cif_regs[] = {
 	[CIF_REG_DVP_CTRL] = CIF_REG(DVP_CTRL),
 	[CIF_REG_DVP_INTEN] = CIF_REG(DVP_INTEN),
@@ -880,7 +945,9 @@ static const struct cif_reg rv1106_cif_regs[] = {
 	[CIF_REG_GRF_CIFIO_CON] = CIF_REG(RV1106_CIF_GRF_VI_CON),
 	[CIF_REG_GRF_CIFIO_VENC] = CIF_REG(RV1106_CIF_GRF_VENC_WRAPPER),
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3562
 static const char * const rk3562_cif_clks[] = {
 	"aclk_cif",
 	"hclk_cif",
@@ -890,7 +957,9 @@ static const char * const rk3562_cif_clks[] = {
 	"csirx2_data",
 	"csirx3_data",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3562
 static const char * const rk3562_cif_rsts[] = {
 	"rst_cif_a",
 	"rst_cif_h",
@@ -900,7 +969,9 @@ static const char * const rk3562_cif_rsts[] = {
 	"rst_cif_i2",
 	"rst_cif_i3",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3562
 static const struct cif_reg rk3562_cif_regs[] = {
 	[CIF_REG_MIPI_LVDS_ID0_CTRL0] = CIF_REG(CSI_MIPI0_ID0_CTRL0),
 	[CIF_REG_MIPI_LVDS_ID0_CTRL1] = CIF_REG(CSI_MIPI0_ID0_CTRL1),
@@ -970,7 +1041,9 @@ static const struct cif_reg rk3562_cif_regs[] = {
 	[CIF_REG_TOISP0_SIZE] = CIF_REG(TOISP0_CROP_SIZE),
 	[CIF_REG_TOISP0_CROP] = CIF_REG(TOISP0_CROP),
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3576
 static const char * const rk3576_cif_clks[] = {
 	"aclk_cif",
 	"hclk_cif",
@@ -981,7 +1054,9 @@ static const char * const rk3576_cif_clks[] = {
 	"i3clk_cif",
 	"i4clk_cif",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3576
 static const char * const rk3576_cif_rsts[] = {
 	"rst_cif_a",
 	"rst_cif_h",
@@ -992,7 +1067,9 @@ static const char * const rk3576_cif_rsts[] = {
 	"rst_cif_iclk3",
 	"rst_cif_iclk4",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3576
 static const struct cif_reg rk3576_cif_regs[] = {
 	[CIF_REG_DVP_CTRL] = CIF_REG(DVP_CTRL),
 	[CIF_REG_DVP_INTEN] = CIF_REG(DVP_INTEN),
@@ -1083,21 +1160,27 @@ static const struct cif_reg rk3576_cif_regs[] = {
 	[CIF_REG_TOISP0_CROP] = CIF_REG(TOISP0_CROP),
 	[CIF_REG_GRF_CIFIO_CON] = CIF_REG(CIF_GRF_IOC_MISC_CON1_RK3576),
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1103B
 static const char * const rv1103b_cif_clks[] = {
 	"aclk_cif",
 	"hclk_cif",
 	"dclk_cif",
 	"isp0clk_cif",
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1103B
 static const char * const rv1103b_cif_rsts[] = {
 	"rst_cif_a",
 	"rst_cif_isp0",
 	"rst_cif_h",
 	"rst_cif_d",
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1103B
 static const struct cif_reg rv1103b_cif_regs[] = {
 	[CIF_REG_MIPI_LVDS_ID0_CTRL0] = CIF_REG(CSI_MIPI0_ID0_CTRL0),
 	[CIF_REG_MIPI_LVDS_ID0_CTRL1] = CIF_REG(CSI_MIPI0_ID0_CTRL1),
@@ -1167,21 +1250,27 @@ static const struct cif_reg rv1103b_cif_regs[] = {
 	[CIF_REG_TOISP0_CH1_SIZE] = CIF_REG(TOISP0_CH1_CROP_SIZE),
 	[CIF_REG_TOISP0_CH1_CROP] = CIF_REG(TOISP0_CH1_CROP),
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126B
 static const char * const rv1126b_cif_clks[] = {
 	"aclk_cif",
 	"hclk_cif",
 	"dclk_cif",
 	"isp0clk_cif",
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126B
 static const char * const rv1126b_cif_rsts[] = {
 	"rst_cif_a",
 	"rst_cif_isp0",
 	"rst_cif_h",
 	"rst_cif_d",
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126B
 static const struct cif_reg rv1126b_cif_regs[] = {
 	[CIF_REG_DVP_CTRL] = CIF_REG(DVP_CTRL_RV1126B),
 	[CIF_REG_DVP_INTEN] = CIF_REG(DVP_INTEN_RV1126B),
@@ -1327,7 +1416,9 @@ static const struct cif_reg rv1126b_cif_regs[] = {
 	[CIF_REG_GRF_CIFIO_CON] = CIF_REG(GRF_VICIF_M0_CON_RV1126B),
 	[CIF_REG_GRF_CIFIO_CON1] = CIF_REG(GRF_VICIF_M1_CON_RV1126B),
 };
+#endif
 
+#ifdef CONFIG_CPU_PX30
 static const struct rkcif_hw_match_data px30_cif_match_data = {
 	.chip_id = CHIP_PX30_CIF,
 	.clks = px30_cif_clks,
@@ -1337,7 +1428,9 @@ static const struct rkcif_hw_match_data px30_cif_match_data = {
 	.cif_regs = px30_cif_regs,
 	.max_hw = 1,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK1808
 static const struct rkcif_hw_match_data rk1808_cif_match_data = {
 	.chip_id = CHIP_RK1808_CIF,
 	.clks = rk1808_cif_clks,
@@ -1347,7 +1440,9 @@ static const struct rkcif_hw_match_data rk1808_cif_match_data = {
 	.cif_regs = rk1808_cif_regs,
 	.max_hw = 1,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK312X
 static const struct rkcif_hw_match_data rk3128_cif_match_data = {
 	.chip_id = CHIP_RK3128_CIF,
 	.clks = rk3128_cif_clks,
@@ -1357,7 +1452,9 @@ static const struct rkcif_hw_match_data rk3128_cif_match_data = {
 	.cif_regs = rk3128_cif_regs,
 	.max_hw = 1,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3288
 static const struct rkcif_hw_match_data rk3288_cif_match_data = {
 	.chip_id = CHIP_RK3288_CIF,
 	.clks = rk3288_cif_clks,
@@ -1367,7 +1464,9 @@ static const struct rkcif_hw_match_data rk3288_cif_match_data = {
 	.cif_regs = rk3288_cif_regs,
 	.max_hw = 1,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3328
 static const struct rkcif_hw_match_data rk3328_cif_match_data = {
 	.chip_id = CHIP_RK3328_CIF,
 	.clks = rk3328_cif_clks,
@@ -1377,7 +1476,9 @@ static const struct rkcif_hw_match_data rk3328_cif_match_data = {
 	.cif_regs = rk3328_cif_regs,
 	.max_hw = 1,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3368
 static const struct rkcif_hw_match_data rk3368_cif_match_data = {
 	.chip_id = CHIP_RK3368_CIF,
 	.clks = rk3368_cif_clks,
@@ -1387,7 +1488,9 @@ static const struct rkcif_hw_match_data rk3368_cif_match_data = {
 	.cif_regs = rk3368_cif_regs,
 	.max_hw = 1,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const struct rkcif_hw_match_data rv1126_cif_match_data = {
 	.chip_id = CHIP_RV1126_CIF,
 	.clks = rv1126_cif_clks,
@@ -1397,7 +1500,9 @@ static const struct rkcif_hw_match_data rv1126_cif_match_data = {
 	.cif_regs = rv1126_cif_regs,
 	.max_hw = 2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const struct rkcif_hw_match_data rv1126_cif_lite_match_data = {
 	.chip_id = CHIP_RV1126_CIF_LITE,
 	.clks = rv1126_cif_lite_clks,
@@ -1407,7 +1512,9 @@ static const struct rkcif_hw_match_data rv1126_cif_lite_match_data = {
 	.cif_regs = rv1126_cif_lite_regs,
 	.max_hw = 1,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3568
 static const struct rkcif_hw_match_data rk3568_cif_match_data = {
 	.chip_id = CHIP_RK3568_CIF,
 	.clks = rk3568_cif_clks,
@@ -1417,7 +1524,9 @@ static const struct rkcif_hw_match_data rk3568_cif_match_data = {
 	.cif_regs = rk3568_cif_regs,
 	.max_hw = 2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3588
 static const struct rkcif_hw_match_data rk3588_cif_match_data = {
 	.chip_id = CHIP_RK3588_CIF,
 	.clks = rk3588_cif_clks,
@@ -1427,7 +1536,9 @@ static const struct rkcif_hw_match_data rk3588_cif_match_data = {
 	.cif_regs = rk3588_cif_regs,
 	.max_hw = 7,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1106
 static const struct rkcif_hw_match_data rv1106_cif_match_data = {
 	.chip_id = CHIP_RV1106_CIF,
 	.clks = rv1106_cif_clks,
@@ -1437,7 +1548,9 @@ static const struct rkcif_hw_match_data rv1106_cif_match_data = {
 	.cif_regs = rv1106_cif_regs,
 	.max_hw = 3,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3562
 static const struct rkcif_hw_match_data rk3562_cif_match_data = {
 	.chip_id = CHIP_RK3562_CIF,
 	.clks = rk3562_cif_clks,
@@ -1447,7 +1560,9 @@ static const struct rkcif_hw_match_data rk3562_cif_match_data = {
 	.cif_regs = rk3562_cif_regs,
 	.max_hw = 4,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3576
 static const struct rkcif_hw_match_data rk3576_cif_match_data = {
 	.chip_id = CHIP_RK3576_CIF,
 	.clks = rk3576_cif_clks,
@@ -1457,7 +1572,9 @@ static const struct rkcif_hw_match_data rk3576_cif_match_data = {
 	.cif_regs = rk3576_cif_regs,
 	.max_hw = 6,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1103B
 static const struct rkcif_hw_match_data rv1103b_cif_match_data = {
 	.chip_id = CHIP_RV1103B_CIF,
 	.clks = rv1103b_cif_clks,
@@ -1467,7 +1584,9 @@ static const struct rkcif_hw_match_data rv1103b_cif_match_data = {
 	.cif_regs = rv1103b_cif_regs,
 	.max_hw = 2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126B
 static const struct rkcif_hw_match_data rv1126b_cif_match_data = {
 	.chip_id = CHIP_RV1126B_CIF,
 	.clks = rv1126b_cif_clks,
@@ -1477,6 +1596,7 @@ static const struct rkcif_hw_match_data rv1126b_cif_match_data = {
 	.cif_regs = rv1126b_cif_regs,
 	.max_hw = 5,
 };
+#endif
 
 static const struct of_device_id rkcif_plat_of_match[] = {
 #ifdef CONFIG_CPU_PX30

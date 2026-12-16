@@ -534,7 +534,7 @@ out_err:
 }
 
 struct wireless_dev * wl_get_scan_wdev(struct bcm_cfg80211 *cfg);
-struct net_device *
+static struct net_device *
 wl_get_scan_ndev(struct bcm_cfg80211 *cfg)
 {
 	struct wireless_dev *wdev = NULL;

@@ -22,6 +22,7 @@
 #include <linux/i2c.h>
 #include <linux/errno.h>
 #include <linux/module.h>
+#include <linux/rockpi_mcu.h>
 #include <linux/workqueue.h>
 #include "rockpi_mcu.h"
 

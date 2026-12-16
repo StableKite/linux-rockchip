@@ -429,7 +429,10 @@ static int is_out(const struct crush_map *map,
 /**
  * crush_choose_firstn - choose numrep distinct items of given type
  * @map: the crush_map
- * @bucket: the bucket we are choose an item from
+ * @work: per-placement scratch workspace
+ * @bucket: the bucket we are choosing an item from
+ * @weight: per-device placement weights
+ * @weight_max: number of entries in @weight
  * @x: crush input value
  * @numrep: the number of items to choose
  * @type: the type of item to choose
@@ -445,6 +448,7 @@ static int is_out(const struct crush_map *map,
  * @vary_r: pass r to recursive calls
  * @out2: second output vector for leaf items (if @recurse_to_leaf)
  * @parent_r: r value passed from the parent
+ * @choose_args: optional per-bucket choice arguments
  */
 static int crush_choose_firstn(const struct crush_map *map,
 			       struct crush_work *work,
@@ -637,8 +641,24 @@ reject:
 
 
 /**
- * crush_choose_indep: alternative breadth-first positionally stable mapping
- *
+ * crush_choose_indep - alternative breadth-first positionally stable mapping
+ * @map: CRUSH placement map
+ * @work: per-placement scratch workspace
+ * @bucket: bucket from which to select items
+ * @weight: per-device placement weights
+ * @weight_max: number of entries in @weight
+ * @x: placement input value
+ * @left: number of positions remaining to fill
+ * @numrep: requested number of replicas
+ * @type: type of item to select
+ * @out: output vector for selected items
+ * @outpos: starting position in @out
+ * @tries: maximum number of selection attempts
+ * @recurse_tries: number of recursive selection attempts
+ * @recurse_to_leaf: select a leaf beneath each chosen item
+ * @out2: optional second output vector for leaf items
+ * @parent_r: replica position inherited from the parent
+ * @choose_args: optional per-bucket choice arguments
  */
 static void crush_choose_indep(const struct crush_map *map,
 			       struct crush_work *work,

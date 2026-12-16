@@ -12362,7 +12362,7 @@ const struct nla_policy wifi_tx_power_limits_attr_policy[TX_POWER_ATTRIBUTE_MAX]
 	[TX_POWER_CAP_ENABLE_ATTRIBUTE] = { .type = NLA_U8 },
 };
 
-int
+static int
 wl_cfgvendor_set_tx_power_policy_handler(struct wiphy *wiphy,
 	struct wireless_dev *wdev, const void  *data, int len)
 {

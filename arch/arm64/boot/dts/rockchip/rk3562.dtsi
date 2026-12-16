@@ -42,10 +42,10 @@
 		i2c3 = &i2c3;
 		i2c4 = &i2c4;
 		i2c5 = &i2c5;
-		rkcif_mipi_lvds0= &rkcif_mipi_lvds;
-		rkcif_mipi_lvds1= &rkcif_mipi_lvds1;
-		rkcif_mipi_lvds2= &rkcif_mipi_lvds2;
-		rkcif_mipi_lvds3= &rkcif_mipi_lvds3;
+		rkcif-mipi-lvds0= &rkcif_mipi_lvds;
+		rkcif-mipi-lvds1= &rkcif_mipi_lvds1;
+		rkcif-mipi-lvds2= &rkcif_mipi_lvds2;
+		rkcif-mipi-lvds3= &rkcif_mipi_lvds3;
 		serial0 = &uart0;
 		serial1 = &uart1;
 		serial2 = &uart2;
@@ -62,33 +62,51 @@
 		spi3 = &sfc;
 	};
 
+	xin32k: xin32k {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <32768>;
+		clock-output-names = "xin32k";
+	};
+
+	xin24m: xin24m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <24000000>;
+		clock-output-names = "xin24m";
+	};
+
 	clocks {
 		compatible = "simple-bus";
 		#address-cells = <2>;
 		#size-cells = <2>;
 		ranges;
 
-		xin32k: xin32k {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <32768>;
-			clock-output-names = "xin32k";
-		};
-
-		xin24m: xin24m {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <24000000>;
-			clock-output-names = "xin24m";
-		};
-
-		hclk_vepu: hclk_vepu@ff100324 {
-			compatible = "rockchip,rk3562-clock-gate-link";
+		clock-register@ff100324 {
+			compatible = "rockchip,rk3562-clock-gate-register", "simple-mfd";
 			reg = <0 0xff100324 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru HCLK_VI>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			hclk_vepu: clock@4 {
+				compatible = "rockchip,rk3562-clock-gate-link-bit";
+				reg = <4>;
+				clock-output-names = "hclk_vepu";
+				clock-names = "link";
+				clocks = <&cru HCLK_VI>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
+
+			aclk_vepu: clock@3 {
+				compatible = "rockchip,rk3562-clock-gate-link-bit";
+				reg = <3>;
+				clock-output-names = "aclk_vepu";
+				clock-names = "link";
+				clocks = <&aclk_vi_isp>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
 		};
 
 		aclk_vdpu: aclk_vdpu@ff100328 {
@@ -118,15 +136,6 @@
 			#clock-cells = <0>;
 		};
 
-		aclk_vepu: aclk_vepu@ff100324 {
-			compatible = "rockchip,rk3562-clock-gate-link";
-			reg = <0 0xff100324 0 0x10>;
-			clock-names = "link";
-			clocks = <&aclk_vi_isp>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
-		};
-
 		aclk_rga_jdec: aclk_rga_jdec@ff100338 {
 			compatible = "rockchip,rk3562-clock-gate-link";
 			reg = <0 0xff100338 0 0x10>;
@@ -136,53 +145,58 @@
 			#clock-cells = <0>;
 		};
 
-		mclkin_sai0: mclkin-sai0 {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "mclk_sai0_from_io";
-		};
-
-		mclkin_sai1: mclkin-sai1 {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "mclk_sai1_from_io";
-		};
-
-		mclkin_sai2: mclkin-sai2 {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "mclk_sai2_from_io";
-		};
-
-		mclkout_sai0: mclkout-sai0@ff040070 {
-			compatible = "rockchip,clk-out";
+		clock-register@ff040070 {
+			compatible = "rockchip,clk-out-register", "simple-mfd";
 			reg = <0 0xff040070 0 0x4>;
-			clocks = <&cru MCLK_SAI0_OUT2IO>;
-			#clock-cells = <0>;
-			clock-output-names = "mclk_sai0_to_io";
-			rockchip,bit-shift = <4>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			mclkout_sai0: clock@4 {
+				compatible = "rockchip,clk-out-bit";
+				reg = <4>;
+				clocks = <&cru MCLK_SAI0_OUT2IO>;
+				#clock-cells = <0>;
+				clock-output-names = "mclk_sai0_to_io";
+			};
+
+			mclkout_sai1: clock@9 {
+				compatible = "rockchip,clk-out-bit";
+				reg = <9>;
+				clocks = <&cru MCLK_SAI1_OUT2IO>;
+				#clock-cells = <0>;
+				clock-output-names = "mclk_sai1_to_io";
+			};
+
+			mclkout_sai2: clock@b {
+				compatible = "rockchip,clk-out-bit";
+				reg = <11>;
+				clocks = <&cru MCLK_SAI2_OUT2IO>;
+				#clock-cells = <0>;
+				clock-output-names = "mclk_sai2_to_io";
+			};
 		};
 
-		mclkout_sai1: mclkout-sai1@ff040070 {
-			compatible = "rockchip,clk-out";
-			reg = <0 0xff040070 0 0x4>;
-			clocks = <&cru MCLK_SAI1_OUT2IO>;
-			#clock-cells = <0>;
-			clock-output-names = "mclk_sai1_to_io";
-			rockchip,bit-shift = <9>;
-		};
+	};
 
-		mclkout_sai2: mclkout-sai2@ff040070 {
-			compatible = "rockchip,clk-out";
-			reg = <0 0xff040070 0 0x4>;
-			clocks = <&cru MCLK_SAI2_OUT2IO>;
-			#clock-cells = <0>;
-			clock-output-names = "mclk_sai2_to_io";
-			rockchip,bit-shift = <11>;
-		};
+	mclkin_sai0: mclkin-sai0 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "mclk_sai0_from_io";
+	};
+
+	mclkin_sai1: mclkin-sai1 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "mclk_sai1_from_io";
+	};
+
+	mclkin_sai2: mclkin-sai2 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "mclk_sai2_from_io";
 	};
 
 	cpus {
@@ -1313,16 +1327,17 @@
 			status = "disabled";
 
 			ports {
+#ifdef RK3562_LVDS_HAS_OUTPUT_PORT
 				#address-cells = <1>;
 				#size-cells = <0>;
 
 				port@0 {
 					reg = <0>;
-					#address-cells = <1>;
-					#size-cells = <0>;
+#else
+				port {
+#endif
 
-					lvds_in_vp0: endpoint@0 {
-						reg = <0>;
+					lvds_in_vp0: endpoint {
 						remote-endpoint = <&vp0_out_lvds>;
 						status = "disabled";
 					};
@@ -1347,16 +1362,17 @@
 			status = "disabled";
 
 			ports {
+#ifdef RK3562_RGB_HAS_OUTPUT_PORT
 				#address-cells = <1>;
 				#size-cells = <0>;
 
 				port@0 {
 					reg = <0>;
-					#address-cells = <1>;
-					#size-cells = <0>;
+#else
+				port {
+#endif
 
-					rgb_in_vp0: endpoint@0 {
-						reg = <0>;
+					rgb_in_vp0: endpoint {
 						remote-endpoint = <&vp0_out_rgb>;
 						status = "disabled";
 					};
@@ -2154,13 +2170,9 @@
 		status = "disabled";
 
 		vop_out: ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			vp0: port@0 {
+			vp0: port {
 				#address-cells = <1>;
 				#size-cells = <0>;
-				reg = <0>;
 
 				vp0_out_rgb: endpoint@0 {
 					reg = <0>;
@@ -2909,7 +2921,7 @@
 			reg = <0x09 0x1>;
 			bits = <0 2>;
 		};
-		log_mbist_vmin: log-mbist-vmin@9 {
+		log_mbist_vmin: log-mbist-vmin@9,4 {
 			reg = <0x09 0x1>;
 			bits = <4 2>;
 		};
@@ -3188,14 +3200,16 @@
 
 			dsi_in: port@0 {
 				reg = <0>;
-				#address-cells = <1>;
-				#size-cells = <0>;
 
-				dsi_in_vp0: endpoint@0 {
-					reg = <0>;
+				dsi_in_vp0: endpoint {
 					remote-endpoint = <&vp0_out_dsi>;
 					status = "disabled";
 				};
+			};
+
+			/* Board DTS or overlay connects the output. */
+			port@1 {
+				reg = <1>;
 			};
 		};
 	};

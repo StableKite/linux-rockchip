@@ -503,6 +503,7 @@ static struct rkvenc_hw_info rkvenc_510_hw_info = {
 	.vepu_type =  RKVENC_VEPU_510,
 };
 
+#ifdef CONFIG_CPU_RV1126B
 static struct rkvenc_hw_info rkvenc_511_hw_info = {
 	.hw = {
 		.reg_num = 254,
@@ -576,6 +577,7 @@ static struct rkvenc_hw_info rkvenc_511_hw_info = {
 	.dcsh_class_ofst = 0,
 	.vepu_type =  RKVENC_VEPU_511,
 };
+#endif
 
 static struct rkvenc_hw_info rkvenc_540c_hw_info = {
 	.hw = {
@@ -763,6 +765,7 @@ static struct mpp_trans_info trans_rkvenc_540c[] = {
 	},
 };
 
+#ifdef CONFIG_CPU_RV1126B
 static struct mpp_trans_info trans_rkvenc_511[] = {
 	[RKVENC_FMT_H264E] = {
 		.count = ARRAY_SIZE(trans_tbl_h264e_540c),
@@ -789,6 +792,7 @@ static struct mpp_trans_info trans_rkvenc_511[] = {
 		.table = trans_tbl_jpege_osd,
 	},
 };
+#endif
 
 static int rkvenc_soft_reset(struct mpp_dev *mpp);
 
@@ -2803,6 +2807,7 @@ static const struct mpp_dev_var rkvenc_510_data = {
 	.dev_ops = &rkvenc_dev_ops_v2,
 };
 
+#ifdef CONFIG_CPU_RV1126B
 static const struct mpp_dev_var rkvenc_511_data = {
 	.device_type = MPP_DEVICE_RKVENC,
 	.hw_info = &rkvenc_511_hw_info.hw,
@@ -2810,6 +2815,7 @@ static const struct mpp_dev_var rkvenc_511_data = {
 	.hw_ops = &rkvenc_hw_ops,
 	.dev_ops = &vepu540c_dev_ops_v2,
 };
+#endif
 
 static const struct mpp_dev_var rkvenc_ccu_data = {
 	.device_type = MPP_DEVICE_RKVENC,

@@ -1,0 +1,58 @@
+name: StableKite ARM64 strict Kbuild
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Full commit SHA of the selected branch or tag
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  kbuild:
+    name: Image, modules and device trees
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the event commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Build the pinned toolchain
+        run: docker build --platform linux/amd64 --tag stablekite-kbuild .github/stablekite-ci
+      - name: Run strict build
+        env:
+          EXPECTED_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.expected_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          evidence="$RUNNER_TEMP/stablekite-kbuild"
+          mkdir "$evidence"
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" --env HOME=/tmp \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/src,readonly" \
+            --mount "type=bind,source=$evidence,target=/out" \
+            stablekite-kbuild bash /src/.github/stablekite-ci/build.sh /src /out "$EXPECTED_SHA"
+      - name: Upload build evidence
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: stablekite-kbuild-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/stablekite-kbuild/*.log
+            ${{ runner.temp }}/stablekite-kbuild/*.diagnostics
+            ${{ runner.temp }}/stablekite-kbuild/*.rc
+            ${{ runner.temp }}/stablekite-kbuild/*.command
+            ${{ runner.temp }}/stablekite-kbuild/*.sha256
+            ${{ runner.temp }}/stablekite-kbuild/*.tsv
+            ${{ runner.temp }}/stablekite-kbuild/*.txt
+            ${{ runner.temp }}/stablekite-kbuild/.config
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14

@@ -52,32 +52,18 @@
 		spi2 = &sfc;
 	};
 
+	xin24m: xin24m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <24000000>;
+		clock-output-names = "xin24m";
+	};
+
 	clocks {
 		compatible = "simple-bus";
 		#address-cells = <2>;
 		#size-cells = <2>;
 		ranges;
-
-		xin24m: xin24m {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <24000000>;
-			clock-output-names = "xin24m";
-		};
-
-		mclkin_sai0: mclkin-sai0 {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "i2s0_mclkin";
-		};
-
-		mclkin_sai1: mclkin-sai1 {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "i2s1_mclkin";
-		};
 
 		mclkout_sai0: mclkout-sai0@ff340014 {
 			compatible = "rockchip,clk-out";
@@ -98,6 +84,20 @@
 			rockchip,bit-shift = <14>;
 			rockchip,bit-set-to-disable;
 		};
+	};
+
+	mclkin_sai0: mclkin-sai0 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "i2s0_mclkin";
+	};
+
+	mclkin_sai1: mclkin-sai1 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "i2s1_mclkin";
 	};
 
 	cpus {
@@ -1326,23 +1326,17 @@
 			#size-cells = <0>;
 
 			port@0 {
-				#address-cells = <1>;
-				#size-cells = <0>;
 				reg = <0>;
 
-				vp0_out_hdmi: endpoint@0 {
-					reg = <0>;
+				vp0_out_hdmi: endpoint {
 					remote-endpoint = <&hdmi_in_vp0>;
 				};
 			};
 
 			port@1 {
-				#address-cells = <1>;
-				#size-cells = <0>;
 				reg = <1>;
 
-				vp1_out_tve: endpoint@0 {
-					reg = <0>;
+				vp1_out_tve: endpoint {
 					remote-endpoint = <&tve_in_vp1>;
 				};
 			};
@@ -1501,16 +1495,8 @@
 		status = "disabled";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				tve_in_vp1: endpoint@0 {
-					reg = <0>;
+			port {
+				tve_in_vp1: endpoint {
 					remote-endpoint = <&vp1_out_tve>;
 					status = "disabled";
 				};
@@ -1557,16 +1543,8 @@
 		status = "disabled";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				hdmi_in_vp0: endpoint@0 {
-					reg = <0>;
+			port {
+				hdmi_in_vp0: endpoint {
 					remote-endpoint = <&vp0_out_hdmi>;
 					status = "disabled";
 				};
@@ -2304,11 +2282,11 @@
 			reg = <0x09 0x1>;
 			bits = <0 3>;
 		};
-		gpu_mbist_vmin: gpu-mbist-vmin@9 {
+		gpu_mbist_vmin: gpu-mbist-vmin@9,3 {
 			reg = <0x09 0x1>;
 			bits = <3 2>;
 		};
-		logic_mbist_vmin: logic-mbist-vmin@9 {
+		logic_mbist_vmin: logic-mbist-vmin@9,5 {
 			reg = <0x09 0x1>;
 			bits = <5 2>;
 		};

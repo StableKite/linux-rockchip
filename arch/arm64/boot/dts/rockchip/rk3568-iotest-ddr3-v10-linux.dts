@@ -6,7 +6,9 @@
 
 /dts-v1/;
 
+#define RK356X_DSI_INPUT_ONLY
 #include "rk3568.dtsi"
+#undef RK356X_DSI_INPUT_ONLY
 #include <dt-bindings/gpio/gpio.h>
 
 / {

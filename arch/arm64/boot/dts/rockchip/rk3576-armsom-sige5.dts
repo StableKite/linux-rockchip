@@ -12,7 +12,9 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 #include <dt-bindings/pwm/pwm.h>
 #include <dt-bindings/usb/pd.h>
+#define RK3576_EDP_SINGLE_INPUT
 #include "rk3576.dtsi"
+#undef RK3576_EDP_SINGLE_INPUT
 #include "rk3576-rk806.dtsi"
 #include "rk3576-linux.dtsi"
 
@@ -32,12 +34,15 @@
 	};
 
 	es8388_sound: es8388-sound {
+		#address-cells = <1>;
+		#size-cells = <0>;
 		status = "okay";
 		compatible = "simple-audio-card";
 		simple-audio-card,format = "i2s";
 		simple-audio-card,mclk-fs = <256>;
 		simple-audio-card,name = "rockchip,es8388-codec";
 		simple-audio-card,dai-link@0 {
+			reg = <0>;
 			format = "i2s";
 			cpu {
 				sound-dai = <&sai1>;

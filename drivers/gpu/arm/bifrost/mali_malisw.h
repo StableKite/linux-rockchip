@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
 /*
  *
- * (C) COPYRIGHT 2014-2024 ARM Limited. All rights reserved.
+ * (C) COPYRIGHT 2014-2023 ARM Limited. All rights reserved.
  *
  * This program is free software and is provided to you under the terms of the
  * GNU General Public License version 2 as published by the Free Software
@@ -26,36 +26,31 @@
 #ifndef _MALISW_H_
 #define _MALISW_H_
 
-#include <linux/minmax.h>
 #include <linux/version.h>
 
 /**
- * MIN - Return the lesser of two values.
+ * MALI_MIN - Return the lesser of two values.
  * @x: value1
  * @y: value2
  *
  * As a macro it may evaluate its arguments more than once.
- * Refer to MAX macro for more details
+ * Refer to MALI_MAX macro for more details
  */
-#ifndef MIN
-#define MIN(x, y) ((x) < (y) ? (x) : (y))
-#endif
+#define MALI_MIN(x, y) ((x) < (y) ? (x) : (y))
 
 /**
- * MAX - Return the greater of two values.
+ * MALI_MAX - Return the greater of two values.
  * @x: value1
  * @y: value2
  *
  * As a macro it may evaluate its arguments more than once.
- * If called on the same two arguments as MIN it is guaranteed to return
- * the one that MIN didn't return. This is significant for types where not
+ * If called on the same two arguments as MALI_MIN it is guaranteed to return
+ * the one that MALI_MIN didn't return. This is significant for types where not
  * all values are comparable e.g. NaNs in floating-point types. But if you want
  * to retrieve the min and max of two values, consider using a conditional swap
  * instead.
  */
-#ifndef MAX
-#define MAX(x, y) ((x) < (y) ? (y) : (x))
-#endif
+#define MALI_MAX(x, y) ((x) < (y) ? (y) : (x))
 
 /**
  * CSTD_UNUSED - Function-like macro for suppressing unused variable warnings.

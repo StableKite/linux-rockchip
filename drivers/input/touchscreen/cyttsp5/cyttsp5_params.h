@@ -16,7 +16,7 @@ static u8 ttconfig_fw_ver[] = {
 };
 
 /* Touchscreen Parameters Endianess (Endianess: 0:Little; 1:Big)*/
-static const uint8_t cyttsp4_param_endianess = 0;
+static const uint8_t __maybe_unused cyttsp4_param_endianess = 0;
 
 /* Touchscreen Parameters */
 static const uint8_t cyttsp4_param_regs[] = {
@@ -1086,7 +1086,7 @@ static const uint16_t cyttsp4_param_size[] = {
 };
 
 /* Touchscreen Parameters Field Address*/
-static const uint8_t cyttsp4_param_addr[] = {
+static const uint8_t __maybe_unused cyttsp4_param_addr[] = {
 /*	Address	Name	*/
 	0xE1, 0x00, /* CONFIG_DATA_SIZE */
 	0xE1, 0x02, /* CONFIG_DATA_MAX_SIZE */

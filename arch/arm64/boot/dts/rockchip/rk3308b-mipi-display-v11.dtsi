@@ -127,11 +127,7 @@
 			status = "okay";
 
 			ports {
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				port@0 {
-					reg = <0>;
+				port {
 
 					dsi_in_rgb: endpoint {
 						remote-endpoint = <&rgb_out_dsi>;
@@ -426,11 +422,7 @@
 	ports {
 		rgb_out: port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			rgb_out_dsi: endpoint@0 {
-				reg = <0>;
+			rgb_out_dsi: endpoint {
 				remote-endpoint = <&dsi_in_rgb>;
 			};
 		};

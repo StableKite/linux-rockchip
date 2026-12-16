@@ -7,6 +7,10 @@
 int check_user_usb_string(const char *name,
 		struct usb_gadget_strings *stringtab_dev);
 
+#ifdef CONFIG_USB_CONFIGFS_UEVENT
+struct device *create_function_device(char *name);
+#endif
+
 #define GS_STRINGS_W(__struct, __name)	\
 static ssize_t __struct##_##__name##_store(struct config_item *item, \
 		const char *page, size_t len)		\

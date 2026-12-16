@@ -6,6 +6,8 @@
  */
 
 /dts-v1/;
+#define PX30_LVDS_HAS_OUTPUT_PORT
+
 #include "px30.dtsi"
 #include "px30-engicam-edimm2.2.dtsi"
 #include "px30-engicam-px30-core.dtsi"

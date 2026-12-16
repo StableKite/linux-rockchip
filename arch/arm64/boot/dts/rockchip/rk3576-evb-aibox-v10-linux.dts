@@ -6,7 +6,11 @@
 
 /dts-v1/;
 
+#define RK3576_DP0_HAS_OUTPUT_PORT
+
+#define RK3576_EDP_SINGLE_INPUT
 #include "rk3576.dtsi"
+#undef RK3576_EDP_SINGLE_INPUT
 #include "rk3576-evb-aibox.dtsi"
 #include "rk3576-linux.dtsi"
 #include "rk3576-evb-aibox-audio.dtsi"

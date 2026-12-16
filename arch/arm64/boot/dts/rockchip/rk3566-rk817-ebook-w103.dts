@@ -123,7 +123,7 @@
 	leds: gpio-leds {
 		compatible = "gpio-leds";
 
-		led@2 {
+		led-2 {
 			gpios = <&gpio3 RK_PC5 GPIO_ACTIVE_HIGH>;
 			linux,default-trigger = "battery-charging";
 			label = "battery_charging";

@@ -96,6 +96,8 @@ void wl_ext_btc_config(struct net_device *dev, bool enable);
 bool wl_ext_del_sta_info(struct net_device *net, u8 *bssid);
 bool wl_ext_add_sta_info(struct net_device *net, u8 *bssid);
 #endif /* STA_MGMT */
+bool wl_ext_sta_handshaking(struct net_device *dev);
+
 #ifdef SCAN_SUPPRESS
 uint16 wl_ext_scan_suppress(struct net_device *dev, void *scan_params, bool scan_v2,
 	struct wl_chan_info *chan_info);

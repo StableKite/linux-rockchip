@@ -50,7 +50,7 @@ extern unsigned int lbtf_debug;
 do { if ((lbtf_debug & (grp)) == (grp)) \
   printk(KERN_DEBUG DRV_NAME grpnam ": " fmt, ## args); } while (0)
 #else
-#define LBTF_DEB_LL(grp, grpnam, fmt, args...) do {} while (0)
+#define LBTF_DEB_LL(grp, grpnam, fmt, args...) no_printk(fmt, ##args)
 #endif
 
 #define lbtf_deb_enter(grp) \

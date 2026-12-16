@@ -6,6 +6,8 @@
 
 /dts-v1/;
 
+#define RK3588_CMA_FIXED
+
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/pwm/pwm.h>
 #include <dt-bindings/pinctrl/rockchip.h>
@@ -35,11 +37,12 @@
 		ranges;
 
 		/* Reserve 128MB memory for hdmirx-controller@fdee0000 */
-		cma {
+		cma@10000000 {
 			compatible = "shared-dma-pool";
 			reusable;
 			reg = <0x0 (256 * 0x100000) 0x0 (256 * 0x100000)>;
 			linux,cma-default;
+			linux,cma-legacy-name = "cma";
 		};
 	};
 
@@ -414,14 +417,14 @@
 		pinctrl-0 =<&leds_rgb>;
 		status = "okay";
 
-		blue_led@1 {
+		led-blue {
 			gpios = <&gpio0 RK_PC5 GPIO_ACTIVE_LOW>;
 			label = "blue_led";
 			linux,default-trigger = "heartbeat";
 			linux,default-trigger-delay-ms = <0>;
 		};
 
-		green_led@2 {
+		led-green {
 			gpios = <&gpio0 RK_PC6 GPIO_ACTIVE_LOW>;
 			label = "green_led";
 			linux,default-trigger = "heartbeat";
@@ -473,6 +476,8 @@
 };
 
 &dsi0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	status = "disabled";
 	//rockchip,lane-rate = <1000>;
 	dsi0_panel: panel@0 {
@@ -482,11 +487,7 @@
 		backlight = <&backlight>;
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_dsi: endpoint {
 					remote-endpoint = <&dsi_out_panel>;
 				};
@@ -508,6 +509,8 @@
 };
 
 &dsi1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	status = "disabled";
 	//rockchip,lane-rate = <1000>;
 	dsi1_panel: panel@0 {
@@ -517,11 +520,7 @@
 		backlight = <&backlight>;
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_dsi1: endpoint {
 					remote-endpoint = <&dsi1_out_panel>;
 				};
@@ -1278,8 +1277,6 @@
 	pinctrl-0 = <&fspim2_pins>;
 
 	spi_flash: spi-flash@0 {
-		#address-cells = <1>;
-		#size-cells = <0>;
 		compatible = "jedec,spi-nor";
 		reg = <0x0>;
 		spi-max-frequency = <100000000>;

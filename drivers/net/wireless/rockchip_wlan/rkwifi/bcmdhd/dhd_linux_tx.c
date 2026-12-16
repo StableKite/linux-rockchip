@@ -90,6 +90,7 @@
 #include <dhd_flowring.h>
 #endif
 #include <dhd_bus.h>
+#include <dhd_linux_tx.h>
 #include <dhd_proto.h>
 #include <dhd_dbg.h>
 #include <dhd_dbg_ring.h>

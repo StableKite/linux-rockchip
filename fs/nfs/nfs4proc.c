@@ -9339,7 +9339,6 @@ out:
 int nfs4_proc_create_session(struct nfs_client *clp, const struct cred *cred)
 {
 	int status;
-	unsigned *ptr;
 	struct nfs4_session *session = clp->cl_session;
 	struct nfs4_add_xprt_data xprtdata = {
 		.clp = clp,
@@ -9361,9 +9360,12 @@ int nfs4_proc_create_session(struct nfs_client *clp, const struct cred *cred)
 	if (status)
 		goto out;
 
-	ptr = (unsigned *)&session->sess_id.data[0];
 	dprintk("%s client>seqid %d sessionid %u:%u:%u:%u\n", __func__,
-		clp->cl_seqid, ptr[0], ptr[1], ptr[2], ptr[3]);
+		clp->cl_seqid,
+		((unsigned *)&session->sess_id.data[0])[0],
+		((unsigned *)&session->sess_id.data[0])[1],
+		((unsigned *)&session->sess_id.data[0])[2],
+		((unsigned *)&session->sess_id.data[0])[3]);
 	rpc_clnt_probe_trunked_xprts(clp->cl_rpcclient, &rpcdata);
 out:
 	return status;

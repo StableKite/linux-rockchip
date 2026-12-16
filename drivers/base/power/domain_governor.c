@@ -418,7 +418,10 @@ struct dev_power_governor simple_qos_governor = {
 };
 
 /**
- * pm_genpd_gov_always_on - A governor implementing an always-on policy
+ * DOC: Always-on generic power domain governor
+ *
+ * pm_domain_always_on_gov applies the default device suspend check
+ * while keeping the power domain on.
  */
 struct dev_power_governor pm_domain_always_on_gov = {
 	.suspend_ok = default_suspend_ok,

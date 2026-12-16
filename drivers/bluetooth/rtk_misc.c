@@ -430,7 +430,7 @@ static patch_info fw_patch_table[] = {
 
 static LIST_HEAD(dev_data_list);
 
-void util_hexdump(const u8 *buf, size_t len)
+static void util_hexdump(const u8 *buf, size_t len)
 {
 	static const char hexdigits[] = "0123456789abcdef";
 	char str[16 * 3];
@@ -694,11 +694,9 @@ int patch_add(struct usb_interface *intf)
 void patch_remove(struct usb_interface *intf)
 {
 	dev_data *dev_entry;
-	struct usb_device *udev;
 
-	udev = interface_to_usbdev(intf);
 #ifdef BTUSB_RPM
-	usb_disable_autosuspend(udev);
+	usb_disable_autosuspend(interface_to_usbdev(intf));
 #endif
 
 	dev_entry = dev_data_find(intf);
@@ -1166,7 +1164,7 @@ static void merge_configs(struct list_head *head, struct list_head *head2)
 	}
 }
 
-int rtk_parse_config_file(u8 *config_buf, int filelen)
+static int rtk_parse_config_file(u8 *config_buf, int filelen)
 {
 	struct rtk_bt_vendor_config *config = (void *)config_buf;
 	u16 config_len = 0, temp = 0;
@@ -1217,7 +1215,7 @@ int rtk_parse_config_file(u8 *config_buf, int filelen)
 	return 0;;
 }
 
-uint8_t rtk_get_fw_project_id(uint8_t * p_buf)
+static uint8_t rtk_get_fw_project_id(uint8_t * p_buf)
 {
 	uint8_t opcode;
 	uint8_t len;
@@ -1301,7 +1299,7 @@ static void rtk_get_patch_entry(uint8_t * epatch_buf,
 		  tmp, (coex_ver & 0xffff));
 }
 
-int bachk(const char *str)
+static int bachk(const char *str)
 {
 	if (!str)
 		return -1;
@@ -1730,7 +1728,6 @@ version_end:
 uint8_t rtk_get_eversion(dev_data * dev_entry)
 {
 	struct rtk_eversion_evt *eversion;
-	patch_info *patch_entry;
 	int ret_val = 0;
 	xchange_data *xdata = NULL;
 
@@ -1767,7 +1764,6 @@ uint8_t rtk_get_eversion(dev_data * dev_entry)
 		goto version_end;
 	}
 
-	patch_entry = xdata->dev_entry->patch_entry;
 	eversion = (struct rtk_eversion_evt *)(xdata->rsp_para);
 	RTKBT_DBG("eversion->status = 0x%x, eversion->version = 0x%x",
 		  eversion->status, eversion->version);

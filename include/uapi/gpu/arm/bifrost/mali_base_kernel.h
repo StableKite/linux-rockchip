@@ -32,12 +32,6 @@
 #include "gpu/mali_kbase_gpu_id.h"
 #include "gpu/mali_kbase_gpu_coherency.h"
 
-#if MALI_USE_CSF
-#include "csf/mali_base_csf_kernel.h"
-#else
-#include "jm/mali_base_jm_kernel.h"
-#endif
-
 #ifdef __KERNEL__
 #include <linux/mm.h>
 
@@ -50,14 +44,14 @@
 
 #else
 
+#if defined(MALI_PAGE_SIZE_AGNOSTIC)
 #define LOCAL_PAGE_SHIFT (__builtin_ctz((unsigned int)sysconf(_SC_PAGESIZE)))
+#else
+#define LOCAL_PAGE_SHIFT 12
+#endif
 
 #define LOCAL_PAGE_LSB ((1ul << LOCAL_PAGE_SHIFT) - 1)
 
-#endif
-
-#if defined(__cplusplus)
-extern "C" {
 #endif
 
 /* Physical memory group ID for normal usage.
@@ -494,6 +488,12 @@ struct mali_base_gpu_coherent_group_info {
 	struct mali_base_gpu_coherent_group group[BASE_MAX_COHERENT_GROUPS];
 };
 
+#if MALI_USE_CSF
+#include "csf/mali_base_csf_kernel.h"
+#else
+#include "jm/mali_base_jm_kernel.h"
+#endif
+
 /**
  * struct gpu_raw_gpu_props - A complete description of the GPU's Hardware
  *                            Configuration Discovery registers.
@@ -633,9 +633,5 @@ struct base_gpu_props {
  * layers, since each cube map in the array will have 6 faces.
  */
 #define BASE_MEM_ALIAS_MAX_ENTS ((size_t)24576)
-
-#if defined(__cplusplus)
-}
-#endif
 
 #endif /* _UAPI_BASE_KERNEL_H_ */

@@ -61,7 +61,7 @@ typedef unsigned long int aw_uint32;
 				(((aw_uint32)(A) & 0x0000ff00) << 8) | \
 				(((aw_uint32)(A) & 0x000000ff) << 24))
 
-/**
+/*
 *
 * Interface function
 *

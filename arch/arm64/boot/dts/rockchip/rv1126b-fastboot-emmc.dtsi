@@ -11,7 +11,7 @@
 
 	thunder_boot_mmc: thunder-boot-mmc {
 		compatible = "rockchip,thunder-boot-mmc";
-		reg = <0x21470000 0x4000>;
+		rockchip,boot-controller = <&emmc>;
 		clocks = <&cru HCLK_EMMC>, <&cru CCLK_EMMC>;
 		clock-names = "biu", "ciu";
 		memory-region-src = <&ramdisk_c>;
@@ -40,13 +40,20 @@
 		reg = <0x47FFF000 0x00001000>;
 	};
 
-	ramdisk_r: ramdisk_r {
+	ramdisk_r: ramdisk_r@48c40000 {
 		reg = <0x48c40000 (40 * 0x00100000)>;
 	};
 
-	ramdisk_c: ramdisk_c {
+#if defined(RV1126B_FASTBOOT_EMMC_RAMDISK_C_MIB) && RV1126B_FASTBOOT_EMMC_RAMDISK_C_MIB == 30
+	ramdisk_c: ramdisk_c@4c840000 {
+		reg = <0x4c840000 (30 * 0x00100000)>;
+	};
+#else
+	ramdisk_c: ramdisk_c@4b440000 {
 		reg = <0x4b440000 (20 * 0x00100000)>;
 	};
+#endif
+#undef RV1126B_FASTBOOT_EMMC_RAMDISK_C_MIB
 };
 
 &hw_decompress {

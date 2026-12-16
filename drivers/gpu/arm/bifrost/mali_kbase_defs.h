@@ -297,33 +297,24 @@ struct kbase_fault {
 #define MAX_PAGES_FOR_FREE_PGDS ((size_t)9)
 
 /* Maximum number of pointers to free PGDs */
-#define MAX_FREE_PGDS ((PAGE_SIZE / sizeof(phys_addr_t)) * MAX_PAGES_FOR_FREE_PGDS)
+#define MAX_FREE_PGDS ((PAGE_SIZE / sizeof(struct page *)) * MAX_PAGES_FOR_FREE_PGDS)
 
 /**
  * struct kbase_mmu_table  - object representing a set of GPU page tables
- * @mmu_lock:                Lock to serialize the accesses made to multi level GPU
- *                           page tables
- * @pgd:                     Physical address of the page allocated for the top
- *                           level page table of the context, this is used for
- *                           MMU HW programming as the address translation will
- *                           start from the top level page table.
- * @group_id:                A memory group ID to be passed to a platform-specific
- *                           memory group manager.
- *                           Valid range is 0..(MEMORY_GROUP_MANAGER_NR_GROUPS-1).
- * @kctx:                    If this set of MMU tables belongs to a context then
- *                           this is a back-reference to the context, otherwise
- *                           it is NULL.
- * @scratch_mem:             Scratch memory used for MMU operations, which are
- *                           serialized by the @mmu_lock.
- * @pgd_pages_list:          List head to link all 16K/64K pages allocated for the PGDs of mmut.
- *                           These pages will be used to allocate 4KB PGD pages for
- *                           the GPU page table.
- *                           Linked with &kbase_page_metadata.data.pt_mapped.pgd_link.
- * @last_allocated_pgd_page: Pointer to PGD page from where the last sub page
- *                           was allocated for mmut.
- * @last_freed_pgd_page:     Pointer to PGD page to which the last freed 4K sub page
- *                           was returned for mmut.
- * @num_free_pgd_sub_pages:  The total number of free 4K PGD pages in the mmut.
+ * @mmu_lock:             Lock to serialize the accesses made to multi level GPU
+ *                        page tables
+ * @pgd:                  Physical address of the page allocated for the top
+ *                        level page table of the context, this is used for
+ *                        MMU HW programming as the address translation will
+ *                        start from the top level page table.
+ * @group_id:             A memory group ID to be passed to a platform-specific
+ *                        memory group manager.
+ *                        Valid range is 0..(MEMORY_GROUP_MANAGER_NR_GROUPS-1).
+ * @kctx:                 If this set of MMU tables belongs to a context then
+ *                        this is a back-reference to the context, otherwise
+ *                        it is NULL.
+ * @scratch_mem:          Scratch memory used for MMU operations, which are
+ *                        serialized by the @mmu_lock.
  */
 struct kbase_mmu_table {
 	struct mutex mmu_lock;
@@ -341,7 +332,7 @@ struct kbase_mmu_table {
 			 * @levels: Array of PGD pages, large enough to copy one PGD
 			 *          for each level of the MMU table.
 			 */
-			u64 levels[MIDGARD_MMU_BOTTOMLEVEL][GPU_PAGE_SIZE / sizeof(u64)];
+			u64 levels[MIDGARD_MMU_BOTTOMLEVEL][PAGE_SIZE / sizeof(u64)];
 		} teardown_pages;
 		/**
 		 * @free_pgds: Scratch memory used for insertion, update and teardown
@@ -350,18 +341,11 @@ struct kbase_mmu_table {
 		 */
 		struct {
 			/** @pgds: Array of pointers to PGDs to free. */
-			phys_addr_t pgds[MAX_FREE_PGDS];
+			struct page *pgds[MAX_FREE_PGDS];
 			/** @head_index: Index of first free element in the PGDs array. */
 			size_t head_index;
 		} free_pgds;
 	} scratch_mem;
-
-#if GPU_PAGES_PER_CPU_PAGE > 1
-	struct list_head pgd_pages_list;
-	struct page *last_allocated_pgd_page;
-	struct page *last_freed_pgd_page;
-	u32 num_free_pgd_sub_pages;
-#endif
 };
 
 #if MALI_USE_CSF
@@ -387,9 +371,14 @@ static inline int kbase_as_has_page_fault(struct kbase_as *as, struct kbase_faul
  *
  * @used_pages:   Tracks usage of OS shared memory. Updated when OS memory is
  *                allocated/freed.
+ * @ir_threshold: Fraction of the maximum size of an allocation that grows
+ *                on GPU page fault that can be used before the driver
+ *                switches to incremental rendering, in 1/256ths.
+ *                0 means disabled.
  */
 struct kbasep_mem_device {
 	atomic_t used_pages;
+	atomic_t ir_threshold;
 };
 
 struct kbase_clk_rate_listener;
@@ -697,13 +686,11 @@ struct kbase_devfreq_queue_info {
 /**
  * struct kbase_process - Representing an object of a kbase process instantiated
  *                        when the first kbase context is created under it.
- * @kobj:               Kernel object for sysfs representation of the process.
  * @tgid:               Thread group ID.
  * @total_gpu_pages:    Total gpu pages allocated across all the contexts
  *                      of this process, it accounts for both native allocations
  *                      and dma_buf imported allocations.
  * @kctx_list:          List of kbase contexts created for the process.
- * @kprcs_lock:         Lock to protect access to kbase_process kctx_list.
  * @kprcs_node:         Node to a rb_tree, kbase_device will maintain a rb_tree
  *                      based on key tgid, kprcs_node is the node link to
  *                      &struct_kbase_device.process_root.
@@ -714,11 +701,9 @@ struct kbase_devfreq_queue_info {
  *                      imported multiple times for the process.
  */
 struct kbase_process {
-	struct kobject kobj;
 	pid_t tgid;
 	size_t total_gpu_pages;
 	struct list_head kctx_list;
-	struct mutex kprcs_lock;
 
 	struct rb_node kprcs_node;
 	struct rb_root dma_buf_root;
@@ -1084,8 +1069,7 @@ struct kbase_mem_migrate {
  *                          KCPU queue. These structures may outlive kbase module
  *                          itself. Therefore, in such a case, a warning should be
  *                          be produced.
- * @va_region_slab:         kmem_cache (slab) for allocated @kbase_va_region structures.
- * @page_metadata_slab:     kmem_cache (slab) for allocated @kbase_page_metadata structures.
+ * @va_region_slab:         kmem_cache (slab) for allocated kbase_va_region structures.
  * @fence_signal_timeout_enabled: Global flag for whether fence signal timeout tracking
  *                                is enabled.
  * @pcm_prioritized_process_nb: Notifier block for the Priority Control Manager
@@ -1122,7 +1106,6 @@ struct kbase_device {
 	unsigned int nr_regulators;
 #endif /* CONFIG_REGULATOR */
 	char devname[DEVNAME_SIZE];
-	struct kobject *kprcs_kobj;
 	u32 id;
 
 #if !IS_ENABLED(CONFIG_MALI_REAL_HW)
@@ -1399,7 +1382,6 @@ struct kbase_device {
 	atomic_t live_fence_metadata;
 #endif
 	struct kmem_cache *va_region_slab;
-	struct kmem_cache *page_metadata_slab;
 
 #if IS_ENABLED(CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD)
 	/**

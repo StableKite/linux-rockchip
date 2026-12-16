@@ -13,6 +13,10 @@ typedef long (*syscall_fn_t)(const struct pt_regs *regs);
 
 extern const syscall_fn_t sys_call_table[];
 
+/* Implemented by ptrace.c and used by syscall.c. */
+int syscall_trace_enter(struct pt_regs *regs);
+void syscall_trace_exit(struct pt_regs *regs);
+
 #ifdef CONFIG_COMPAT
 extern const syscall_fn_t compat_sys_call_table[];
 #endif

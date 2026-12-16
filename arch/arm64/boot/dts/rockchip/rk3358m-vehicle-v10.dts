@@ -6,6 +6,8 @@
 
 /dts-v1/;
 
+#define PX30_RGB_HAS_OUTPUT_PORT
+
 #include "rk3358m-vehicle-ddr3.dtsi"
 #include "rk3358-linux.dtsi"
 
@@ -13,7 +15,7 @@
 	model = "Rockchip linux RK3358M VEHICLE DDR3 board";
 	compatible = "rockchip,rk3358m-vehicle-ddr3-v10-linux", "rockchip,px30", "rockchip,rk3358";
 
-	memory: memory {
+	memory: memory@0 {
 		device_type = "memory";
 		reg = <0x00000000 0x0 0x0 0x20000000>;
 	};

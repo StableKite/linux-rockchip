@@ -53,8 +53,10 @@ struct scatterlist *cryptodev_sg_advance(struct scatterlist *sg, int consumed)
 }
 
 /**
- * cryptodev_sg_copy - copies sg entries from sg_from to sg_to, such
- * as sg_to covers first 'len' bytes from sg_from.
+ * cryptodev_sg_copy - copy scatterlist entries covering the first @len bytes
+ * @sg_from: source scatterlist
+ * @sg_to: destination scatterlist
+ * @len: number of bytes to describe in the destination
  */
 int cryptodev_sg_copy(struct scatterlist *sg_from, struct scatterlist *sg_to, int len)
 {

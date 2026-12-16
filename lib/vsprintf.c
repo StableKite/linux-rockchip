@@ -1673,6 +1673,9 @@ char *escaped_string(char *buf, char *end, u8 *addr, struct printf_spec spec,
 	return buf;
 }
 
+static int vsnprintf_core(char *buf, size_t size, const char *fmt,
+                          va_list *args);
+
 static char *va_format(char *buf, char *end, struct va_format *va_fmt,
 		       struct printf_spec spec, const char *fmt)
 {
@@ -1682,7 +1685,7 @@ static char *va_format(char *buf, char *end, struct va_format *va_fmt,
 		return buf;
 
 	va_copy(va, *va_fmt->va);
-	buf += vsnprintf(buf, end > buf ? end - buf : 0, va_fmt->fmt, va);
+	buf += vsnprintf_core(buf, end > buf ? end - buf : 0, va_fmt->fmt, &va);
 	va_end(va);
 
 	return buf;
@@ -2704,35 +2707,8 @@ set_precision(struct printf_spec *spec, int prec)
 	}
 }
 
-/**
- * vsnprintf - Format a string and place it in a buffer
- * @buf: The buffer to place the result into
- * @size: The size of the buffer, including the trailing null space
- * @fmt: The format string to use
- * @args: Arguments for the format string
- *
- * This function generally follows C99 vsnprintf, but has some
- * extensions and a few limitations:
- *
- *  - ``%n`` is unsupported
- *  - ``%p*`` is handled by pointer()
- *
- * See pointer() or Documentation/core-api/printk-formats.rst for more
- * extensive description.
- *
- * **Please update the documentation in both places when making changes**
- *
- * The return value is the number of characters which would
- * be generated for the given input, excluding the trailing
- * '\0', as per ISO C99. If you want to have the exact
- * number of characters written into @buf as return value
- * (not including the trailing '\0'), use vscnprintf(). If the
- * return is greater than or equal to @size, the resulting
- * string is truncated.
- *
- * If you're not already dealing with a va_list consider using snprintf().
- */
-int vsnprintf(char *buf, size_t size, const char *fmt, va_list args)
+static int vsnprintf_core(char *buf, size_t size, const char *fmt,
+			  va_list *args)
 {
 	unsigned long long num;
 	char *str, *end;
@@ -2771,11 +2747,11 @@ int vsnprintf(char *buf, size_t size, const char *fmt, va_list args)
 		}
 
 		case FORMAT_TYPE_WIDTH:
-			set_field_width(&spec, va_arg(args, int));
+			set_field_width(&spec, va_arg(*args, int));
 			break;
 
 		case FORMAT_TYPE_PRECISION:
-			set_precision(&spec, va_arg(args, int));
+			set_precision(&spec, va_arg(*args, int));
 			break;
 
 		case FORMAT_TYPE_CHAR: {
@@ -2789,7 +2765,7 @@ int vsnprintf(char *buf, size_t size, const char *fmt, va_list args)
 
 				}
 			}
-			c = (unsigned char) va_arg(args, int);
+			c = (unsigned char) va_arg(*args, int);
 			if (str < end)
 				*str = c;
 			++str;
@@ -2802,11 +2778,11 @@ int vsnprintf(char *buf, size_t size, const char *fmt, va_list args)
 		}
 
 		case FORMAT_TYPE_STR:
-			str = string(str, end, va_arg(args, char *), spec);
+			str = string(str, end, va_arg(*args, char *), spec);
 			break;
 
 		case FORMAT_TYPE_PTR:
-			str = pointer(fmt, str, end, va_arg(args, void *),
+			str = pointer(fmt, str, end, va_arg(*args, void *),
 				      spec);
 			while (isalnum(*fmt))
 				fmt++;
@@ -2832,40 +2808,40 @@ int vsnprintf(char *buf, size_t size, const char *fmt, va_list args)
 		default:
 			switch (spec.type) {
 			case FORMAT_TYPE_LONG_LONG:
-				num = va_arg(args, long long);
+				num = va_arg(*args, long long);
 				break;
 			case FORMAT_TYPE_ULONG:
-				num = va_arg(args, unsigned long);
+				num = va_arg(*args, unsigned long);
 				break;
 			case FORMAT_TYPE_LONG:
-				num = va_arg(args, long);
+				num = va_arg(*args, long);
 				break;
 			case FORMAT_TYPE_SIZE_T:
 				if (spec.flags & SIGN)
-					num = va_arg(args, ssize_t);
+					num = va_arg(*args, ssize_t);
 				else
-					num = va_arg(args, size_t);
+					num = va_arg(*args, size_t);
 				break;
 			case FORMAT_TYPE_PTRDIFF:
-				num = va_arg(args, ptrdiff_t);
+				num = va_arg(*args, ptrdiff_t);
 				break;
 			case FORMAT_TYPE_UBYTE:
-				num = (unsigned char) va_arg(args, int);
+				num = (unsigned char) va_arg(*args, int);
 				break;
 			case FORMAT_TYPE_BYTE:
-				num = (signed char) va_arg(args, int);
+				num = (signed char) va_arg(*args, int);
 				break;
 			case FORMAT_TYPE_USHORT:
-				num = (unsigned short) va_arg(args, int);
+				num = (unsigned short) va_arg(*args, int);
 				break;
 			case FORMAT_TYPE_SHORT:
-				num = (short) va_arg(args, int);
+				num = (short) va_arg(*args, int);
 				break;
 			case FORMAT_TYPE_INT:
-				num = (int) va_arg(args, int);
+				num = (int) va_arg(*args, int);
 				break;
 			default:
-				num = va_arg(args, unsigned int);
+				num = va_arg(*args, unsigned int);
 			}
 
 			str = number(str, end, num, spec);
@@ -2883,6 +2859,46 @@ out:
 	/* the trailing null byte doesn't count towards the total */
 	return str-buf;
 
+}
+
+/**
+ * vsnprintf - Format a string and place it in a buffer
+ * @buf: The buffer to place the result into
+ * @size: The size of the buffer, including the trailing null space
+ * @fmt: The format string to use
+ * @args: Arguments for the format string
+ *
+ * This function generally follows C99 vsnprintf, but has some
+ * extensions and a few limitations:
+ *
+ *  - ``%n`` is unsupported
+ *  - ``%p*`` is handled by pointer()
+ *
+ * See pointer() or Documentation/core-api/printk-formats.rst for more
+ * extensive description.
+ *
+ * **Please update the documentation in both places when making changes**
+ *
+ * The return value is the number of characters which would
+ * be generated for the given input, excluding the trailing
+ * '\0', as per ISO C99. If you want to have the exact
+ * number of characters written into @buf as return value
+ * (not including the trailing '\0'), use vscnprintf(). If the
+ * return is greater than or equal to @size, the resulting
+ * string is truncated.
+ *
+ * If you're not already dealing with a va_list consider using snprintf().
+ */
+int vsnprintf(char *buf, size_t size, const char *fmt, va_list args)
+{
+	va_list copy;
+	int len;
+
+	va_copy(copy, args);
+	len = vsnprintf_core(buf, size, fmt, &copy);
+	va_end(copy);
+
+	return len;
 }
 EXPORT_SYMBOL(vsnprintf);
 
@@ -2916,6 +2932,27 @@ int vscnprintf(char *buf, size_t size, const char *fmt, va_list args)
 	return size - 1;
 }
 EXPORT_SYMBOL(vscnprintf);
+
+/**
+ * vscnprintf_consume - Format a segment and advance its argument list
+ * @buf: The buffer to place the result into
+ * @size: The size of the buffer, including the trailing null space
+ * @segment: Standard kernel format and the argument list to advance
+ *
+ * Returns the number of characters written excluding the trailing null byte.
+ * For a zero-sized buffer the argument list is left untouched.
+ */
+int vscnprintf_consume(char *buf, size_t size, const struct va_format *segment)
+{
+	int len;
+
+	if (unlikely(!size))
+		return 0;
+
+	len = vsnprintf_core(buf, size, segment->fmt, segment->va);
+	return min_t(size_t, len, size - 1);
+}
+EXPORT_SYMBOL_GPL(vscnprintf_consume);
 
 /**
  * snprintf - Format a string and place it in a buffer

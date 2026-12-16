@@ -485,13 +485,13 @@ static int pka_copy_bn_from_reg(struct rk_bignum *bn, u32 size_words, u8 src_reg
 
 /***********	pka_div_bignum function		**********************/
 /**
- * @brief The function divides long number A*(2^S) by B:
- *		  res =  A*(2^S) / B,  remainder A = A*(2^S) % B.
- *	  where: A,B - are numbers of size, which is not grate than,
- *	  maximal operands size,
- *	  and B > 2^S;
- *		 S	- exponent of binary factor of A.
- *		 ^	- exponentiation operator.
+ * pka_div_bignum - divide A multiplied by 2 to the power of @s by B
+ * @op_a: PKA register holding operand A and receiving the remainder
+ * @s: binary shift of operand A
+ * @op_b: PKA register holding operand B, greater than 2 to the power of @s
+ * @res: PKA register receiving the quotient
+ * @r_t1: temporary remainder register
+ * @r_t2: temporary quotient register
  *
  *	  The function algorithm:
  *
@@ -515,18 +515,9 @@ static int pka_copy_bn_from_reg(struct rk_bignum *bn, u32 size_words, u8 src_reg
  *			- The registers sizes and mapping tables are set on
  *			  default mode according to operands size.
  *			- The PKA clocks are initialized.
- *	  NOTE !   Operand op_a shall be overwritten by remainder.
+ *	  The remainder overwrites the register for operand A.
  *
- * @param[in] len_id	- ID of operation size (modSize+32).
- * @param[in] op_a	- Operand A: virtual register pointer of A.
- * @param[in] S		- exponent of binary factor of A.
- * @param[in] op_b	- Operand B: virtual register pointer of B.
- * @param[in] res	- Virtual register pointer for result quotient.
- * @param[in] r_t1	- Virtual pointer to remainder.
- * @param[in] r_t2	- Virtual pointer of temp register.
- *
- * @return int - On success 0 is returned:
- *
+ * Return: 0 on success or a negative error code.
  */
 static int pka_div_bignum(u8 op_a, u32 s, u8 op_b, u8 res, u8 r_t1, u8 r_t2)
 {
@@ -637,13 +628,13 @@ void rk_pka_set_crypto_base(void __iomem *base)
 }
 
 /**
- * @brief  calculate exp mod. out = in ^ e mod n
- * @param  in: the point of input data bignum.
- * @param  e: the point of exponent bignum.
- * @param  n: the point of modulus bignum.
- * @param  out: the point of outputs bignum.
- * @param  pTmp: the point of tmpdata bignum.
- * @return 0 for success
+ * rk_pka_expt_mod - calculate modular exponentiation
+ * @in: base of the exponentiation
+ * @e: exponent
+ * @n: modulus
+ * @out: result of raising @in to @e modulo @n
+ *
+ * Return: 0 on success or a negative error code.
  */
 int rk_pka_expt_mod(struct rk_bignum *in,
 		    struct rk_bignum *e,

@@ -2084,7 +2084,7 @@ free_opp:
 
 /**
  * _opp_set_supported_hw() - Set supported platforms
- * @dev: Device for which supported-hw has to be set.
+ * @opp_table: OPP table to configure.
  * @versions: Array of hierarchy of versions to match.
  * @count: Number of elements in the array.
  *
@@ -2129,7 +2129,7 @@ static void _opp_put_supported_hw(struct opp_table *opp_table)
 
 /**
  * _opp_set_prop_name() - Set prop-extn name
- * @dev: Device for which the prop-name has to be set.
+ * @opp_table: OPP table to configure.
  * @name: name to postfix to properties.
  *
  * This is required only for the V2 bindings, and it enables a platform to
@@ -2167,9 +2167,9 @@ static void _opp_put_prop_name(struct opp_table *opp_table)
 
 /**
  * _opp_set_regulators() - Set regulator names for the device
+ * @opp_table: OPP table to configure.
  * @dev: Device for which regulator name is being set.
- * @names: Array of pointers to the names of the regulator.
- * @count: Number of regulators.
+ * @names: NULL-terminated array of regulator names.
  *
  * In order to support OPP switching, OPP layer needs to know the name of the
  * device's regulators, as the core would be required to switch voltages as
@@ -2269,6 +2269,8 @@ static void _put_clks(struct opp_table *opp_table, int count)
 
 /**
  * _opp_set_clknames() - Set clk names for the device
+ * @opp_table: OPP table to configure.
+ * @config_clks: Callback that sets clock rates for an OPP transition.
  * @dev: Device for which clk names is being set.
  * @names: Clk names.
  *
@@ -2372,6 +2374,7 @@ static void _opp_put_clknames(struct opp_table *opp_table)
 
 /**
  * _opp_set_config_regulators_helper() - Register custom set regulator helper.
+ * @opp_table: OPP table to configure.
  * @dev: Device for which the helper is getting registered.
  * @config_regulators: Custom set regulator helper.
  *
@@ -2423,6 +2426,7 @@ static void _detach_genpd(struct opp_table *opp_table)
 
 /**
  * _opp_attach_genpd - Attach genpd(s) for the device and save virtual device pointer
+ * @opp_table: OPP table that owns the domain attachments.
  * @dev: Consumer device for which the genpd is getting attached.
  * @names: Null terminated array of pointers containing names of genpd to attach.
  * @virt_devs: Pointer to return the array of virtual devices.
@@ -2660,7 +2664,7 @@ EXPORT_SYMBOL_GPL(dev_pm_opp_set_config);
 
 /**
  * dev_pm_opp_clear_config() - Releases resources blocked for OPP configuration.
- * @opp_table: OPP table returned from dev_pm_opp_set_config().
+ * @token: Token returned by dev_pm_opp_set_config().
  *
  * This allows all device OPP configurations to be cleared at once. This must be
  * called once for each call made to dev_pm_opp_set_config(), in order to free

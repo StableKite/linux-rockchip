@@ -3126,9 +3126,11 @@ int rkcif_plat_init(struct rkcif_device *cif_dev, struct device_node *node, int 
 
 	strscpy(cif_dev->media_dev.model, dev_name(dev),
 		sizeof(cif_dev->media_dev.model));
-	cif_dev->csi_host_idx = of_alias_get_id(node, "rkcif_mipi_lvds");
-	if (cif_dev->csi_host_idx < 0 || cif_dev->csi_host_idx > 5)
-		cif_dev->csi_host_idx = 0;
+	/* Legacy board DTBs use underscores in these aliases. */
+	ret = of_alias_get_id(node, "rkcif-mipi-lvds");
+	if (ret < 0)
+		ret = of_alias_get_id(node, "rkcif_mipi_lvds");
+	cif_dev->csi_host_idx = ret >= 0 && ret <= 5 ? ret : 0;
 	if (cif_dev->hw_dev->is_rk3588s2) {
 		if (cif_dev->csi_host_idx == 0)
 			cif_dev->csi_host_idx = 2;

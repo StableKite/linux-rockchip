@@ -3,7 +3,9 @@
  * Copyright (c) 2020 Fuzhou Rockchip Electronics Co., Ltd
  */
 
+#define RK3326_DISPLAY_HAS_ONE_VOP
 #include "px30.dtsi"
+#undef RK3326_DISPLAY_HAS_ONE_VOP
 
 &cru {
 	assigned-clocks = <&cru PLL_NPLL>;
@@ -82,7 +84,5 @@
 };
 
 /delete-node/ &dsi_in_vopl;
-/delete-node/ &lvds_vopl_in;
-/delete-node/ &rgb_in_vopl;
 /delete-node/ &vopl;
 /delete-node/ &vopl_mmu;

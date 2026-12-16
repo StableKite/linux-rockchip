@@ -15,6 +15,8 @@
 #include <linux/platform_device.h>
 #include <linux/soc/rockchip/rockchip_thunderboot.h>
 
+#include "rockchip_thunderboot_mmio.h"
+
 #define SDMMC_CTRL		0x000
 #define SDMMC_CMDARG		0x028
 #define SDMMC_CMD		0x02c
@@ -30,17 +32,20 @@ static int rk_tb_mmc_thread(void *p)
 	int ret = 0;
 	struct platform_device *pdev = p;
 	void __iomem *regs;
-	struct resource *res;
+	struct resource res;
 	struct device_node *dma;
 	struct device *dev = &pdev->dev;
 	struct clk_bulk_data *clk_bulks;
 	int clk_num;
 	u32 status;
 
-	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-	regs = ioremap(res->start, resource_size(res));
+	ret = rk_tb_controller_resource(pdev, "rockchip,rv1126b-dw-mshc", &res);
+	if (ret)
+		return ret;
+
+	regs = ioremap(res.start, resource_size(&res));
 	if (!regs) {
-		dev_err(dev, "ioremap failed for resource %pR\n", res);
+		dev_err(dev, "ioremap failed for resource %pR\n", &res);
 		return -ENOMEM;
 	}
 

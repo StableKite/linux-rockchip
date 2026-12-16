@@ -139,11 +139,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			dphy_rx0_out: endpoint@0 {
-				reg = <0>;
+			dphy_rx0_out: endpoint {
 				remote-endpoint = <&isp0_mipi_in>;
 			};
 		};
@@ -171,11 +168,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			dphy_tx1rx1_out: endpoint@0 {
-				reg = <0>;
+			dphy_tx1rx1_out: endpoint {
 				remote-endpoint = <&isp1_mipi_in>;
 			};
 		};
@@ -195,20 +189,6 @@
 	status = "okay";
 };
 
-&rkisp1_0 {
-	status = "okay";
-
-	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		isp0_mipi_in: endpoint@0 {
-			reg = <0>;
-			remote-endpoint = <&dphy_rx0_out>;
-		};
-	};
-};
-
 &usbacm_video_control {
 	status = "okay";
 	rockchip,camera-module-index = <0>;
@@ -222,11 +202,7 @@
 
 		port@0 {
 			reg = <0>;
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			usbacm_video_control_in: endpoint@0 {
-				reg = <0>;
+			usbacm_video_control_in: endpoint {
 				remote-endpoint = <&cam_out>;
 				data-lanes = <1 2 3 4>;
 			};

@@ -19,6 +19,8 @@ struct rockchip_link_info {
 };
 
 struct rockchip_link {
+	const char *bit_compatible;
+	const char *register_compatible;
 	int num;
 	const struct rockchip_link_info *info;
 };
@@ -69,7 +71,7 @@ static int register_clocks(struct rockchip_link_clk *priv, struct device *dev)
 
 	clk = devm_clk_register(dev, &gate->hw);
 	if (IS_ERR(clk))
-		return -EINVAL;
+		return PTR_ERR(clk);
 
 	return of_clk_add_provider(dev->of_node, of_clk_src_simple_get, clk);
 }
@@ -84,6 +86,8 @@ static const struct rockchip_link_info rk3562_clk_gate_link_info[] = {
 };
 
 static const struct rockchip_link rk3562_clk_gate_link = {
+	.bit_compatible = "rockchip,rk3562-clock-gate-link-bit",
+	.register_compatible = "rockchip,rk3562-clock-gate-register",
 	.num = ARRAY_SIZE(rk3562_clk_gate_link_info),
 	.info = rk3562_clk_gate_link_info,
 };
@@ -114,6 +118,8 @@ static const struct rockchip_link_info rk3588_clk_gate_link_info[] = {
 };
 
 static const struct rockchip_link rk3588_clk_gate_link = {
+	.bit_compatible = "rockchip,rk3588-clock-gate-link-bit",
+	.register_compatible = "rockchip,rk3588-clock-gate-register",
 	.num = ARRAY_SIZE(rk3588_clk_gate_link_info),
 	.info = rk3588_clk_gate_link_info,
 };
@@ -127,6 +133,14 @@ static const struct of_device_id rockchip_clk_link_of_match[] = {
 		.compatible = "rockchip,rk3588-clock-gate-link",
 		.data = (void *)&rk3588_clk_gate_link,
 	},
+	{
+		.compatible = "rockchip,rk3588-clock-gate-link-bit",
+		.data = (void *)&rk3588_clk_gate_link,
+	},
+	{
+		.compatible = "rockchip,rk3562-clock-gate-link-bit",
+		.data = (void *)&rk3562_clk_gate_link,
+	},
 	{}
 };
 MODULE_DEVICE_TABLE(of, rockchip_clk_link_of_match);
@@ -134,15 +148,45 @@ MODULE_DEVICE_TABLE(of, rockchip_clk_link_of_match);
 static const struct rockchip_link_info *
 rockchip_get_link_infos(const struct rockchip_link *link, const char *name)
 {
-	const struct rockchip_link_info *info = link->info;
-	int i = 0;
+	int i;
 
-	for (i = 0; i < link->num; i++) {
-		if (strcmp(info->name, name) == 0)
-			break;
-		info++;
+	for (i = 0; i < link->num; i++)
+		if (!strcmp(link->info[i].name, name))
+			return &link->info[i];
+
+	return NULL;
+}
+
+static void rockchip_clk_link_unmap(void *data)
+{
+	struct rockchip_link_clk *priv = data;
+
+	iounmap(priv->base);
+}
+
+static int rockchip_clk_link_map(struct device_node *node,
+				 struct rockchip_link_clk *priv)
+{
+	struct device_node *parent;
+	u32 bit;
+
+	if (!of_device_is_compatible(node, priv->link->bit_compatible)) {
+		priv->base = of_iomap(node, 0);
+		return priv->base ? 0 : -ENXIO;
 	}
-	return info;
+
+	if (of_property_read_u32(node, "reg", &bit) || bit != priv->shift)
+		return -EINVAL;
+
+	parent = of_get_parent(node);
+	if (!of_device_is_compatible(parent, priv->link->register_compatible)) {
+		of_node_put(parent);
+		return -EINVAL;
+	}
+
+	priv->base = of_iomap(parent, 0);
+	of_node_put(parent);
+	return priv->base ? 0 : -ENXIO;
 }
 
 static int rockchip_clk_link_probe(struct platform_device *pdev)
@@ -168,18 +212,26 @@ static int rockchip_clk_link_probe(struct platform_device *pdev)
 	spin_lock_init(&priv->lock);
 	platform_set_drvdata(pdev, priv);
 
-	priv->base = of_iomap(node, 0);
-	if (IS_ERR(priv->base))
-		return PTR_ERR(priv->base);
-
 	if (of_property_read_string(node, "clock-output-names", &clk_name))
 		priv->name = node->name;
 	else
 		priv->name = clk_name;
 
 	link_info = rockchip_get_link_infos(priv->link, priv->name);
+	if (!link_info)
+		return dev_err_probe(&pdev->dev, -EINVAL,
+				     "unknown clock gate %s\n", priv->name);
+
 	priv->shift = link_info->shift;
 	priv->pname = link_info->pname;
+
+	ret = rockchip_clk_link_map(node, priv);
+	if (ret)
+		return dev_err_probe(&pdev->dev, ret, "failed to map clock gate registers\n");
+
+	ret = devm_add_action_or_reset(&pdev->dev, rockchip_clk_link_unmap, priv);
+	if (ret)
+		return ret;
 
 	pm_runtime_enable(&pdev->dev);
 	ret = pm_clk_create(&pdev->dev);
@@ -207,6 +259,7 @@ disable_pm_runtime:
 
 static int rockchip_clk_link_remove(struct platform_device *pdev)
 {
+	of_clk_del_provider(pdev->dev.of_node);
 	pm_clk_destroy(&pdev->dev);
 	pm_runtime_disable(&pdev->dev);
 

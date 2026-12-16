@@ -115,6 +115,8 @@ static int nilfs_ioctl_wrap_copy(struct the_nilfs *nilfs,
 
 /**
  * nilfs_fileattr_get - ioctl to support lsattr
+ * @dentry: file to query
+ * @fa: receives the visible file flags
  */
 int nilfs_fileattr_get(struct dentry *dentry, struct fileattr *fa)
 {
@@ -127,6 +129,9 @@ int nilfs_fileattr_get(struct dentry *dentry, struct fileattr *fa)
 
 /**
  * nilfs_fileattr_set - ioctl to support chattr
+ * @mnt_userns: user namespace of the mount
+ * @dentry: file to update
+ * @fa: attributes requested by the caller
  */
 int nilfs_fileattr_set(struct user_namespace *mnt_userns,
 		       struct dentry *dentry, struct fileattr *fa)
@@ -158,7 +163,9 @@ int nilfs_fileattr_set(struct user_namespace *mnt_userns,
 }
 
 /**
- * nilfs_ioctl_getversion - get info about a file's version (generation number)
+ * nilfs_ioctl_getversion - copy the inode generation number to userspace
+ * @inode: inode to query
+ * @argp: userspace destination for the generation number
  */
 static int nilfs_ioctl_getversion(struct inode *inode, void __user *argp)
 {

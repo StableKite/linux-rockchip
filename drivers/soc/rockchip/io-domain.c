@@ -221,6 +221,7 @@ static void px30_iodomain_init(struct rockchip_iodomain *iod)
 		dev_warn(iod->dev, "couldn't update vccio6 ctrl\n");
 }
 
+#ifdef CONFIG_CPU_RK3288
 static void rk3288_iodomain_init(struct rockchip_iodomain *iod)
 {
 	int ret;
@@ -239,7 +240,9 @@ static void rk3288_iodomain_init(struct rockchip_iodomain *iod)
 	if (ret < 0)
 		dev_warn(iod->dev, "couldn't update flash0 ctrl\n");
 }
+#endif /* CONFIG_CPU_RK3288 */
 
+#ifdef CONFIG_CPU_RK3308
 static void rk3308_iodomain_init(struct rockchip_iodomain *iod)
 {
 	int ret;
@@ -258,6 +261,7 @@ static void rk3308_iodomain_init(struct rockchip_iodomain *iod)
 	if (ret < 0)
 		dev_warn(iod->dev, "couldn't update vccio3 vsel ctrl\n");
 }
+#endif /* CONFIG_CPU_RK3308 */
 
 static void rk3328_iodomain_init(struct rockchip_iodomain *iod)
 {
@@ -278,6 +282,7 @@ static void rk3328_iodomain_init(struct rockchip_iodomain *iod)
 		dev_warn(iod->dev, "couldn't update vccio2 vsel ctrl\n");
 }
 
+#ifdef CONFIG_CPU_RK3368
 static void rk3368_iodomain_init(struct rockchip_iodomain *iod)
 {
 	int ret;
@@ -296,6 +301,7 @@ static void rk3368_iodomain_init(struct rockchip_iodomain *iod)
 	if (ret < 0)
 		dev_warn(iod->dev, "couldn't update flash0 ctrl\n");
 }
+#endif /* CONFIG_CPU_RK3368 */
 
 static void rk3399_pmu_iodomain_init(struct rockchip_iodomain *iod)
 {
@@ -357,6 +363,7 @@ static const struct rockchip_iodomain_soc_data soc_data_px30_pmu = {
  * On the rk3188 the io-domains are handled by a shared register with the
  * lower 8 bits being still being continuing drive-strength settings.
  */
+#ifdef CONFIG_CPU_RK3188
 static const struct rockchip_iodomain_soc_data soc_data_rk3188 = {
 	.grf_offset = 0x104,
 	.supply_names = {
@@ -378,7 +385,9 @@ static const struct rockchip_iodomain_soc_data soc_data_rk3188 = {
 		"lcdc1",
 	},
 };
+#endif /* CONFIG_CPU_RK3188 */
 
+#ifdef CONFIG_CPU_RK322X
 static const struct rockchip_iodomain_soc_data soc_data_rk3228 = {
 	.grf_offset = 0x418,
 	.supply_names = {
@@ -388,7 +397,9 @@ static const struct rockchip_iodomain_soc_data soc_data_rk3228 = {
 		"vccio4",
 	},
 };
+#endif /* CONFIG_CPU_RK322X */
 
+#ifdef CONFIG_CPU_RK3288
 static const struct rockchip_iodomain_soc_data soc_data_rk3288 = {
 	.grf_offset = 0x380,
 	.supply_names = {
@@ -405,7 +416,9 @@ static const struct rockchip_iodomain_soc_data soc_data_rk3288 = {
 	},
 	.init = rk3288_iodomain_init,
 };
+#endif /* CONFIG_CPU_RK3288 */
 
+#ifdef CONFIG_CPU_RK3308
 static const struct rockchip_iodomain_soc_data soc_data_rk3308 = {
 	.grf_offset = 0x300,
 	.supply_names = {
@@ -418,6 +431,7 @@ static const struct rockchip_iodomain_soc_data soc_data_rk3308 = {
 	},
 	.init = rk3308_iodomain_init,
 };
+#endif /* CONFIG_CPU_RK3308 */
 
 static const struct rockchip_iodomain_soc_data soc_data_rk3328 = {
 	.grf_offset = 0x410,
@@ -433,6 +447,7 @@ static const struct rockchip_iodomain_soc_data soc_data_rk3328 = {
 	.init = rk3328_iodomain_init,
 };
 
+#ifdef CONFIG_CPU_RK3368
 static const struct rockchip_iodomain_soc_data soc_data_rk3368 = {
 	.grf_offset = 0x900,
 	.supply_names = {
@@ -448,7 +463,9 @@ static const struct rockchip_iodomain_soc_data soc_data_rk3368 = {
 	},
 	.init = rk3368_iodomain_init,
 };
+#endif /* CONFIG_CPU_RK3368 */
 
+#ifdef CONFIG_CPU_RK3368
 static const struct rockchip_iodomain_soc_data soc_data_rk3368_pmu = {
 	.grf_offset = 0x100,
 	.supply_names = {
@@ -460,6 +477,7 @@ static const struct rockchip_iodomain_soc_data soc_data_rk3368_pmu = {
 		"vop",	        /*LCDC IO domain*/
 	},
 };
+#endif /* CONFIG_CPU_RK3368 */
 
 static const struct rockchip_iodomain_soc_data soc_data_rk3399 = {
 	.grf_offset = 0xe640,
@@ -504,6 +522,7 @@ static const struct rockchip_iodomain_soc_data soc_data_rk3568_pmu = {
 	.write = rk3568_iodomain_write,
 };
 
+#ifdef CONFIG_CPU_RV1108
 static const struct rockchip_iodomain_soc_data soc_data_rv1108 = {
 	.grf_offset = 0x404,
 	.supply_names = {
@@ -526,14 +545,18 @@ static const struct rockchip_iodomain_soc_data soc_data_rv1108 = {
 	},
 
 };
+#endif /* CONFIG_CPU_RV1108 */
 
+#ifdef CONFIG_CPU_RV1108
 static const struct rockchip_iodomain_soc_data soc_data_rv1108_pmu = {
 	.grf_offset = 0x104,
 	.supply_names = {
 		"pmu",
 	},
 };
+#endif /* CONFIG_CPU_RV1108 */
 
+#ifdef CONFIG_CPU_RV1126
 static const struct rockchip_iodomain_soc_data soc_data_rv1126_pmu = {
 	.grf_offset = 0x140,
 	.supply_names = {
@@ -549,6 +572,7 @@ static const struct rockchip_iodomain_soc_data soc_data_rv1126_pmu = {
 		"pmuio1",
 	},
 };
+#endif /* CONFIG_CPU_RV1126 */
 
 static const struct of_device_id rockchip_iodomain_match[] = {
 #ifdef CONFIG_CPU_PX30

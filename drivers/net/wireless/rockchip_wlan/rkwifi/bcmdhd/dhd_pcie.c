@@ -639,7 +639,7 @@ dhd_bus_get_flr_force_fail(struct dhd_bus *bus)
 	return bus->flr_force_fail;
 }
 
-/**
+/*
  * Register/Unregister functions are called by the main DHD entry point (eg module insertion) to
  * link with the bus driver, in order to look for or await the device.
  */
@@ -674,7 +674,7 @@ dhdpcie_bus_reg_unmap(osl_t *osh, volatile char *addr, int size)
 	return;
 }
 
-/**
+/*
  * retrun H2D Doorbell registers address
  * use DAR registers instead of enum register for corerev >= 23 (4347B0)
  */
@@ -862,7 +862,7 @@ _dhd_bus_pcie_pwr_req_pd0123_cmn(struct dhd_bus *bus)
 	si_srpwr_request(bus->sih, mask, val);
 }
 
-void
+static void
 dhd_bus_pcie_pwr_req_reload_war(struct dhd_bus *bus)
 {
 	unsigned long flags = 0;
@@ -890,7 +890,7 @@ _dhd_bus_pcie_pwr_req_clear_pd0123_cmn(struct dhd_bus *bus)
 	si_srpwr_request(bus->sih, mask, 0);
 }
 
-void
+static void
 dhd_bus_pcie_pwr_req_clear_reload_war(struct dhd_bus *bus)
 {
 	unsigned long flags = 0;
@@ -910,7 +910,7 @@ dhd_bus_pcie_pwr_req_nolock(struct dhd_bus *bus)
 	_dhd_bus_pcie_pwr_req_cmn(bus);
 }
 
-bool
+static bool
 dhdpcie_chip_support_msi(dhd_bus_t *bus)
 {
 	/* XXX For chips with buscorerev <= 14 intstatus
@@ -940,7 +940,7 @@ dhdpcie_chip_support_msi(dhd_bus_t *bus)
 	}
 }
 
-/**
+/*
  * Called once for each hardware (dongle) instance that this DHD manages.
  *
  * 'regs' is the host virtual address that maps to the start of the PCIe BAR0 window. The first 4096
@@ -1226,7 +1226,7 @@ dhd_bus_query_dpc_sched_errors(dhd_pub_t *dhdp)
 }
 
 /** Read and clear intstatus. This should be called with interrupts disabled or inside isr */
-uint32
+static uint32
 dhdpcie_bus_intstatus(dhd_bus_t *bus)
 {
 	uint32 intstatus = 0;
@@ -1377,7 +1377,7 @@ dhd_bus_dump_imp_cfg_registers(struct dhd_bus *bus)
 		PCIECFGGEN_DEV_STATUS_CTRL2, devctl2));
 }
 
-/**
+/*
  * Name:  dhdpcie_bus_isr
  * Parameters:
  * 1: IN int irq   -- interrupt vector
@@ -1986,7 +1986,7 @@ is_bmpu_supported(dhd_bus_t *bus)
 
 #define CHIP_COMMON_SCR_DHD_TO_BL_ADDR(sih) (SI_ENUM_BASE(sih) + CC_SCR_DHD_TO_BL)
 #define CHIP_COMMON_SCR_BL_TO_DHD_ADDR(sih) (SI_ENUM_BASE(sih) + CC_SCR_BL_TO_DHD)
-void
+static void
 dhdpcie_bus_mpu_disable(dhd_bus_t *bus)
 {
 	volatile uint32 *cr4_regs;
@@ -2586,7 +2586,7 @@ fail:
 	return -1;
 }
 
-int
+static int
 dhpcie_bus_unmask_interrupt(dhd_bus_t *bus)
 {
 	dhdpcie_bus_cfg_write_dword(bus, PCIIntmask, 4, I_MB);
@@ -2892,7 +2892,7 @@ dhd_deinit_backplane_access_lock(dhd_bus_t *bus)
 	}
 }
 
-void
+static void
 dhd_init_dpc_histos(dhd_pub_t *dhd)
 {
 	dhd_bus_t *bus = dhd->bus;
@@ -2913,7 +2913,7 @@ dhd_init_dpc_histos(dhd_pub_t *dhd)
 	}
 }
 
-void
+static void
 dhd_deinit_dpc_histos(dhd_pub_t *dhd)
 {
 	dhd_bus_t *bus = dhd->bus;
@@ -2934,7 +2934,7 @@ dhd_deinit_dpc_histos(dhd_pub_t *dhd)
 	}
 }
 
-void
+static void
 dhd_dump_dpc_histos(dhd_pub_t *dhd, struct bcmstrbuf *strbuf)
 {
 	dhd_bus_t *bus = dhd->bus;
@@ -2948,7 +2948,7 @@ dhd_dump_dpc_histos(dhd_pub_t *dhd, struct bcmstrbuf *strbuf)
 	bcm_bprintf(strbuf, "================================\n");
 }
 
-void
+static void
 dhd_clear_dpc_histos(dhd_pub_t *dhd)
 {
 	dhd_bus_t *bus = dhd->bus;
@@ -3252,7 +3252,7 @@ dhd_bus_send_msg_to_daemon(int reason)
 
 #define DHD_MEMORY_SET_PATTERN 0xAA
 
-/**
+/*
  * scan the flow rings in active list to check if stuck and notify application
  * The conditions for warn/stuck detection are
  * 1. Flow ring is active
@@ -3368,7 +3368,7 @@ dhd_bus_device_tx_stuck_scan(dhd_bus_t *bus)
 	}
 	DHD_FLOWRING_LIST_UNLOCK(bus->dhd->flowring_list_lock, list_lock_flags);
 }
-/**
+/*
  * schedules dhd_bus_device_tx_stuck_scan after DEVICE_TX_STUCK_CKECK_TIMEOUT,
  * to determine if any flowid is stuck.
  */
@@ -3414,7 +3414,7 @@ dhd_assoc_check_sr(dhd_pub_t *dhd, bool state)
 #endif /* ASSOC_CHECK_SR */
 #endif /* DEVICE_TX_STUCK_DETECT */
 
-/**
+/*
  * Watchdog timer function.
  * @param dhd   Represents a specific hardware (dongle) instance that this DHD manages
  */
@@ -3798,7 +3798,7 @@ dhd_get_chiprev(struct dhd_bus *bus)
 	}
 }
 
-/**
+/*
  * Loads firmware given by caller supplied path and nvram image into PCIe dongle.
  *
  * BCM_REQUEST_FW specific :
@@ -3887,7 +3887,7 @@ dhd_set_bus_params(struct dhd_bus *bus)
 	}
 }
 
-/**
+/*
  * Loads firmware given by 'bus->fw_path' into PCIe dongle.
  *
  * BCM_REQUEST_FW specific :
@@ -4102,7 +4102,7 @@ err:
 
 #else
 
-/**
+/*
  * Downloads a file containing firmware into dongle memory. In case of a .bea file, the DHD
  * is updated with the event logging partitions within that file as well.
  *
@@ -4812,7 +4812,7 @@ dhdpcie_handle_dongle_trap(struct dhd_bus *bus)
 
 #endif /* BCM_ROUTER_DHD */
 
-/**
+/*
  * Downloads firmware file given by 'bus->fw_path' into PCIe dongle
  *
  * BCMEMBEDIMAGE specific:
@@ -5122,7 +5122,7 @@ dhdpcie_schedule_log_dump(dhd_bus_t *bus)
 extern uint fis_enab;
 #endif /* DHD_SSSR_DUMP */
 
-dhd_pcie_link_state_type_t
+static dhd_pcie_link_state_type_t
 dhdpcie_get_link_state(dhd_bus_t *bus)
 {
 	uint32 intstatus;
@@ -5213,7 +5213,7 @@ dhd_validate_pcie_link_cbp_wlbp(dhd_bus_t *bus)
 	return;
 }
 
-/**
+/*
  * Opens the file given by bus->fw_path, reads part of the file into a buffer and closes the file.
  *
  * @return BCME_OK on success
@@ -5822,7 +5822,7 @@ dhd_socram_dump(dhd_bus_t *bus)
 #endif
 }
 
-/**
+/*
  * Transfers bytes from host to dongle using pio mode.
  * Parameter 'address' is a backplane address.
  */
@@ -5913,7 +5913,7 @@ dhdpcie_bus_membytes(dhd_bus_t *bus, bool write, ulong address, uint8 *data, uin
 } /* dhdpcie_bus_membytes */
 
 extern bool agg_h2d_db_enab;
-/**
+/*
  * Transfers one transmit (ethernet) packet that was queued in the (flow controlled) flow ring queue
  * to the (non flow controlled) flow ring.
  */
@@ -6326,7 +6326,7 @@ done:
 	return rv;
 } /* dhd_bus_console_in */
 
-/**
+/*
  * Called on frame reception, the frame was received from the dongle on interface 'ifidx' and is
  * contained in 'pkt'. Processes rx frame, forwards up the layer to netif.
  */
@@ -6652,7 +6652,7 @@ dhdpcie_bus_rtcm64(dhd_bus_t *bus, ulong offset)
 }
 #endif /* DHD_SUPPORT_64BIT */
 
-void
+static void
 dhdpcie_update_ring_ptrs_in_tcm_with_req_pwr(dhd_bus_t *bus, void *data, uint8 type,
 	uint16 ringid, bool read, bool req_pwr)
 {
@@ -6684,7 +6684,7 @@ dhdpcie_update_ring_ptrs_in_tcm_with_req_pwr(dhd_bus_t *bus, void *data, uint8 t
 	}
 }
 
-void
+static void
 dhdpcie_update_ring_ptrs_in_tcm(dhd_bus_t *bus, void *data, uint8 type,	uint16 ringid,
 	bool read)
 {
@@ -6959,7 +6959,7 @@ dhd_bus_clearcounts(dhd_pub_t *dhdp)
 	dhd_clear_dpc_histos(dhdp);
 }
 
-/**
+/*
  * @param params    input buffer, NULL for 'set' operation.
  * @param plen      length of 'params' buffer, 0 for 'set' operation.
  * @param arg       output buffer
@@ -8216,7 +8216,7 @@ serialized_backplane_access(dhd_bus_t *bus, uint addr, uint size, uint *val, boo
 #define DHD_CAP_CUSTOMER "brcm "
 #endif
 
-void
+static void
 BCMRAMFN(dhd_cap_bcmstrbuf)(dhd_pub_t *dhd, struct bcmstrbuf *b)
 {
 	bcm_bprintf(b, DHD_CAP_PLATFORM);
@@ -8275,7 +8275,7 @@ dhd_cap(dhd_pub_t *dhd, char *buf, uint bufsize)
 	return (buf);
 }
 
-/**
+/*
  * IOVAR handler of the DHD bus layer (in this case, the PCIe bus).
  *
  * @param actionid  e.g. IOV_SVAL(IOV_PCIEREG)
@@ -11621,7 +11621,7 @@ err:
 }
 
 /* loop through the capability list and see if the pcie capabilty exists */
-uint8
+static uint8
 dhdpcie_find_pci_capability(osl_t *osh, uint8 req_cap_id)
 {
 	uint8 cap_id;
@@ -11790,7 +11790,7 @@ dhdpcie_clkreq(osl_t *osh, uint32 mask, uint32 val)
 		return 0;
 }
 
-void dhd_dump_intr_counters(dhd_pub_t *dhd, struct bcmstrbuf *strbuf)
+static void dhd_dump_intr_counters(dhd_pub_t *dhd, struct bcmstrbuf *strbuf)
 {
 	dhd_bus_t *bus;
 	uint64 current_time = OSL_LOCALTIME_NS();
@@ -11871,7 +11871,7 @@ void dhd_dump_intr_counters(dhd_pub_t *dhd, struct bcmstrbuf *strbuf)
 #endif /* SHOW_LOGTRACE && DHD_USE_KTHREAD_FOR_LOGTRACE */
 }
 
-void dhd_dump_intr_registers(dhd_pub_t *dhd, struct bcmstrbuf *strbuf)
+static void dhd_dump_intr_registers(dhd_pub_t *dhd, struct bcmstrbuf *strbuf)
 {
 	uint32 intstatus = 0;
 	uint32 intmask = 0;
@@ -12562,7 +12562,7 @@ dhd_log_dump_axi_error(uint8 *axi_err)
 }
 #endif /* DNGL_AXI_ERROR_LOGGING */
 
-/**
+/*
  * Brings transmit packets on all flow rings closer to the dongle, by moving (a subset) from their
  * flow queue to their flow ring.
  */
@@ -14634,7 +14634,7 @@ dhd_fillup_ring_sharedptr_info(dhd_bus_t *bus, ring_info_t *ring_info)
 	}
 } /* dhd_fillup_ring_sharedptr_info */
 
-/**
+/*
  * Initialize bus module: prepare for communication with the dongle. Called after downloading
  * firmware into the dongle.
  */
@@ -14894,7 +14894,7 @@ dhdpcie_chipmatch(uint16 vendor, uint16 device)
 	}
 } /* dhdpcie_chipmatch */
 
-/**
+/*
  * Name:  dhdpcie_cc_nvmshadow
  *
  * Description:
@@ -15127,7 +15127,7 @@ void dhd_bus_clean_flow_ring(dhd_bus_t *bus, void *node)
 	                flow_ring_node->flowid);
 }
 
-/**
+/*
  * Allocate a Flow ring buffer,
  * Init Ring buffer, send Msg to device about flow ring creation
 */
@@ -17735,7 +17735,7 @@ dhd_bus_intr_count_dump(dhd_pub_t *dhd)
 	dhd_pcie_intr_count_dump(dhd);
 }
 
-int
+static int
 dhd_pcie_dump_wrapper_regs(dhd_pub_t *dhd)
 {
 	uint32 save_idx, val;
@@ -17863,7 +17863,7 @@ dhdpcie_hw_war_regdump(dhd_bus_t *bus)
 	DHD_ERROR(("MINRESMASK :0x%x\n", val));
 }
 
-int
+static int
 dhd_pcie_dma_info_dump(dhd_pub_t *dhd)
 {
 	if (dhd->bus->is_linkdown) {

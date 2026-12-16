@@ -966,6 +966,7 @@ void binder_alloc_vma_close(struct binder_alloc *alloc)
 
 /**
  * binder_alloc_free_page() - shrinker callback to free pages
+ * @lru: LRU list containing the page
  * @item:   item to free
  * @lock:   lock protecting the item
  * @cb_arg: callback argument

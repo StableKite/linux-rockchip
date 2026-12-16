@@ -22,6 +22,7 @@
  * DEALINGS IN THE SOFTWARE.
  */
 
+#include <linux/rockpi_mcu.h>
 #include <linux/backlight.h>
 #include <linux/gpio/consumer.h>
 #include <linux/module.h>
@@ -188,7 +189,6 @@ static int raspits_tc358762_of_get_native_mode(struct raspits_tc358762 *panel)
 	return 1;
 }
 
-extern int rockpi_mcu_set_bright(int bright);
 static int raspits_tc358762_disable(struct drm_panel *panel)
 {
 	struct raspits_tc358762 *p = to_raspits_tc358762(panel);
@@ -300,7 +300,6 @@ static int raspits_tc358762_prepare(struct drm_panel *panel)
 	return 0;
 }
 
-extern void rockpi_mcu_screen_power_up(void);
 static int raspits_tc358762_enable(struct drm_panel *panel)
 {
 	struct raspits_tc358762 *p = to_raspits_tc358762(panel);
@@ -556,7 +555,6 @@ static bool of_child_node_is_present(const struct device_node *node,
 	return !!child;
 }
 
-extern int rockpi_mcu_is_connected(void);
 static int raspits_tc358762_dsi_probe(struct mipi_dsi_device *dsi)
 {
 	const struct bridge_desc *desc;

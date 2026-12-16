@@ -1389,7 +1389,7 @@ do { if (ipw_debug_level & (level)) \
 do { if (ipw_debug_level & (level)) \
   printk(KERN_DEBUG DRV_NAME": %s " fmt, __func__ , ## args); } while (0)
 #else
-#define IPW_LL_DEBUG(level, fmt, args...) do {} while (0)
+#define IPW_LL_DEBUG(level, fmt, args...) no_printk(fmt, ##args)
 #endif				/* CONFIG_IPW2200_DEBUG */
 
 /*

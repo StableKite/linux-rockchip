@@ -37,11 +37,13 @@
 #include <linux/io.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/of_address.h>
 #include <linux/of_graph.h>
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/pm_runtime.h>
 #include <linux/property.h>
+#include <linux/sizes.h>
 #include <linux/regmap.h>
 #include <linux/mfd/syscon.h>
 #include <media/media-entity.h>
@@ -1795,6 +1797,42 @@ static int rockchip_mipidphy_media_init(struct mipidphy_priv *priv)
 	return v4l2_async_register_subdev(&priv->sd);
 }
 
+static void __iomem *rk3399_txrx_ioremap(struct device *dev)
+{
+	struct device_node *node = dev->of_node, *dsi;
+	struct resource res;
+	const char *status;
+	int ret;
+
+	if (of_property_present(node, "reg") ||
+	    of_property_count_u32_elems(node, "rockchip,dsi-controller") != 1)
+		return ERR_PTR(-EINVAL);
+
+	dsi = of_parse_phandle(node, "rockchip,dsi-controller", 0);
+	if (!dsi)
+		return ERR_PTR(-ENODEV);
+
+	if (!of_device_is_compatible(dsi, "rockchip,rk3399-mipi-dsi")) {
+		ret = -EINVAL;
+	} else if (of_property_read_string(dsi, "status", &status) ||
+		   strcmp(status, "disabled")) {
+		ret = -EBUSY;
+	} else {
+		ret = of_address_to_resource(dsi, 0, &res);
+	}
+	of_node_put(dsi);
+	if (ret)
+		return ERR_PTR(ret);
+
+	if (resource_type(&res) != IORESOURCE_MEM || res.start != 0xff968000 ||
+	    res.end < res.start ||
+	    resource_size(&res) != SZ_32K)
+		return ERR_PTR(-EINVAL);
+
+	res.name = NULL;
+	return devm_ioremap_resource(dev, &res);
+}
+
 static int rockchip_mipidphy_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -1849,11 +1887,19 @@ static int rockchip_mipidphy_probe(struct platform_device *pdev)
 		priv->stream_off = csi_mipidphy_stream_off;
 	} else {
 		priv->stream_on = mipidphy_txrx_stream_on;
-		priv->txrx_base_addr = NULL;
-		res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-		priv->txrx_base_addr = devm_ioremap_resource(dev, res);
-		if (IS_ERR(priv->txrx_base_addr))
-			priv->stream_on = mipidphy_rx_stream_on;
+		if (of_property_present(dev->of_node, "rockchip,dsi-controller")) {
+			if (drv_data != &rk3399_mipidphy_drv_data)
+				return -EINVAL;
+			priv->txrx_base_addr = rk3399_txrx_ioremap(dev);
+			if (IS_ERR(priv->txrx_base_addr))
+				return dev_err_probe(dev, PTR_ERR(priv->txrx_base_addr),
+						     "Failed to reserve TX1RX1 registers\n");
+		} else {
+			res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+			priv->txrx_base_addr = devm_ioremap_resource(dev, res);
+			if (IS_ERR(priv->txrx_base_addr))
+				priv->stream_on = mipidphy_rx_stream_on;
+		}
 		priv->stream_off = NULL;
 	}
 

@@ -3,10 +3,14 @@
  * Copyright (c) 2023 Rockchip Electronics Co., Ltd.
  */
 
+#define RK356X_LVDS_HAS_OUTPUT_PORT
+
 #include <dt-bindings/display/media-bus-format.h>
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/pinctrl/rockchip.h>
+#define RK3568_LVDS1_HAS_OUTPUT_PORT
 #include "rk3568-evb1-ddr4-v10.dtsi"
+#undef RK3568_LVDS1_HAS_OUTPUT_PORT
 #include "rk3568-android.dtsi"
 
 / {
@@ -51,10 +55,7 @@
 		};
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_lvds0: endpoint {
 					remote-endpoint = <&lvds0_out_panel>;
 				};
@@ -95,10 +96,7 @@
 		};
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_lvds1: endpoint {
 					remote-endpoint = <&lvds1_out_panel>;
 				};

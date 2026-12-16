@@ -10,7 +10,8 @@
 
 #include <linux/stdarg.h>
 
-static char error_buf[1024];
+#define REISERFS_ERROR_BUFSIZE 1024
+
 static char fmt_buf[1024];
 static char off_buf[80];
 
@@ -176,6 +177,10 @@ static char *is_there_reiserfs_struct(char *fmt, int *what)
 	char *k = fmt;
 
 	while ((k = strchr(k, '%')) != NULL) {
+		if (k[1] == '%') {
+			k += 2;
+			continue;
+		}
 		if (k[1] == 'k' || k[1] == 'K' || k[1] == 'h' || k[1] == 't' ||
 		    k[1] == 'z' || k[1] == 'b' || k[1] == 'y' || k[1] == 'a') {
 			*what = k[1];
@@ -200,17 +205,18 @@ static char *is_there_reiserfs_struct(char *fmt, int *what)
  *         key->k_offset, key->k_uniqueness);
  */
 static DEFINE_SPINLOCK(error_lock);
-static void prepare_error_buf(const char *fmt, va_list args)
+static void prepare_error_buf(char *error_buf, const struct va_format *state)
 {
+	struct va_format segment = { .va = state->va };
 	char *fmt1 = fmt_buf;
 	char *k;
 	char *p = error_buf;
-	char * const end = &error_buf[sizeof(error_buf)];
+	char * const end = error_buf + REISERFS_ERROR_BUFSIZE;
 	int what;
 
 	spin_lock(&error_lock);
 
-	if (WARN_ON(strscpy(fmt_buf, fmt, sizeof(fmt_buf)) < 0)) {
+	if (WARN_ON(strscpy(fmt_buf, state->fmt, sizeof(fmt_buf)) < 0)) {
 		strscpy(error_buf, "format string too long", end - error_buf);
 		goto out_unlock;
 	}
@@ -218,49 +224,50 @@ static void prepare_error_buf(const char *fmt, va_list args)
 	while ((k = is_there_reiserfs_struct(fmt1, &what)) != NULL) {
 		*k = 0;
 
-		p += vscnprintf(p, end - p, fmt1, args);
+		segment.fmt = fmt1;
+		p += vscnprintf_consume(p, end - p, &segment);
 
 		switch (what) {
 		case 'k':
 			p += scnprintf_le_key(p, end - p,
-					      va_arg(args, struct reiserfs_key *));
+					      va_arg(*state->va, struct reiserfs_key *));
 			break;
 		case 'K':
 			p += scnprintf_cpu_key(p, end - p,
-					       va_arg(args, struct cpu_key *));
+					       va_arg(*state->va, struct cpu_key *));
 			break;
 		case 'h':
 			p += scnprintf_item_head(p, end - p,
-						 va_arg(args, struct item_head *));
+						 va_arg(*state->va, struct item_head *));
 			break;
 		case 't':
 			p += scnprintf_direntry(p, end - p,
-						va_arg(args, struct reiserfs_dir_entry *));
+						va_arg(*state->va, struct reiserfs_dir_entry *));
 			break;
 		case 'y':
 			p += scnprintf_disk_child(p, end - p,
-						  va_arg(args, struct disk_child *));
+						  va_arg(*state->va, struct disk_child *));
 			break;
 		case 'z':
 			p += scnprintf_block_head(p, end - p,
-						  va_arg(args, struct buffer_head *));
+						  va_arg(*state->va, struct buffer_head *));
 			break;
 		case 'b':
 			p += scnprintf_buffer_head(p, end - p,
-						   va_arg(args, struct buffer_head *));
+						   va_arg(*state->va, struct buffer_head *));
 			break;
 		case 'a':
 			p += scnprintf_de_head(p, end - p,
-					       va_arg(args, struct reiserfs_de_head *));
+					       va_arg(*state->va, struct reiserfs_de_head *));
 			break;
 		}
 
 		fmt1 = k + 2;
 	}
-	p += vscnprintf(p, end - p, fmt1, args);
+	segment.fmt = fmt1;
+	vscnprintf_consume(p, end - p, &segment);
 out_unlock:
 	spin_unlock(&error_lock);
-
 }
 
 /*
@@ -274,18 +281,20 @@ out_unlock:
  * %b to print buffer_head
  */
 
-#define do_reiserfs_warning(fmt)\
-{\
-    va_list args;\
-    va_start( args, fmt );\
-    prepare_error_buf( fmt, args );\
-    va_end( args );\
-}
+#define format_reiserfs_message(buffer, format) do { \
+	va_list args; \
+	struct va_format state = { .fmt = (format), .va = &args }; \
+	va_start(args, format); \
+	prepare_error_buf(buffer, &state); \
+	va_end(args); \
+} while (0)
 
 void __reiserfs_warning(struct super_block *sb, const char *id,
 			 const char *function, const char *fmt, ...)
 {
-	do_reiserfs_warning(fmt);
+	char error_buf[REISERFS_ERROR_BUFSIZE];
+
+	format_reiserfs_message(error_buf, fmt);
 	if (sb)
 		printk(KERN_WARNING "REISERFS warning (device %s): %s%s%s: "
 		       "%s\n", sb->s_id, id ? id : "", id ? " " : "",
@@ -298,7 +307,9 @@ void __reiserfs_warning(struct super_block *sb, const char *id,
 /* No newline.. reiserfs_info calls can be followed by printk's */
 void reiserfs_info(struct super_block *sb, const char *fmt, ...)
 {
-	do_reiserfs_warning(fmt);
+	char error_buf[REISERFS_ERROR_BUFSIZE];
+
+	format_reiserfs_message(error_buf, fmt);
 	if (sb)
 		printk(KERN_NOTICE "REISERFS (device %s): %s",
 		       sb->s_id, error_buf);
@@ -309,14 +320,18 @@ void reiserfs_info(struct super_block *sb, const char *fmt, ...)
 /* No newline.. reiserfs_printk calls can be followed by printk's */
 static void reiserfs_printk(const char *fmt, ...)
 {
-	do_reiserfs_warning(fmt);
-	printk(error_buf);
+	char error_buf[REISERFS_ERROR_BUFSIZE];
+
+	format_reiserfs_message(error_buf, fmt);
+	printk("%s", error_buf);
 }
 
 void reiserfs_debug(struct super_block *s, int level, const char *fmt, ...)
 {
 #ifdef CONFIG_REISERFS_CHECK
-	do_reiserfs_warning(fmt);
+	char error_buf[REISERFS_ERROR_BUFSIZE];
+
+	format_reiserfs_message(error_buf, fmt);
 	if (s)
 		printk(KERN_DEBUG "REISERFS debug (device %s): %s\n",
 		       s->s_id, error_buf);
@@ -372,11 +387,11 @@ void reiserfs_debug(struct super_block *s, int level, const char *fmt, ...)
  *
  *  .  */
 
-void __reiserfs_panic(struct super_block *sb, const char *id,
-		      const char *function, const char *fmt, ...)
+static __noreturn void reiserfs_panic_message(struct super_block *sb,
+					    const char *id,
+					    const char *function,
+					    const char *error_buf)
 {
-	do_reiserfs_warning(fmt);
-
 #ifdef CONFIG_REISERFS_CHECK
 	dump_stack();
 #endif
@@ -390,15 +405,26 @@ void __reiserfs_panic(struct super_block *sb, const char *id,
 	BUG();
 }
 
+void __reiserfs_panic(struct super_block *sb, const char *id,
+		      const char *function, const char *fmt, ...)
+{
+	char error_buf[REISERFS_ERROR_BUFSIZE];
+
+	format_reiserfs_message(error_buf, fmt);
+	reiserfs_panic_message(sb, id, function, error_buf);
+}
+
 void __reiserfs_error(struct super_block *sb, const char *id,
 		      const char *function, const char *fmt, ...)
 {
-	do_reiserfs_warning(fmt);
+	char error_buf[REISERFS_ERROR_BUFSIZE];
+
+	format_reiserfs_message(error_buf, fmt);
 
 	BUG_ON(sb == NULL);
 
 	if (reiserfs_error_panic(sb))
-		__reiserfs_panic(sb, id, function, error_buf);
+		reiserfs_panic_message(sb, id, function, error_buf);
 
 	if (id && id[0])
 		printk(KERN_CRIT "REISERFS error (device %s): %s %s: %s\n",
@@ -417,7 +443,9 @@ void __reiserfs_error(struct super_block *sb, const char *id,
 
 void reiserfs_abort(struct super_block *sb, int errno, const char *fmt, ...)
 {
-	do_reiserfs_warning(fmt);
+	char error_buf[REISERFS_ERROR_BUFSIZE];
+
+	format_reiserfs_message(error_buf, fmt);
 
 	if (reiserfs_error_panic(sb)) {
 		panic(KERN_CRIT "REISERFS panic (device %s): %s\n", sb->s_id,

@@ -48,6 +48,7 @@
 #include <linux/memblock.h>
 #include <linux/err.h>
 #include <linux/sizes.h>
+#include <linux/string.h>
 #include <linux/dma-map-ops.h>
 #include <linux/cma.h>
 
@@ -397,6 +398,22 @@ static const struct reserved_mem_ops rmem_cma_ops = {
 	.device_release = rmem_cma_device_release,
 };
 
+static const char *__init rmem_cma_name(struct reserved_mem *rmem, bool default_cma)
+{
+	const char *name;
+	int len;
+
+	if (!default_cma)
+		return rmem->name;
+
+	name = of_get_flat_dt_prop(rmem->fdt_node, "linux,cma-legacy-name", &len);
+	if (name && ((len == sizeof("cma") && !memcmp(name, "cma", len)) ||
+		     (len == sizeof("linux,cma") && !memcmp(name, "linux,cma", len))))
+		return name;
+
+	return rmem->name;
+}
+
 static int __init rmem_cma_setup(struct reserved_mem *rmem)
 {
 	unsigned long node = rmem->fdt_node;
@@ -419,7 +436,8 @@ static int __init rmem_cma_setup(struct reserved_mem *rmem)
 		return -EINVAL;
 	}
 
-	err = cma_init_reserved_mem(rmem->base, rmem->size, 0, rmem->name, &cma);
+	err = cma_init_reserved_mem(rmem->base, rmem->size, 0,
+				    rmem_cma_name(rmem, default_cma), &cma);
 	if (err) {
 		pr_err("Reserved memory: unable to setup CMA region\n");
 		return err;

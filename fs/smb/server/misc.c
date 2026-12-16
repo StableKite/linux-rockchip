@@ -261,7 +261,8 @@ out_ascii:
 
 /**
  * ksmbd_extract_sharename() - get share name from tree connect request
- * @treename:	buffer containing tree name and share name
+ * @um: Unicode conversion map
+ * @treename: Tree connect path containing the share name
  *
  * Return:      share name on success, otherwise error
  */

@@ -521,7 +521,7 @@ static void leaf_item_bottle(struct buffer_info *dest_bi,
 static int leaf_copy_items(struct buffer_info *dest_bi, struct buffer_head *src,
 			   int last_first, int cpy_num, int cpy_bytes)
 {
-	struct buffer_head *dest;
+	struct buffer_head *dest __maybe_unused;
 	int pos, i, src_nr_item, bytes;
 
 	dest = dest_bi->bi_bh;

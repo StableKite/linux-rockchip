@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note
 /*
  *
- * (C) COPYRIGHT 2010-2025 ARM Limited. All rights reserved.
+ * (C) COPYRIGHT 2010-2024 ARM Limited. All rights reserved.
  *
  * This program is free software and is provided to you under the terms of the
  * GNU General Public License version 2 as published by the Free Software
@@ -1132,46 +1132,38 @@ static int kbase_api_mem_alias(struct kbase_context *kctx, union kbase_ioctl_mem
 	struct base_mem_aliasing_info *ai;
 	u64 flags;
 	int err;
-	size_t copy_size;
 
-	if (alias->in.nents == 0 || alias->in.nents > BASE_MEM_ALIAS_MAX_ENTS) {
-		err = -EINVAL;
-		goto exit;
-	}
+	if (alias->in.nents == 0 || alias->in.nents > BASE_MEM_ALIAS_MAX_ENTS)
+		return -EINVAL;
 
 	ai = vmalloc(sizeof(*ai) * alias->in.nents);
-	if (!ai) {
-		err = -ENOMEM;
-		goto exit;
-	}
+	if (!ai)
+		return -ENOMEM;
 
-	if (check_mul_overflow(sizeof(*ai), (size_t)alias->in.nents, &copy_size)) {
-		err = -EINVAL;
-		goto free_alloc;
-	}
-
-	err = copy_from_user(ai, u64_to_user_ptr(alias->in.aliasing_info), copy_size);
+	err = copy_from_user(ai, u64_to_user_ptr(alias->in.aliasing_info),
+			     sizeof(*ai) * alias->in.nents);
 	if (err) {
-		err = -EFAULT;
-		goto free_alloc;
+		vfree(ai);
+		return -EFAULT;
 	}
 
 	flags = alias->in.flags;
 	if (flags & BASEP_MEM_FLAGS_KERNEL_ONLY) {
-		err = -EINVAL;
-		goto free_alloc;
+		vfree(ai);
+		return -EINVAL;
 	}
 
 	alias->out.gpu_va = kbase_mem_alias(kctx, &flags, alias->in.stride, alias->in.nents, ai,
 					    &alias->out.va_pages);
 
 	alias->out.flags = flags;
-	if (alias->out.gpu_va == 0)
-		err = -ENOMEM;
-free_alloc:
+
 	vfree(ai);
-exit:
-	return err;
+
+	if (alias->out.gpu_va == 0)
+		return -ENOMEM;
+
+	return 0;
 }
 
 static int kbase_api_mem_import(struct kbase_context *kctx, union kbase_ioctl_mem_import *import)
@@ -1285,15 +1277,11 @@ static int kbase_api_sticky_resource_map(struct kbase_context *kctx,
 	int ret;
 	u64 i;
 	u64 gpu_addr[BASE_EXT_RES_COUNT_MAX];
-	size_t copy_size;
 
 	if (!map->count || map->count > BASE_EXT_RES_COUNT_MAX)
 		return -EOVERFLOW;
 
-	if (check_mul_overflow(sizeof(u64), (size_t)map->count, &copy_size))
-		return -EINVAL;
-
-	ret = copy_from_user(gpu_addr, u64_to_user_ptr(map->address), copy_size);
+	ret = copy_from_user(gpu_addr, u64_to_user_ptr(map->address), sizeof(u64) * map->count);
 
 	if (ret != 0)
 		return -EFAULT;
@@ -1328,15 +1316,11 @@ static int kbase_api_sticky_resource_unmap(struct kbase_context *kctx,
 	int ret;
 	u64 i;
 	u64 gpu_addr[BASE_EXT_RES_COUNT_MAX];
-	size_t copy_size;
 
 	if (!unmap->count || unmap->count > BASE_EXT_RES_COUNT_MAX)
 		return -EOVERFLOW;
 
-	if (check_mul_overflow(sizeof(u64), (size_t)unmap->count, &copy_size))
-		return -EINVAL;
-
-	ret = copy_from_user(gpu_addr, u64_to_user_ptr(unmap->address), copy_size);
+	ret = copy_from_user(gpu_addr, u64_to_user_ptr(unmap->address), sizeof(u64) * unmap->count);
 
 	if (ret != 0)
 		return -EFAULT;
@@ -1558,7 +1542,6 @@ static int kbase_ioctl_cs_get_glb_iface(struct kbase_context *kctx,
 	int err = 0;
 	u32 const max_group_num = param->in.max_group_num;
 	u32 const max_total_stream_num = param->in.max_total_stream_num;
-	size_t copy_size;
 
 	if (max_group_num > MAX_SUPPORTED_CSGS)
 		return -EINVAL;
@@ -1596,27 +1579,16 @@ static int kbase_ioctl_cs_get_glb_iface(struct kbase_context *kctx,
 			&param->out.glb_version, &param->out.features, &param->out.group_num,
 			&param->out.prfcnt_size, &param->out.instr_features);
 
-		if (check_mul_overflow((size_t)(MIN(max_group_num, param->out.group_num)),
-				       sizeof(*group_data), &copy_size))
-			err = -EINVAL;
-	}
-
-	if (!err) {
-		if (copy_to_user(user_groups, group_data, copy_size))
+		if (copy_to_user(user_groups, group_data,
+				 MALI_MIN(max_group_num, param->out.group_num) * sizeof(*group_data)))
 			err = -EFAULT;
 	}
 
-	if (!err) {
-		if (check_mul_overflow(
-			    (size_t)(MIN(max_total_stream_num, param->out.total_stream_num)),
-			    sizeof(*stream_data), &copy_size))
-			err = -EINVAL;
-	}
-
-	if (!err) {
-		if (copy_to_user(user_streams, stream_data, copy_size))
+	if (!err)
+		if (copy_to_user(user_streams, stream_data,
+				 MALI_MIN(max_total_stream_num, param->out.total_stream_num) *
+					 sizeof(*stream_data)))
 			err = -EFAULT;
-	}
 
 	kfree(group_data);
 	kfree(stream_data);
@@ -2480,23 +2452,11 @@ static int core_mask_parse(struct kbase_device *const kbdev, const char *const b
 			   struct kbase_core_mask *const mask)
 {
 	int items;
-	char *buf_tmp;
-	char *token;
 
-	buf_tmp = kstrdup(buf, GFP_KERNEL);
-	if (buf_tmp == NULL)
-		goto error;
-
-	for (items = 0; items < BASE_JM_MAX_NR_SLOTS; items++) {
-		token = strsep(&buf_tmp, " ");
-		if (token == NULL || kstrtoull(token, 16, &mask->new_core_mask[items]) < 0)
-			break;
-	}
-
-	kfree(buf_tmp);
+	items = sscanf(buf, "%llx %llx %llx", &mask->new_core_mask[0], &mask->new_core_mask[1],
+		       &mask->new_core_mask[2]);
 
 	if (items != 1 && items != BASE_JM_MAX_NR_SLOTS) {
-error:
 		dev_err(kbdev->dev, "Couldn't process core mask write operation.\n"
 				    "Use format <core_mask>\n"
 				    "or <core_mask_js0> <core_mask_js1> <core_mask_js2>\n");
@@ -2723,6 +2683,7 @@ static ssize_t js_timeouts_store(struct device *dev, struct device_attribute *at
 				 size_t count)
 {
 	struct kbase_device *kbdev;
+	int items;
 	long js_soft_stop_ms;
 	long js_soft_stop_ms_cl;
 	long js_hard_stop_ms_ss;
@@ -2731,56 +2692,23 @@ static ssize_t js_timeouts_store(struct device *dev, struct device_attribute *at
 	long js_reset_ms_ss;
 	long js_reset_ms_cl;
 	long js_reset_ms_dumping;
-	char *buf_tmp = NULL;
-	char *token;
-	unsigned long flags;
-	struct kbasep_js_device_data *js_data;
 
 	CSTD_UNUSED(attr);
 
 	kbdev = to_kbase_device(dev);
 	if (!kbdev)
 		return -ENODEV;
-	buf_tmp = kstrdup(buf, GFP_KERNEL);
-	if (buf_tmp == NULL)
-		goto error;
 
-	token = strsep(&buf_tmp, " ");
-	if (token == NULL || kstrtol(token, 10, &js_soft_stop_ms) < 0)
-		goto error;
+	items = sscanf(buf, "%ld %ld %ld %ld %ld %ld %ld %ld", &js_soft_stop_ms,
+		       &js_soft_stop_ms_cl, &js_hard_stop_ms_ss, &js_hard_stop_ms_cl,
+		       &js_hard_stop_ms_dumping, &js_reset_ms_ss, &js_reset_ms_cl,
+		       &js_reset_ms_dumping);
 
-	token = strsep(&buf_tmp, " ");
-	if (token == NULL || kstrtol(token, 10, &js_soft_stop_ms_cl) < 0)
-		goto error;
+	if (items == 8) {
+		struct kbasep_js_device_data *js_data = &kbdev->js_data;
+		unsigned long flags;
 
-	token = strsep(&buf_tmp, " ");
-	if (token == NULL || kstrtol(token, 10, &js_hard_stop_ms_ss) < 0)
-		goto error;
-
-	token = strsep(&buf_tmp, " ");
-	if (token == NULL || kstrtol(token, 10, &js_hard_stop_ms_cl) < 0)
-		goto error;
-
-	token = strsep(&buf_tmp, " ");
-	if (token == NULL || kstrtol(token, 10, &js_hard_stop_ms_dumping) < 0)
-		goto error;
-
-	token = strsep(&buf_tmp, " ");
-	if (token == NULL || kstrtol(token, 10, &js_reset_ms_ss) < 0)
-		goto error;
-
-	token = strsep(&buf_tmp, " ");
-	if (token == NULL || kstrtol(token, 10, &js_reset_ms_cl) < 0)
-		goto error;
-
-	token = strsep(&buf_tmp, " ");
-	if (token == NULL || kstrtol(token, 10, &js_reset_ms_dumping) < 0)
-		goto error;
-
-	kfree(buf_tmp);
-	js_data = &kbdev->js_data;
-
-	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+		spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
 
 #define UPDATE_TIMEOUT(ticks_name, ms_name, default)                                        \
 	do {                                                                                \
@@ -2790,24 +2718,27 @@ static ssize_t js_timeouts_store(struct device *dev, struct device_attribute *at
 			(unsigned long)js_data->ticks_name, ms_name);                       \
 	} while (0)
 
-	UPDATE_TIMEOUT(soft_stop_ticks, js_soft_stop_ms, DEFAULT_JS_SOFT_STOP_TICKS);
-	UPDATE_TIMEOUT(soft_stop_ticks_cl, js_soft_stop_ms_cl, DEFAULT_JS_SOFT_STOP_TICKS_CL);
-	UPDATE_TIMEOUT(hard_stop_ticks_ss, js_hard_stop_ms_ss, DEFAULT_JS_HARD_STOP_TICKS_SS);
-	UPDATE_TIMEOUT(hard_stop_ticks_cl, js_hard_stop_ms_cl, DEFAULT_JS_HARD_STOP_TICKS_CL);
-	UPDATE_TIMEOUT(hard_stop_ticks_dumping, js_hard_stop_ms_dumping,
-		       DEFAULT_JS_HARD_STOP_TICKS_DUMPING);
-	UPDATE_TIMEOUT(gpu_reset_ticks_ss, js_reset_ms_ss, DEFAULT_JS_RESET_TICKS_SS);
-	UPDATE_TIMEOUT(gpu_reset_ticks_cl, js_reset_ms_cl, DEFAULT_JS_RESET_TICKS_CL);
-	UPDATE_TIMEOUT(gpu_reset_ticks_dumping, js_reset_ms_dumping,
-		       DEFAULT_JS_RESET_TICKS_DUMPING);
+		UPDATE_TIMEOUT(soft_stop_ticks, js_soft_stop_ms, DEFAULT_JS_SOFT_STOP_TICKS);
+		UPDATE_TIMEOUT(soft_stop_ticks_cl, js_soft_stop_ms_cl,
+			       DEFAULT_JS_SOFT_STOP_TICKS_CL);
+		UPDATE_TIMEOUT(hard_stop_ticks_ss, js_hard_stop_ms_ss,
+			       DEFAULT_JS_HARD_STOP_TICKS_SS);
+		UPDATE_TIMEOUT(hard_stop_ticks_cl, js_hard_stop_ms_cl,
+			       DEFAULT_JS_HARD_STOP_TICKS_CL);
+		UPDATE_TIMEOUT(hard_stop_ticks_dumping, js_hard_stop_ms_dumping,
+			       DEFAULT_JS_HARD_STOP_TICKS_DUMPING);
+		UPDATE_TIMEOUT(gpu_reset_ticks_ss, js_reset_ms_ss, DEFAULT_JS_RESET_TICKS_SS);
+		UPDATE_TIMEOUT(gpu_reset_ticks_cl, js_reset_ms_cl, DEFAULT_JS_RESET_TICKS_CL);
+		UPDATE_TIMEOUT(gpu_reset_ticks_dumping, js_reset_ms_dumping,
+			       DEFAULT_JS_RESET_TICKS_DUMPING);
 
-	kbase_js_set_timeouts(kbdev);
+		kbase_js_set_timeouts(kbdev);
 
-	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+		spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
 
-	return (ssize_t)count;
-error:
-	kfree(buf_tmp);
+		return (ssize_t)count;
+	}
+
 	dev_err(kbdev->dev,
 		"Couldn't process js_timeouts write operation.\n"
 		"Use format <soft_stop_ms> <soft_stop_ms_cl> <hard_stop_ms_ss> <hard_stop_ms_cl> <hard_stop_ms_dumping> <reset_ms_ss> <reset_ms_cl> <reset_ms_dumping>\n"
@@ -3236,8 +3167,8 @@ static ssize_t gpuinfo_show(struct device *dev, struct device_attribute *attr, c
 		{ .id = GPU_ID_PRODUCT_TVAX, .name = "Mali-G310" },
 		{ .id = GPU_ID_PRODUCT_LTUX, .name = "Mali-G615" },
 		{ .id = GPU_ID_PRODUCT_LTIX, .name = "Mali-G620" },
-		{ .id = GPU_ID_PRODUCT_TKRX, .name = "Mali-G725" },
-		{ .id = GPU_ID_PRODUCT_LKRX, .name = "Mali-G625" },
+		{ .id = GPU_ID_PRODUCT_TKRX, .name = "Mali-TKRX" },
+		{ .id = GPU_ID_PRODUCT_LKRX, .name = "Mali-LKRX" },
 	};
 	const char *product_name = "(Unknown Mali GPU)";
 	struct kbase_device *kbdev;
@@ -3301,19 +3232,6 @@ static ssize_t gpuinfo_show(struct device *dev, struct device_attribute *attr, c
 			product_id, nr_cores);
 	}
 
-	if (product_model == GPU_ID_PRODUCT_TKRX) {
-		const bool rt_supported = gpu_props->gpu_features.ray_intersection;
-		const u8 nr_cores = gpu_props->num_cores;
-
-		if ((nr_cores >= 10) && rt_supported)
-			product_name = "Mali-G925-Immortalis";
-		else
-			product_name = (nr_cores >= 6) ? "Mali-G725" : "Mali-G625";
-
-		dev_dbg(kbdev->dev, "GPU ID_Name: %s (ID: 0x%x), nr_cores(%u)\n", product_name,
-			product_id, nr_cores);
-	}
-
 #endif /* MALI_USE_CSF */
 
 	return scnprintf(buf, PAGE_SIZE, "%s %d cores r%dp%d 0x%08X\n", product_name,
@@ -3321,56 +3239,6 @@ static ssize_t gpuinfo_show(struct device *dev, struct device_attribute *attr, c
 			 gpu_props->gpu_id.version_minor, product_id);
 }
 static DEVICE_ATTR_RO(gpuinfo);
-
-/**
- * gpumem_private_show - Show callback for the gpumem_private sysfs entry.
- * @dev:  The device this sysfs file is for.
- * @attr: The attributes of the sysfs file.
- * @buf:  The output buffer to receive the GPU memory information.
- *
- * This function is called to get the current number of pages used by the GPU.
- * The returned value is in bytes.
- *
- * Return: The number of bytes output to @buf.
- */
-static ssize_t private_gpu_mem_show(struct device *dev, struct device_attribute *attr, char *buf)
-{
-	struct kbase_device *kbdev;
-
-	CSTD_UNUSED(attr);
-
-	kbdev = to_kbase_device(dev);
-	if (!kbdev)
-		return -ENODEV;
-
-	return scnprintf(buf, PAGE_SIZE, "%llu\n", (u64)atomic_read(&(kbdev->memdev.used_pages)) << PAGE_SHIFT);
-}
-static DEVICE_ATTR_RO(private_gpu_mem);
-
-/**
- * total_gpu_mem_show - Show callback for the total_gpu_mem sysfs entry.
- * @dev:  The device this sysfs file is for.
- * @attr: The attributes of the sysfs file.
- * @buf:  The output buffer to receive the GPU memory information.
- *
- * This function is called to get the total GPU memory including dmabuf memory.
- * The returned value is in bytes.
- *
- * Return: The number of bytes output to @buf.
- */
-static ssize_t total_gpu_mem_show(struct device *dev, struct device_attribute *attr, char *buf)
-{
-	struct kbase_device *kbdev;
-
-	CSTD_UNUSED(attr);
-
-	kbdev = to_kbase_device(dev);
-	if (!kbdev)
-		return -ENODEV;
-
-	return scnprintf(buf, PAGE_SIZE, "%zu\n", kbdev->total_gpu_pages << PAGE_SHIFT);
-}
-static DEVICE_ATTR_RO(total_gpu_mem);
 
 /**
  * dvfs_period_store - Store callback for the dvfs_period sysfs file.
@@ -3507,11 +3375,10 @@ static ssize_t pm_poweroff_store(struct device *dev, struct device_attribute *at
 {
 	struct kbase_device *kbdev;
 	struct kbasep_pm_tick_timer_state *stt;
+	int items;
 	u64 gpu_poweroff_time;
 	unsigned int poweroff_shader_ticks, poweroff_gpu_ticks;
 	unsigned long flags;
-	char *buf_tmp;
-	char *token;
 
 	CSTD_UNUSED(attr);
 
@@ -3519,22 +3386,15 @@ static ssize_t pm_poweroff_store(struct device *dev, struct device_attribute *at
 	if (!kbdev)
 		return -ENODEV;
 
-	buf_tmp = kstrdup(buf, GFP_KERNEL);
-	if (buf_tmp == NULL)
-		goto error;
+	items = sscanf(buf, "%llu %u %u", &gpu_poweroff_time, &poweroff_shader_ticks,
+		       &poweroff_gpu_ticks);
+	if (items != 3) {
+		dev_err(kbdev->dev,
+			"Couldn't process pm_poweroff write operation.\n"
+			"Use format <gpu_poweroff_time_ns> <poweroff_shader_ticks> <poweroff_gpu_ticks>\n");
+		return -EINVAL;
+	}
 
-	token = strsep(&buf_tmp, " ");
-	if (token == NULL || kstrtoull(token, 10, &gpu_poweroff_time) < 0)
-		goto error;
-
-	token = strsep(&buf_tmp, " ");
-	if (token == NULL || kstrtou32(token, 10, &poweroff_shader_ticks) < 0)
-		goto error;
-
-	token = strsep(&buf_tmp, " ");
-	if (token == NULL || kstrtou32(token, 10, &poweroff_gpu_ticks) < 0)
-		goto error;
-	kfree(buf_tmp);
 	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
 
 	stt = &kbdev->pm.backend.shader_tick_timer;
@@ -3548,12 +3408,6 @@ static ssize_t pm_poweroff_store(struct device *dev, struct device_attribute *at
 		dev_warn(kbdev->dev, "Separate GPU poweroff delay no longer supported.\n");
 
 	return (ssize_t)count;
-error:
-	kfree(buf_tmp);
-	dev_err(kbdev->dev,
-		"Couldn't process pm_poweroff write operation.\n"
-		"Use format <gpu_poweroff_time_ns> <poweroff_shader_ticks> <poweroff_gpu_ticks>\n");
-	return -EINVAL;
 }
 
 /**
@@ -4585,13 +4439,13 @@ int kbase_device_backend_init(struct kbase_device *kbdev)
 	 */
 	if (kbase_is_pm_enabled(kbdev->dev->of_node)) {
 		/* Arbitration AND power management invalid */
-		dev_dbg(kbdev->dev, "Arbitration not supported with power management");
+		dev_err(kbdev->dev, "Invalid combination of arbitration AND power management\n");
 		return -EPERM;
 	}
 
 	if (kbase_is_full_coherency_enabled(kbdev->dev->of_node)) {
 		/* Arbitration AND full coherency invalid */
-		dev_dbg(kbdev->dev, "Arbitration not supported with full coherency");
+		dev_err(kbdev->dev, "Invalid combination of arbitration AND full coherency\n");
 		return -EPERM;
 	}
 
@@ -4612,11 +4466,11 @@ int kbase_device_backend_init(struct kbase_device *kbdev)
 		if (product_model != GPU_ID_PRODUCT_TGOX && product_model != GPU_ID_PRODUCT_TNOX &&
 		    product_model != GPU_ID_PRODUCT_TBAX) {
 			kbase_arbiter_pm_early_term(kbdev);
-			dev_dbg(kbdev->dev, "GPU platform not suitable for arbitration");
+			dev_err(kbdev->dev, "GPU platform not suitable for arbitration\n");
 			return -EPERM;
 		}
 #endif /* !MALI_USE_CSF */
-		dev_info(kbdev->dev, "Arbitration interface enabled");
+		dev_info(kbdev->dev, "Arbitration interface enabled\n");
 	}
 #endif /* defined(CONFIG_MALI_ARBITER_SUPPORT) && defined(CONFIG_OF) */
 	return err;
@@ -4705,7 +4559,6 @@ int power_control_init(struct kbase_device *kbdev)
 			break;
 		}
 	}
-
 	if (err == -EPROBE_DEFER) {
 		while (i > 0) {
 			clk_disable_unprepare(kbdev->clocks[--i]);
@@ -5762,8 +5615,6 @@ static struct attribute *kbase_attrs[] = {
 	&dev_attr_soft_job_timeout.attr,
 #endif /* !MALI_USE_CSF */
 	&dev_attr_gpuinfo.attr,
-	&dev_attr_total_gpu_mem.attr,
-	&dev_attr_private_gpu_mem.attr,
 	&dev_attr_dvfs_period.attr,
 	&dev_attr_pm_poweroff.attr,
 	&dev_attr_reset_timeout.attr,
@@ -5839,14 +5690,6 @@ int kbase_sysfs_init(struct kbase_device *kbdev)
 		sysfs_remove_group(&kbdev->dev->kobj, &kbase_attr_group);
 	}
 
-	kbdev->kprcs_kobj = kobject_create_and_add("kprcs", &kbdev->dev->kobj);
-	if (!kbdev->kprcs_kobj) {
-		dev_err(kbdev->dev, "Creation of kprcs sysfs group failed");
-		sysfs_remove_group(&kbdev->dev->kobj, &kbase_mempool_attr_group);
-		sysfs_remove_group(&kbdev->dev->kobj, &kbase_scheduling_attr_group);
-		sysfs_remove_group(&kbdev->dev->kobj, &kbase_attr_group);
-	}
-
 	return err;
 }
 
@@ -5855,7 +5698,6 @@ void kbase_sysfs_term(struct kbase_device *kbdev)
 	sysfs_remove_group(&kbdev->dev->kobj, &kbase_mempool_attr_group);
 	sysfs_remove_group(&kbdev->dev->kobj, &kbase_scheduling_attr_group);
 	sysfs_remove_group(&kbdev->dev->kobj, &kbase_attr_group);
-	kobject_put(kbdev->kprcs_kobj);
 	put_device(kbdev->dev);
 }
 
@@ -6165,8 +6007,8 @@ static int kbase_device_runtime_idle(struct device *dev)
 /* The power management operations for the platform driver.
  */
 static const struct dev_pm_ops kbase_pm_ops = {
-	SYSTEM_SLEEP_PM_OPS(kbase_device_suspend,
-			    kbase_device_resume)
+	.suspend = kbase_device_suspend,
+	.resume = kbase_device_resume,
 #ifdef KBASE_PM_RUNTIME
 	.runtime_suspend = kbase_device_runtime_suspend,
 	.runtime_resume = kbase_device_runtime_resume,

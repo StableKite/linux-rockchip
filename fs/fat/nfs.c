@@ -17,9 +17,7 @@ struct fat_fid {
 #define FAT_FID_SIZE_WITHOUT_PARENT 3
 #define FAT_FID_SIZE_WITH_PARENT (sizeof(struct fat_fid)/sizeof(u32))
 
-/**
- * Look up a directory inode given its starting cluster.
- */
+/* Look up a directory inode given its starting cluster. */
 static struct inode *fat_dget(struct super_block *sb, int i_logstart)
 {
 	struct msdos_sb_info *sbi = MSDOS_SB(sb);
@@ -141,10 +139,7 @@ fat_encode_fh_nostale(struct inode *inode, __u32 *fh, int *lenp,
 	return type;
 }
 
-/**
- * Map a NFS file handle to a corresponding dentry.
- * The dentry may or may not be connected to the filesystem root.
- */
+/* Map an NFS file handle to a dentry (possibly disconnected from root). */
 static struct dentry *fat_fh_to_dentry(struct super_block *sb, struct fid *fid,
 				int fh_len, int fh_type)
 {

@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/clock/rockchip,rk3588-clock-gate-register.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip shared link clock gate register
+
+maintainers:
+  - StableKiteOS <stablekite@users.noreply.github.com>
+
+description: |
+  A 32-bit CRU gate word can control several link clocks with independent
+  enable bits. Each child provides one clock and names the clock required for
+  access to the relevant interconnect.
+
+properties:
+  compatible:
+    items:
+      - enum:
+          - rockchip,rk3562-clock-gate-register
+          - rockchip,rk3588-clock-gate-register
+      - const: simple-mfd
+
+  reg:
+    maxItems: 1
+
+  '#address-cells':
+    const: 1
+
+  '#size-cells':
+    const: 0
+
+patternProperties:
+  '^clock@[0-9a-f]+$':
+    type: object
+    additionalProperties: false
+
+    properties:
+      compatible:
+        enum:
+          - rockchip,rk3562-clock-gate-link-bit
+          - rockchip,rk3588-clock-gate-link-bit
+
+      reg:
+        description: Gate bit position within the parent register.
+        maxItems: 1
+
+      clock-output-names:
+        maxItems: 1
+
+      clocks:
+        maxItems: 1
+
+      clock-names:
+        const: link
+
+      '#clock-cells':
+        const: 0
+
+      '#power-domain-cells':
+        const: 1
+
+    required:
+      - compatible
+      - reg
+      - clock-output-names
+      - clocks
+      - clock-names
+      - '#clock-cells'
+
+allOf:
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk3562-clock-gate-register
+    then:
+      patternProperties:
+        '^clock@[0-9a-f]+$':
+          properties:
+            compatible:
+              const: rockchip,rk3562-clock-gate-link-bit
+    else:
+      patternProperties:
+        '^clock@[0-9a-f]+$':
+          properties:
+            compatible:
+              const: rockchip,rk3588-clock-gate-link-bit
+
+required:
+  - compatible
+  - reg
+  - '#address-cells'
+  - '#size-cells'
+
+additionalProperties: false

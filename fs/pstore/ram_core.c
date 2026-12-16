@@ -29,6 +29,7 @@
  *	offset into @data where the beginning of the stored bytes begin
  * @size:
  *	number of valid bytes stored in @data
+ * @data: flexible-array storage for the persistent circular buffer
  */
 struct persistent_ram_buffer {
 	uint32_t    sig;

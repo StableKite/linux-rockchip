@@ -67,7 +67,7 @@ static s32 wl_pattern_atoh(s8 *src, s8 *dst);
 static s32 wl_dongle_filter(struct net_device *ndev, u32 filter_mode);
 #endif /* !OEM_ANDROID */
 
-/**
+/*
  * Function implementations
  */
 
@@ -150,7 +150,7 @@ void wl_cfg80211_cleanup_if(struct net_device *net)
 	dhd_cleanup_if(net);
 }
 
-struct net_device * dhd_cfg80211_netdev_free(struct net_device *ndev)
+static struct net_device * dhd_cfg80211_netdev_free(struct net_device *ndev)
 {
 	struct bcm_cfg80211 *cfg;
 

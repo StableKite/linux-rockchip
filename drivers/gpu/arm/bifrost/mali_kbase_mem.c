@@ -42,6 +42,7 @@
 #include <mali_kbase_native_mgm.h>
 #include <mali_kbase_mem_pool_group.h>
 #include <mmu/mali_kbase_mmu.h>
+#include <mali_kbase_config_defaults.h>
 #include <mali_kbase_trace_gpu_mem.h>
 #include <linux/version_compat_defs.h>
 
@@ -50,9 +51,6 @@ static DEFINE_STATIC_KEY_FALSE(large_pages_static_key);
 
 #define VA_REGION_SLAB_NAME_PREFIX "va-region-slab-"
 #define VA_REGION_SLAB_NAME_SIZE (DEVNAME_SIZE + sizeof(VA_REGION_SLAB_NAME_PREFIX) + 1)
-
-#define PAGE_METADATA_SLAB_NAME_PREFIX "page-metadata-slab-"
-#define PAGE_METADATA_SLAB_NAME_SIZE (DEVNAME_SIZE + sizeof(PAGE_METADATA_SLAB_NAME_PREFIX) + 1)
 
 #if MALI_JIT_PRESSURE_LIMIT_BASE
 
@@ -198,12 +196,15 @@ KBASE_EXPORT_TEST_API(kbase_is_large_pages_enabled);
 int kbase_mem_init(struct kbase_device *kbdev)
 {
 	int err = 0;
+	struct kbasep_mem_device *memdev;
 	char va_region_slab_name[VA_REGION_SLAB_NAME_SIZE];
 #if IS_ENABLED(CONFIG_OF)
 	struct device_node *mgm_node = NULL;
 #endif
 
 	KBASE_DEBUG_ASSERT(kbdev);
+
+	memdev = &kbdev->memdev;
 
 	kbasep_mem_page_size_init(kbdev);
 
@@ -219,21 +220,6 @@ int kbase_mem_init(struct kbase_device *kbdev)
 	}
 
 	kbase_mem_migrate_init(kbdev);
-
-	if ((GPU_PAGES_PER_CPU_PAGE > 1) || kbase_is_page_migration_enabled()) {
-		char page_metadata_slab_name[PAGE_METADATA_SLAB_NAME_SIZE];
-
-		scnprintf(page_metadata_slab_name, PAGE_METADATA_SLAB_NAME_SIZE,
-			  PAGE_METADATA_SLAB_NAME_PREFIX "%s", kbdev->devname);
-		kbdev->page_metadata_slab = kmem_cache_create(
-			page_metadata_slab_name, sizeof(struct kbase_page_metadata), 0, 0, NULL);
-		if (kbdev->page_metadata_slab == NULL) {
-			dev_err(kbdev->dev, "Failed to create page_metadata_slab");
-			err = -ENOMEM;
-			goto page_metadata_slab_fail;
-		}
-	}
-
 	kbase_mem_pool_group_config_set_max_size(&kbdev->mem_pool_defaults,
 						 KBASE_MEM_POOL_MAX_SIZE_KCTX);
 
@@ -241,6 +227,12 @@ int kbase_mem_init(struct kbase_device *kbdev)
 	kbdev->process_root = RB_ROOT;
 	kbdev->dma_buf_root = RB_ROOT;
 	mutex_init(&kbdev->dma_buf_lock);
+
+#ifdef IR_THRESHOLD
+	atomic_set(&memdev->ir_threshold, IR_THRESHOLD);
+#else
+	atomic_set(&memdev->ir_threshold, DEFAULT_IR_THRESHOLD);
+#endif
 
 	kbdev->mgm_dev = &kbase_native_mgm_dev;
 
@@ -280,16 +272,7 @@ int kbase_mem_init(struct kbase_device *kbdev)
 							 KBASE_MEM_POOL_MAX_SIZE_KBDEV);
 
 		err = kbase_mem_pool_group_init(&kbdev->mem_pools, kbdev, &mem_pool_defaults, NULL);
-		if (likely(!err))
-			return err;
 	}
-
-	kmem_cache_destroy(kbdev->page_metadata_slab);
-	kbdev->page_metadata_slab = NULL;
-page_metadata_slab_fail:
-	kbase_mem_migrate_term(kbdev);
-	kmem_cache_destroy(kbdev->va_region_slab);
-	kbdev->va_region_slab = NULL;
 
 	return err;
 }
@@ -316,8 +299,6 @@ void kbase_mem_term(struct kbase_device *kbdev)
 
 	kbase_mem_migrate_term(kbdev);
 
-	kmem_cache_destroy(kbdev->page_metadata_slab);
-	kbdev->page_metadata_slab = NULL;
 	kmem_cache_destroy(kbdev->va_region_slab);
 	kbdev->va_region_slab = NULL;
 
@@ -544,22 +525,28 @@ int kbase_gpu_munmap(struct kbase_context *kctx, struct kbase_va_region *reg)
 							kctx->as_nr);
 	} break;
 	case KBASE_MEM_TYPE_IMPORTED_USER_BUF: {
-		/** Progress GPU mappings to pinned state.
-		 * No need to release mappings as we expect there to always be at least one
-		 * physical allocation referenced. The refcount can only be
-		 * zero via kbase_mem_phy_alloc_put().
+		/* Progress through all stages to destroy the GPU mapping and release
+		 * all resources.
 		 */
 		switch (alloc->imported.user_buf.state) {
 		case KBASE_USER_BUF_STATE_GPU_MAPPED: {
 			alloc->imported.user_buf.current_mapping_usage_count = 0;
-			kbase_user_buf_from_gpu_mapped_to_pinned(kctx, reg);
+			kbase_mem_phy_alloc_ref_read(alloc) ?
+				      kbase_user_buf_from_gpu_mapped_to_pinned(kctx, reg) :
+				      kbase_user_buf_from_gpu_mapped_to_empty(kctx, reg);
 			break;
 		}
 		case KBASE_USER_BUF_STATE_DMA_MAPPED: {
-			kbase_user_buf_from_dma_mapped_to_pinned(kctx, reg);
+			kbase_mem_phy_alloc_ref_read(alloc) ?
+				      kbase_user_buf_from_dma_mapped_to_pinned(kctx, reg) :
+				      kbase_user_buf_from_dma_mapped_to_empty(kctx, reg);
 			break;
 		}
-		case KBASE_USER_BUF_STATE_PINNED:
+		case KBASE_USER_BUF_STATE_PINNED: {
+			if (!kbase_mem_phy_alloc_ref_read(alloc))
+				kbase_user_buf_from_pinned_to_empty(kctx, reg);
+			break;
+		}
 		case KBASE_USER_BUF_STATE_EMPTY: {
 			/* Nothing to do. This is a legal possibility, because an imported
 			 * memory handle can be destroyed just after creation without being
@@ -793,7 +780,7 @@ static int kbase_sync_imported_user_buf(struct kbase_context *kctx, struct kbase
 
 	dma_addr = reg->gpu_alloc->imported.user_buf.dma_addrs;
 	/* Sync first page */
-	sz = MIN(((size_t)PAGE_SIZE - offset), size);
+	sz = MALI_MIN(((size_t)PAGE_SIZE - offset), size);
 	if (sync_fn == KBASE_SYNC_TO_CPU)
 		dma_sync_single_for_cpu(kctx->kbdev->dev, dma_addr[page_off] + offset, sz,
 					DMA_BIDIRECTIONAL);
@@ -894,7 +881,7 @@ static int kbase_do_syncset(struct kbase_context *kctx, struct basep_syncset *ss
 	}
 
 	/* Sync first page */
-	sz = MIN(((size_t)PAGE_SIZE - offset), size);
+	sz = MALI_MIN(((size_t)PAGE_SIZE - offset), size);
 
 	kbase_sync_single(kctx, cpu_pa[page_off], gpu_pa[page_off], (off_t)offset, sz, sync_fn);
 
@@ -1234,7 +1221,6 @@ int kbase_alloc_phy_pages_helper(struct kbase_mem_phy_alloc *alloc, size_t nr_pa
 	 * to satisfy the memory allocation request.
 	 */
 	size_t nr_pages_to_account = 0;
-	size_t nr_pages_from_partials = 0;
 
 	if (WARN_ON(alloc->type != KBASE_MEM_TYPE_NATIVE) ||
 	    WARN_ON(alloc->imported.native.kctx == NULL) ||
@@ -1293,7 +1279,6 @@ int kbase_alloc_phy_pages_helper(struct kbase_mem_phy_alloc *alloc, size_t nr_pa
 					*tp++ = as_tagged_tag(page_to_phys(sa->page + pidx),
 							      FROM_PARTIAL);
 					nr_left--;
-					nr_pages_from_partials++;
 
 					if (bitmap_full(sa->sub_pages,
 							NUM_PAGES_IN_2MB_LARGE_PAGE)) {
@@ -1401,13 +1386,6 @@ alloc_failed:
 
 		alloc->nents += nr_pages_to_free;
 		kbase_free_phy_pages_helper(alloc, nr_pages_to_free);
-
-		/* Notice that the sub-pages from "partials" are not subtracted
-		 * from the counter by the free pages helper, because they just go
-		 * back to the "partials" they belong to, therefore they must be
-		 * subtracted from the counter here.
-		 */
-		nr_left += nr_pages_from_partials;
 	}
 
 	/* Undo the preliminary memory accounting that was done early on
@@ -1427,7 +1405,7 @@ invalid_request:
 KBASE_EXPORT_TEST_API(kbase_alloc_phy_pages_helper);
 
 static size_t free_partial_locked(struct kbase_context *kctx, struct kbase_mem_pool *pool,
-				  struct tagged_addr tp, bool syncback)
+				  struct tagged_addr tp)
 {
 	struct page *p, *head_page;
 	struct kbase_sub_alloc *sa;
@@ -1440,13 +1418,9 @@ static size_t free_partial_locked(struct kbase_context *kctx, struct kbase_mem_p
 	head_page = (struct page *)p->lru.prev;
 	sa = (struct kbase_sub_alloc *)head_page->lru.next;
 	clear_bit(p - head_page, sa->sub_pages);
-	if (syncback) {
-		kbase_sync_single_for_device(kctx->kbdev, kbase_dma_addr_as_priv(p), PAGE_SIZE,
-					     DMA_BIDIRECTIONAL);
-	}
 	if (bitmap_empty(sa->sub_pages, NUM_PAGES_IN_2MB_LARGE_PAGE)) {
 		list_del(&sa->link);
-		kbase_mem_pool_free_locked(pool, head_page, false);
+		kbase_mem_pool_free_locked(pool, head_page, true);
 		kfree(sa);
 		nr_pages_to_account = NUM_PAGES_IN_2MB_LARGE_PAGE;
 	} else if (bitmap_weight(sa->sub_pages, NUM_PAGES_IN_2MB_LARGE_PAGE) ==
@@ -1635,7 +1609,7 @@ alloc_failed:
 					nr_pages_to_free -= NUM_PAGES_IN_2MB_LARGE_PAGE;
 					start_free += NUM_PAGES_IN_2MB_LARGE_PAGE;
 				} else if (is_partial(*start_free)) {
-					free_partial_locked(kctx, pool, *start_free, false);
+					free_partial_locked(kctx, pool, *start_free);
 					nr_pages_to_free--;
 					start_free++;
 				}
@@ -1658,8 +1632,7 @@ invalid_request:
 	return NULL;
 }
 
-static size_t free_partial(struct kbase_context *kctx, int group_id, struct tagged_addr tp,
-			   bool syncback)
+static size_t free_partial(struct kbase_context *kctx, int group_id, struct tagged_addr tp)
 {
 	struct page *p, *head_page;
 	struct kbase_sub_alloc *sa;
@@ -1668,15 +1641,11 @@ static size_t free_partial(struct kbase_context *kctx, int group_id, struct tagg
 	p = as_page(tp);
 	head_page = (struct page *)p->lru.prev;
 	sa = (struct kbase_sub_alloc *)head_page->lru.next;
-	if (syncback) {
-		kbase_sync_single_for_device(kctx->kbdev, kbase_dma_addr_as_priv(p), PAGE_SIZE,
-					     DMA_BIDIRECTIONAL);
-	}
 	spin_lock(&kctx->mem_partials_lock);
 	clear_bit(p - head_page, sa->sub_pages);
 	if (bitmap_empty(sa->sub_pages, NUM_PAGES_IN_2MB_LARGE_PAGE)) {
 		list_del(&sa->link);
-		kbase_mem_pool_free(&kctx->mem_pools.large[group_id], head_page, false);
+		kbase_mem_pool_free(&kctx->mem_pools.large[group_id], head_page, true);
 		kfree(sa);
 		nr_pages_to_account = NUM_PAGES_IN_2MB_LARGE_PAGE;
 	} else if (bitmap_weight(sa->sub_pages, NUM_PAGES_IN_2MB_LARGE_PAGE) ==
@@ -1739,8 +1708,7 @@ int kbase_free_phy_pages_helper(struct kbase_mem_phy_alloc *alloc, size_t nr_pag
 			freed += NUM_PAGES_IN_2MB_LARGE_PAGE;
 			nr_pages_to_account += NUM_PAGES_IN_2MB_LARGE_PAGE;
 		} else if (is_partial(*start_free)) {
-			nr_pages_to_account +=
-				free_partial(kctx, alloc->group_id, *start_free, syncback);
+			nr_pages_to_account += free_partial(kctx, alloc->group_id, *start_free);
 			nr_pages_to_free--;
 			start_free++;
 			freed++;
@@ -1847,8 +1815,7 @@ void kbase_free_phy_pages_helper_locked(struct kbase_mem_phy_alloc *alloc,
 			nr_pages_to_account += NUM_PAGES_IN_2MB_LARGE_PAGE;
 		} else if (is_partial(*start_free)) {
 			WARN_ON(!pool->order);
-			nr_pages_to_account +=
-				free_partial_locked(kctx, pool, *start_free, syncback);
+			nr_pages_to_account += free_partial_locked(kctx, pool, *start_free);
 			nr_pages_to_free--;
 			start_free++;
 			freed++;
@@ -2027,12 +1994,10 @@ out_term:
 }
 KBASE_EXPORT_TEST_API(kbase_alloc_phy_pages);
 
-void kbase_set_phy_alloc_page_status(struct kbase_context *kctx, struct kbase_mem_phy_alloc *alloc,
+void kbase_set_phy_alloc_page_status(struct kbase_mem_phy_alloc *alloc,
 				     enum kbase_page_status status)
 {
 	u32 i = 0;
-
-	lockdep_assert_held(&kctx->reg_lock);
 
 	for (; i < alloc->nents; i++) {
 		struct tagged_addr phys = alloc->pages[i];
@@ -2293,7 +2258,7 @@ KBASE_EXPORT_TEST_API(kbase_gpu_vm_lock);
 void kbase_gpu_vm_lock_with_pmode_sync(struct kbase_context *kctx)
 {
 #if MALI_USE_CSF
-	down_read(&kctx->kbdev->csf.mmu_sync_sem);
+	down_read(&kctx->kbdev->csf.pmode_sync_sem);
 #endif
 	kbase_gpu_vm_lock(kctx);
 }
@@ -2309,7 +2274,7 @@ void kbase_gpu_vm_unlock_with_pmode_sync(struct kbase_context *kctx)
 {
 	kbase_gpu_vm_unlock(kctx);
 #if MALI_USE_CSF
-	up_read(&kctx->kbdev->csf.mmu_sync_sem);
+	up_read(&kctx->kbdev->csf.pmode_sync_sem);
 #endif
 }
 
@@ -3265,8 +3230,7 @@ struct kbase_va_region *kbase_jit_allocate(struct kbase_context *kctx,
 			if (kbase_is_page_migration_enabled()) {
 				kbase_gpu_vm_lock(kctx);
 				mutex_lock(&kctx->jit_evict_lock);
-				kbase_set_phy_alloc_page_status(kctx, reg->gpu_alloc,
-								ALLOCATED_MAPPED);
+				kbase_set_phy_alloc_page_status(reg->gpu_alloc, ALLOCATED_MAPPED);
 				mutex_unlock(&kctx->jit_evict_lock);
 				kbase_gpu_vm_unlock(kctx);
 			}
@@ -3371,7 +3335,6 @@ end:
 
 	return reg;
 }
-KBASE_EXPORT_TEST_API(kbase_jit_allocate);
 
 void kbase_jit_free(struct kbase_context *kctx, struct kbase_va_region *reg)
 {
@@ -3392,7 +3355,7 @@ void kbase_jit_free(struct kbase_context *kctx, struct kbase_va_region *reg)
 		/* Free trim_level % of region, but don't go below initial
 		 * commit size
 		 */
-		u64 new_size = MAX(reg->initial_commit,
+		u64 new_size = MALI_MAX(reg->initial_commit,
 				   div_u64(old_pages * (100ULL - kctx->trim_level), 100ULL));
 		u64 delta = old_pages - new_size;
 
@@ -3413,30 +3376,13 @@ void kbase_jit_free(struct kbase_context *kctx, struct kbase_va_region *reg)
 
 	trace_jit_stats(kctx, reg->jit_bin_id, UINT_MAX);
 
-	kbase_gpu_vm_lock_with_pmode_sync(kctx);
-	if (unlikely(atomic_read(&reg->cpu_alloc->kernel_mappings))) {
-		WARN_ON(atomic64_read(&reg->no_user_free_count) > 1);
-		kbase_va_region_no_user_free_dec(reg);
-		mutex_lock(&kctx->jit_evict_lock);
-		list_del(&reg->jit_node);
-		mutex_unlock(&kctx->jit_evict_lock);
-		kbase_mem_free_region(kctx, reg);
-		kbase_gpu_vm_unlock_with_pmode_sync(kctx);
-		return;
-	}
 	kbase_mem_evictable_mark_reclaim(reg->gpu_alloc);
+
+	kbase_gpu_vm_lock(kctx);
 	reg->flags |= KBASE_REG_DONT_NEED;
 	reg->flags &= ~KBASE_REG_ACTIVE_JIT_ALLOC;
 	kbase_mem_shrink_cpu_mapping(kctx, reg, 0, reg->gpu_alloc->nents);
-
-	/* Inactive JIT regions should be freed by the shrinker and not impacted
-	 * by page migration. Once freed, they will enter into the page migration
-	 * state machine via the mempools.
-	 */
-	if (kbase_is_page_migration_enabled())
-		kbase_set_phy_alloc_page_status(kctx, reg->gpu_alloc, NOT_MOVABLE);
-
-	kbase_gpu_vm_unlock_with_pmode_sync(kctx);
+	kbase_gpu_vm_unlock(kctx);
 
 	/*
 	 * Add the allocation to the eviction list and the jit pool, after this
@@ -3451,9 +3397,14 @@ void kbase_jit_free(struct kbase_context *kctx, struct kbase_va_region *reg)
 
 	list_move(&reg->jit_node, &kctx->jit_pool_head);
 
+	/* Inactive JIT regions should be freed by the shrinker and not impacted
+	 * by page migration. Once freed, they will enter into the page migration
+	 * state machine via the mempools.
+	 */
+	if (kbase_is_page_migration_enabled())
+		kbase_set_phy_alloc_page_status(reg->gpu_alloc, NOT_MOVABLE);
 	mutex_unlock(&kctx->jit_evict_lock);
 }
-KBASE_EXPORT_TEST_API(kbase_jit_free);
 
 void kbase_jit_backing_lost(struct kbase_va_region *reg)
 {
@@ -3964,7 +3915,7 @@ void kbase_user_buf_dma_unmap_pages(struct kbase_context *kctx, struct kbase_va_
 		 * operation, that shall always use the original DMA address of the
 		 * whole memory page.
 		 */
-		unsigned long imported_size = MIN(remaining_size, PAGE_SIZE - offset_within_page);
+		unsigned long imported_size = MALI_MIN(remaining_size, PAGE_SIZE - offset_within_page);
 		dma_addr_t dma_addr = alloc->imported.user_buf.dma_addrs[i];
 		struct page **pages = alloc->imported.user_buf.pages;
 		bool writable = (reg->flags & (KBASE_REG_CPU_WR | KBASE_REG_GPU_WR));
@@ -4448,6 +4399,15 @@ pin_pages_fail:
 	return ret;
 }
 
+void kbase_user_buf_from_pinned_to_empty(struct kbase_context *kctx, struct kbase_va_region *reg)
+{
+	dev_dbg(kctx->kbdev->dev, "%s %pK in kctx %pK\n", __func__, (void *)reg, (void *)kctx);
+	if (WARN_ON(reg->gpu_alloc->imported.user_buf.state != KBASE_USER_BUF_STATE_PINNED))
+		return;
+	kbase_user_buf_unpin_pages(reg->gpu_alloc);
+	reg->gpu_alloc->imported.user_buf.state = KBASE_USER_BUF_STATE_EMPTY;
+}
+
 int kbase_user_buf_from_pinned_to_gpu_mapped(struct kbase_context *kctx,
 					     struct kbase_va_region *reg)
 {
@@ -4493,6 +4453,22 @@ void kbase_user_buf_from_dma_mapped_to_pinned(struct kbase_context *kctx,
 	reg->gpu_alloc->imported.user_buf.state = KBASE_USER_BUF_STATE_PINNED;
 }
 
+void kbase_user_buf_from_dma_mapped_to_empty(struct kbase_context *kctx,
+					     struct kbase_va_region *reg)
+{
+	dev_dbg(kctx->kbdev->dev, "%s %pK in kctx %pK\n", __func__, (void *)reg, (void *)kctx);
+	if (WARN_ON(reg->gpu_alloc->imported.user_buf.state != KBASE_USER_BUF_STATE_DMA_MAPPED))
+		return;
+#if !MALI_USE_CSF
+	kbase_mem_shrink_cpu_mapping(kctx, reg, 0, reg->gpu_alloc->nents);
+#endif
+	kbase_user_buf_dma_unmap_pages(kctx, reg);
+
+	/* Termination code path: fall through to next state transition. */
+	reg->gpu_alloc->imported.user_buf.state = KBASE_USER_BUF_STATE_PINNED;
+	kbase_user_buf_from_pinned_to_empty(kctx, reg);
+}
+
 int kbase_user_buf_from_dma_mapped_to_gpu_mapped(struct kbase_context *kctx,
 						 struct kbase_va_region *reg)
 {
@@ -4520,4 +4496,15 @@ void kbase_user_buf_from_gpu_mapped_to_pinned(struct kbase_context *kctx,
 	kbase_user_buf_unmap(kctx, reg);
 	kbase_user_buf_dma_unmap_pages(kctx, reg);
 	reg->gpu_alloc->imported.user_buf.state = KBASE_USER_BUF_STATE_PINNED;
+}
+
+void kbase_user_buf_from_gpu_mapped_to_empty(struct kbase_context *kctx,
+					     struct kbase_va_region *reg)
+{
+	dev_dbg(kctx->kbdev->dev, "%s %pK in kctx %pK\n", __func__, (void *)reg, (void *)kctx);
+	kbase_user_buf_unmap(kctx, reg);
+
+	/* Termination code path: fall through to next state transition. */
+	reg->gpu_alloc->imported.user_buf.state = KBASE_USER_BUF_STATE_DMA_MAPPED;
+	kbase_user_buf_from_dma_mapped_to_empty(kctx, reg);
 }

@@ -336,7 +336,7 @@ static void kbasep_kinstr_prfcnt_reschedule_worker(struct kbase_kinstr_prfcnt_co
 	list_for_each_entry(pos, &kinstr_ctx->clients, node) {
 		/* Ignore clients that are not periodic or not active. */
 		if (pos->active && pos->dump_interval_ns > 0) {
-			shortest_period_ns = MIN(shortest_period_ns, pos->dump_interval_ns);
+			shortest_period_ns = MALI_MIN(shortest_period_ns, pos->dump_interval_ns);
 
 			/* Next dump should happen exactly one period after the last dump.
 			 * If last dump was overdue and scheduled to happen more than one
@@ -345,7 +345,7 @@ static void kbasep_kinstr_prfcnt_reschedule_worker(struct kbase_kinstr_prfcnt_co
 			 */
 			if (pos->next_dump_time_ns < cur_ts_ns)
 				pos->next_dump_time_ns =
-					MAX(cur_ts_ns + 1,
+					MALI_MAX(cur_ts_ns + 1,
 					    pos->next_dump_time_ns + pos->dump_interval_ns);
 		}
 	}

@@ -146,8 +146,10 @@ static void fuse_dir_changed(struct inode *dir)
 }
 
 /**
- * Mark the attributes as stale due to an atime change.  Avoid the invalidate if
- * atime is not used.
+ * fuse_invalidate_atime - Mark cached atime as stale
+ * @inode: Inode whose access time may have changed
+ *
+ * Skip invalidation for a read-only inode.
  */
 void fuse_invalidate_atime(struct inode *inode)
 {

@@ -1917,6 +1917,8 @@ static int ep_loop_check_proc(struct eventpoll *ep, int depth)
 
 /**
  * ep_get_upwards_depth_proc - determine depth of @ep when traversed upwards
+ * @ep: eventpoll instance being visited
+ * @depth: depth reached by the current traversal
  */
 static int ep_get_upwards_depth_proc(struct eventpoll *ep, int depth)
 {

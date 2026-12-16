@@ -269,12 +269,11 @@ static int mcube_read_cali_file(struct i2c_client *client)
 
 static void MC32X0_rbm(struct i2c_client *client, int enable)
 {
-	int err;
 
 	if (enable == 1) {
-		err = mc3230_write_reg(client, 0x07, 0x43);
-		err = mc3230_write_reg(client, 0x14, 0x02);
-		err = mc3230_write_reg(client, 0x07, 0x41);
+		mc3230_write_reg(client, 0x07, 0x43);
+		mc3230_write_reg(client, 0x14, 0x02);
+		mc3230_write_reg(client, 0x07, 0x41);
 
 		enable_RBM_calibration = 1;
 
@@ -282,9 +281,9 @@ static void MC32X0_rbm(struct i2c_client *client, int enable)
 
 		msleep(220);
 	} else if (enable == 0) {
-		err = mc3230_write_reg(client, 0x07, 0x43);
-		err = mc3230_write_reg(client, 0x14, 0x00);
-		err = mc3230_write_reg(client, 0x07, 0x41);
+		mc3230_write_reg(client, 0x07, 0x43);
+		mc3230_write_reg(client, 0x14, 0x00);
+		mc3230_write_reg(client, 0x07, 0x41);
 		enable_RBM_calibration = 0;
 
 		GSE_LOG("clear rbm!!\n");
@@ -864,7 +863,6 @@ static int MC32X0_ReadData(struct i2c_client *client,
 
 	int tempX = 0;
 	int tempY = 0;
-	int tempZ = 0;
 
 	if (!client) {
 		err = -EINVAL;
@@ -903,7 +901,6 @@ static int MC32X0_ReadData(struct i2c_client *client,
 		if (mc32x0_type == IS_MC2234) {
 			tempX = buffer[MC32X0_AXIS_X];
 			tempY = buffer[MC32X0_AXIS_Y];
-			tempZ = buffer[MC32X0_AXIS_Z];
 
 			buffer[MC32X0_AXIS_Z] =
 				(s8)(gsensor_gain.z - (abs(tempX) + abs(tempY)));
@@ -971,7 +968,6 @@ static int MC32X0_ReadData(struct i2c_client *client,
 		if (mc32x0_type == IS_MC2234) {
 			tempX = buffer[MC32X0_AXIS_X];
 			tempY = buffer[MC32X0_AXIS_Y];
-			tempZ = buffer[MC32X0_AXIS_Z];
 
 			buffer[MC32X0_AXIS_Z] =
 				(s16)(gsensor_gain.z - (abs(tempX) + abs(tempY)));

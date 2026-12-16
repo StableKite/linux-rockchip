@@ -269,7 +269,7 @@ static void kbase_pm_get_dvfs_utilisation_calc(struct kbase_device *kbdev)
 		/* Ensure the following equations don't go wrong if ns_time is
 		 * slightly larger than gpu_active_counter somehow
 		 */
-		gpu_active_counter = MIN(gpu_active_counter, ns_time);
+		gpu_active_counter = MALI_MIN(gpu_active_counter, ns_time);
 
 		kbdev->pm.backend.metrics.values.time_busy += gpu_active_counter;
 

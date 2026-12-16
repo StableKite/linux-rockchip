@@ -6,7 +6,9 @@
 
 /dts-v1/;
 
+#define RK3576_EDP_SINGLE_INPUT
 #include "rk3576.dtsi"
+#undef RK3576_EDP_SINGLE_INPUT
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/pwm/pwm.h>
 #include <dt-bindings/pinctrl/rockchip.h>
@@ -589,11 +591,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidphy0_out: endpoint@0 {
-				reg = <0>;
+			csidphy0_out: endpoint {
 				remote-endpoint = <&mipi0_csi2_input>;
 			};
 		};
@@ -1209,11 +1208,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi0_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi0_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in0>;
 			};
 		};
@@ -1247,6 +1243,8 @@
 };
 
 &dsi {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	status = "okay";
 	rockchip,lane-rate = <480>;
 
@@ -1346,11 +1344,7 @@
 		};
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_dsi: endpoint {
 					remote-endpoint = <&dsi_out_panel>;
 				};

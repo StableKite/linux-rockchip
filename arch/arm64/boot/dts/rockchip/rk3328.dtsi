@@ -1151,10 +1151,7 @@
 
 		ports {
 			tve_in: port {
-				#address-cells = <1>;
-				#size-cells = <0>;
-				tve_in_vop: endpoint@0 {
-					reg = <0>;
+				tve_in_vop: endpoint {
 					remote-endpoint = <&vop_out_tve>;
 				};
 			};
@@ -1244,10 +1241,7 @@
 
 		ports {
 			hdmi_in: port {
-				#address-cells = <1>;
-				#size-cells = <0>;
-				hdmi_in_vop: endpoint@0 {
-					reg = <0>;
+				hdmi_in_vop: endpoint {
 					remote-endpoint = <&vop_out_hdmi>;
 				};
 			};

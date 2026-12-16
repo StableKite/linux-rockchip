@@ -371,6 +371,7 @@ static void map_all_vpes(struct kvm *kvm)
 
 /**
  * vgic_v3_save_pending_tables - Save the pending tables into guest RAM
+ * @kvm: virtual machine whose pending tables are saved
  * kvm lock and all vcpu lock must be held
  */
 int vgic_v3_save_pending_tables(struct kvm *kvm)

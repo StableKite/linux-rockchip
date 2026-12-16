@@ -43,7 +43,11 @@ struct w1_f23_data {
 };
 
 /**
- * Check the file size bounds and adjusts count as needed.
+ * w1_f23_fix_count - limit an access to the EEPROM size
+ * @off: start offset
+ * @count: requested byte count
+ * @size: EEPROM size
+ *
  * This would not be needed if the file size didn't reset to 0 after a write.
  */
 static inline size_t w1_f23_fix_count(loff_t off, size_t count, size_t size)
@@ -138,16 +142,16 @@ out_up:
 }
 
 /**
- * Writes to the scratchpad and reads it back for verification.
- * Then copies the scratchpad to EEPROM.
- * The data must be on one page.
- * The master must be locked.
+ * w1_f23_write - program one EEPROM page fragment via the scratchpad
+ * @sl: target 1-Wire slave
+ * @addr: starting EEPROM address
+ * @len: number of bytes, limited to the remaining bytes in the page
+ * @data: bytes to write
  *
- * @param sl	The slave structure
- * @param addr	Address for the write
- * @param len   length must be <= (W1_PAGE_SIZE - (addr & W1_PAGE_MASK))
- * @param data	The data to write
- * @return	0=Success -1=failure
+ * Verify the scratchpad before copying it to EEPROM. The master must
+ * be locked by the caller.
+ *
+ * Return: 0 on success or -1 on failure.
  */
 static int w1_f23_write(struct w1_slave *sl, int addr, int len, const u8 *data)
 {

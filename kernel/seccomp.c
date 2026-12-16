@@ -110,12 +110,13 @@ struct seccomp_knotif {
  * @flags: The flags for the new file descriptor. At the moment, only O_CLOEXEC
  *         is allowed.
  * @ioctl_flags: The flags used for the seccomp_addfd ioctl.
+ * @setfd: Whether the installing process must use the requested fd number.
  * @ret: The return value of the installing process. It is set to the fd num
  *       upon success (>= 0).
  * @completion: Indicates that the installing process has completed fd
  *              installation, or gone away (either due to successful
  *              reply, or signal)
- *
+ * @list: Entry in the notification's pending addfd list.
  */
 struct seccomp_kaddfd {
 	struct file *file;
@@ -388,6 +389,8 @@ static inline bool seccomp_cache_check_allow(const struct seccomp_filter *sfilte
 }
 #endif /* SECCOMP_ARCH_NATIVE */
 
+#define ACTION_ONLY(ret) ((s32)((ret) & (SECCOMP_RET_ACTION_FULL)))
+
 /**
  * seccomp_run_filters - evaluates all seccomp filters against @sd
  * @sd: optional seccomp data to be passed to filters
@@ -397,7 +400,6 @@ static inline bool seccomp_cache_check_allow(const struct seccomp_filter *sfilte
  *
  * Returns valid seccomp BPF response codes.
  */
-#define ACTION_ONLY(ret) ((s32)((ret) & (SECCOMP_RET_ACTION_FULL)))
 static u32 seccomp_run_filters(const struct seccomp_data *sd,
 			       struct seccomp_filter **match)
 {
@@ -554,6 +556,7 @@ static void __seccomp_filter_release(struct seccomp_filter *orig)
  * seccomp_filter_release - Detach the task from its filter tree,
  *			    drop its reference count, and notify
  *			    about unused filters
+ * @tsk: Task detaching from its filter tree.
  *
  * This function should only be called when the task is exiting as
  * it detaches it from its filter tree. As such, READ_ONCE() and
@@ -572,7 +575,8 @@ void seccomp_filter_release(struct task_struct *tsk)
 }
 
 /**
- * seccomp_sync_threads: sets all threads to use current's filter
+ * seccomp_sync_threads - Set all threads to use the current task's filter.
+ * @flags: Flags passed when installing the filter.
  *
  * Expects sighand and cred_guard_mutex locks to be held, and for
  * seccomp_can_sync_threads() to have returned success already

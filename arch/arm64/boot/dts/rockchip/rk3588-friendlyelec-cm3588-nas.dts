@@ -6,6 +6,8 @@
 
 /dts-v1/;
 
+#define RK3588_CMA_FIXED
+
 #include "rk3588.dtsi"
 #include "rk3588s-nanopi-r6-common.dtsi"
 
@@ -28,11 +30,12 @@
 		ranges;
 
 		/* Reserve 128MB memory for hdmirx-controller@fdee0000 */
-		cma {
+		cma@10000000 {
 			compatible = "shared-dma-pool";
 			reusable;
 			reg = <0x0 (256 * 0x100000) 0x0 (128 * 0x100000)>;
 			linux,cma-default;
+			linux,cma-legacy-name = "cma";
 		};
 	};
 
@@ -111,7 +114,7 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&key1_pin>;
 
-		button@1 {
+		button-1 {
 			debounce-interval = <50>;
 			gpios = <&gpio0 RK_PD5 GPIO_ACTIVE_LOW>;
 			label = "K1";
@@ -350,12 +353,8 @@
 		status = "okay";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				usbc0_role_sw: endpoint@0 {
+			port {
+				usbc0_role_sw: endpoint {
 					remote-endpoint = <&dwc3_0_role_switch>;
 				};
 			};
@@ -528,7 +527,7 @@
 		#address-cells = <3>;
 		#size-cells = <2>;
 
-		nvme0: pcie@00,0 {
+		nvme0: pcie@0,0 {
 			reg = <0x000000 0 0 0 0>;
 		};
 	};
@@ -731,10 +730,7 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-		dwc3_0_role_switch: endpoint@0 {
-			reg = <0>;
+		dwc3_0_role_switch: endpoint {
 			remote-endpoint = <&usbc0_role_sw>;
 		};
 	};

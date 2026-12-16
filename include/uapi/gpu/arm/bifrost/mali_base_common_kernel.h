@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
 /*
  *
- * (C) COPYRIGHT 2022-2024 ARM Limited. All rights reserved.
+ * (C) COPYRIGHT 2022-2023 ARM Limited. All rights reserved.
  *
  * This program is free software and is provided to you under the terms of the
  * GNU General Public License version 2 as published by the Free Software
@@ -23,10 +23,6 @@
 #define _UAPI_BASE_COMMON_KERNEL_H_
 
 #include <linux/types.h>
-
-#if defined(__cplusplus)
-extern "C" {
-#endif
 
 struct base_mem_handle {
 	struct {
@@ -231,9 +227,5 @@ typedef __u32 base_context_create_flags;
  * to account for the performance impact.
  */
 #define BASE_TLSTREAM_JOB_DUMPING_ENABLED (1U << 1)
-
-#if defined(__cplusplus)
-}
-#endif
 
 #endif /* _UAPI_BASE_COMMON_KERNEL_H_ */

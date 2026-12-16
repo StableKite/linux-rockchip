@@ -405,11 +405,11 @@ struct spmi_device *spmi_device_from_of(struct device_node *np)
 EXPORT_SYMBOL_GPL(spmi_device_from_of);
 
 /**
- * spmi_controller_alloc() - Allocate a new SPMI device
+ * spmi_device_alloc() - Allocate a new SPMI device
  * @ctrl:	associated controller
  *
  * Caller is responsible for either calling spmi_device_add() to add the
- * newly allocated controller, or calling spmi_device_put() to discard it.
+ * newly allocated device, or calling spmi_device_put() to discard it.
  */
 struct spmi_device *spmi_device_alloc(struct spmi_controller *ctrl)
 {
@@ -583,7 +583,8 @@ void spmi_controller_remove(struct spmi_controller *ctrl)
 EXPORT_SYMBOL_GPL(spmi_controller_remove);
 
 /**
- * spmi_driver_register() - Register client driver with SPMI core
+ * __spmi_driver_register() - Register client driver with SPMI core
+ * @owner: module owning the client driver
  * @sdrv:	client driver to be associated with client-device.
  *
  * This API will register the client driver with the SPMI framework.

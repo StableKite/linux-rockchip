@@ -71,6 +71,8 @@
 };
 
 &dsi1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	status = "disabled";
 	rockchip,lane-rate = <480>;
 

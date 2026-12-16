@@ -85,6 +85,9 @@ static u64 get_kaslr_seed(void *fdt)
 	return ret;
 }
 
+/* Entry point called directly from arch/arm64/kernel/head.S. */
+asmlinkage u64 kaslr_early_init(void *fdt);
+
 asmlinkage u64 kaslr_early_init(void *fdt)
 {
 	u64 seed;

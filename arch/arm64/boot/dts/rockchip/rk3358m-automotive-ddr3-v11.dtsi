@@ -76,8 +76,6 @@
 	/* The THine 827-Q (rgb to dual lvds) don't need driver */
 	panel_rgb: panel-rgb {
 		compatible = "simple-panel";
-		#address-cells = <1>;
-		#size-cells = <0>;
 
 		pinctrl-names = "default";
 		pinctrl-0 = <&pwdn_rgb>; /* This the pwdn of THine-827-Q */
@@ -118,16 +116,8 @@
 		};
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				panel_in_rgb: endpoint@0 {
-					reg = <0>;
+			port {
+				panel_in_rgb: endpoint {
 					remote-endpoint = <&rgb_out_panel>;
 				};
 			};
@@ -516,11 +506,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			dphy_rx0_out: endpoint@0 {
-				reg = <0>;
+			dphy_rx0_out: endpoint {
 				remote-endpoint = <&isp0_mipi_in>;
 			};
 		};
@@ -600,8 +587,6 @@
 &rgb {
 	status = "okay";
 
-	#address-cells = <1>;
-	#size-cells = <0>;
 
 	/delete-property/ phys;
 	/delete-property/ phy-names;
@@ -612,11 +597,7 @@
 	ports {
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			rgb_out_panel: endpoint@0 {
-				reg = <0>;
+			rgb_out_panel: endpoint {
 				remote-endpoint = <&panel_in_rgb>;
 			};
 		};
@@ -639,11 +620,7 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		isp0_mipi_in: endpoint@0 {
-			reg = <0>;
+		isp0_mipi_in: endpoint {
 			remote-endpoint = <&dphy_rx0_out>;
 		};
 	};

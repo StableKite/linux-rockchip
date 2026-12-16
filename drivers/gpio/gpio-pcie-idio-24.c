@@ -127,6 +127,7 @@ struct idio_24_gpio_reg {
  * struct idio_24_gpio - GPIO device private data structure
  * @chip:	instance of the gpio_chip
  * @lock:	synchronization lock to prevent I/O race conditions
+ * @plx:	mapped PLX bridge configuration registers
  * @reg:	I/O address offset for the GPIO device registers
  * @irq_mask:	I/O bits affected by interrupts
  */

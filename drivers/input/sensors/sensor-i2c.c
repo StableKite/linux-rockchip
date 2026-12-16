@@ -147,13 +147,12 @@ EXPORT_SYMBOL(sensor_write_reg);
 int sensor_read_reg(struct i2c_client *client, int addr)
 {
 	char tmp[1] = {0};
-	int ret = 0;
 	struct sensor_private_data* sensor =
 		(struct sensor_private_data *)i2c_get_clientdata(client);
 
 	mutex_lock(&sensor->i2c_mutex);
 	tmp[0] = addr;
-	ret = sensor_rx_data(client, tmp, 1);
+	sensor_rx_data(client, tmp, 1);
 	mutex_unlock(&sensor->i2c_mutex);
 
 	return tmp[0];
@@ -230,12 +229,11 @@ EXPORT_SYMBOL(sensor_write_reg_normal);
 int sensor_read_reg_normal(struct i2c_client *client)
 {
 	char tmp[1] = {0};
-	int ret = 0;
 	struct sensor_private_data* sensor =
 		(struct sensor_private_data *)i2c_get_clientdata(client);
 
 	mutex_lock(&sensor->i2c_mutex);
-	ret = sensor_rx_data_normal(client, tmp, 1);
+	sensor_rx_data_normal(client, tmp, 1);
 	mutex_unlock(&sensor->i2c_mutex);
 
 	return tmp[0];

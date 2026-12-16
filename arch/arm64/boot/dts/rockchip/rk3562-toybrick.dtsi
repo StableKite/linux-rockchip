@@ -43,7 +43,7 @@
 	leds: leds {
 		compatible = "gpio-leds";
 		status = "okay";
-		led@1 {
+		led-status {
 			gpios = <&gpio4 RK_PB4 GPIO_ACTIVE_HIGH>;
 			label = "work_led";
 			default-state = "on";

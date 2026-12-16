@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/**
+/*
  * compress.c - NTFS kernel compressed attributes handling.
  *		Part of the Linux-NTFS project.
  *
@@ -18,7 +18,7 @@
 #include "debug.h"
 #include "ntfs.h"
 
-/**
+/*
  * ntfs_compression_constants - enum of constants used in the compression code
  */
 typedef enum {
@@ -41,12 +41,12 @@ typedef enum {
 	NTFS_MAX_CB_SIZE	= 64 * 1024,
 } ntfs_compression_constants;
 
-/**
+/*
  * ntfs_compression_buffer - one buffer for the decompression engine
  */
 static u8 *ntfs_compression_buffer;
 
-/**
+/*
  * ntfs_cb_lock - spinlock which protects ntfs_compression_buffer
  */
 static DEFINE_SPINLOCK(ntfs_cb_lock);
@@ -82,6 +82,8 @@ void free_compression_buffers(void)
 
 /**
  * zero_partial_compressed_page - zero out of bounds compressed page region
+ * @page: Page to initialize
+ * @initialized_size: Number of initialized bytes
  */
 static void zero_partial_compressed_page(struct page *page,
 		const s64 initialized_size)
@@ -100,7 +102,10 @@ static void zero_partial_compressed_page(struct page *page,
 }
 
 /**
- * handle_bounds_compressed_page - test for&handle out of bounds compressed page
+ * handle_bounds_compressed_page - test and handle out-of-bounds compressed page
+ * @page: Page to examine
+ * @i_size: Logical size of the inode
+ * @initialized_size: Number of initialized bytes
  */
 static inline void handle_bounds_compressed_page(struct page *page,
 		const loff_t i_size, const s64 initialized_size)

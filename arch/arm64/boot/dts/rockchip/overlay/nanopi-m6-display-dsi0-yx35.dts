@@ -137,7 +137,7 @@
         		pinctrl-0 = <&lcd_rst0_gpio>;
         		reset-gpios = <&gpio3 RK_PD2 GPIO_ACTIVE_LOW>;
         		panel-name = "yx35,210dpi";
-        		nvmems = <&dsi0_i2c 0x50 0xe0 0x10>;
+			nvmems = <&i2c4 0x50 0xe0 0x10>;
         		nvmem-status = <1>;
         
         		reset-delay-ms = <20>;
@@ -225,11 +225,8 @@
         		};
         
         		ports {
-        			#address-cells = <1>;
-        			#size-cells = <0>;
-        
-        			port@0 {
-        				reg = <0>;
+
+				port {
         				panel_in_dsi0: endpoint {
         					remote-endpoint = <&dsi0_out_panel>;
         				};

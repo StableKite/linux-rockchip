@@ -58,9 +58,13 @@ const option_t on_errors_arr[] = {
 };
 
 /**
- * simple_getbool -
+ * simple_getbool - parse a boolean mount option
+ * @s: option value, or NULL to enable the option
+ * @setval: destination for the parsed value
  *
  * Copied from old ntfs driver (which copied from vfat driver).
+ *
+ * Return: 1 if the option is valid, or 0 if parsing failed.
  */
 static int simple_getbool(char *s, bool *setval)
 {
@@ -1196,6 +1200,7 @@ mft_unmap_out:
 /**
  * load_and_check_logfile - load and check the logfile inode for a volume
  * @vol:	ntfs super block describing device whose logfile to load
+ * @rp:		receives the validated restart page when one is present
  *
  * Return 'true' on success or 'false' on error.
  */
@@ -2657,7 +2662,7 @@ static int ntfs_write_inode(struct inode *vi, struct writeback_control *wbc)
 }
 #endif
 
-/**
+/*
  * The complete super operations.
  */
 static const struct super_operations ntfs_sops = {

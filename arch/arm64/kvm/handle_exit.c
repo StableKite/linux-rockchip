@@ -196,8 +196,21 @@ static int kvm_handle_ptrauth(struct kvm_vcpu *vcpu)
 	return 1;
 }
 
-static exit_handle_fn arm_exit_handlers[] = {
-	[0 ... ESR_ELx_EC_MAX]	= kvm_handle_unknown_ec,
+/* Unrecognized exception classes retain their original unknown-EC handler. */
+static exit_handle_fn arm_exit_handlers[ESR_ELx_EC_MAX + 1] = {
+	[0x00] = kvm_handle_unknown_ec,
+	[0x02] = kvm_handle_unknown_ec,
+	[0x0a ... 0x0b] = kvm_handle_unknown_ec,
+	[0x0d ... 0x11] = kvm_handle_unknown_ec,
+	[0x14 ... 0x15] = kvm_handle_unknown_ec,
+	[0x1a ... 0x1f] = kvm_handle_unknown_ec,
+	[0x21 ... 0x23] = kvm_handle_unknown_ec,
+	[0x25 ... 0x2f] = kvm_handle_unknown_ec,
+	[0x31] = kvm_handle_unknown_ec,
+	[0x33] = kvm_handle_unknown_ec,
+	[0x35 ... 0x37] = kvm_handle_unknown_ec,
+	[0x39 ... 0x3b] = kvm_handle_unknown_ec,
+	[0x3d ... 0x3f] = kvm_handle_unknown_ec,
 	[ESR_ELx_EC_WFx]	= kvm_handle_wfx,
 	[ESR_ELx_EC_CP15_32]	= kvm_handle_cp15_32,
 	[ESR_ELx_EC_CP15_64]	= kvm_handle_cp15_64,

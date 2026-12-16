@@ -1343,15 +1343,15 @@ static int rtkbt_lookup_le_device_poweron_whitelist(struct hci_dev *hdev,
 }
 #endif
 
-int rtkbt_pm_notify(struct notifier_block *notifier,
-		    ulong pm_event, void *unused)
+static int rtkbt_pm_notify(struct notifier_block *notifier,
+			   ulong pm_event, void *unused)
 {
 	struct btusb_data *data;
 	struct usb_device *udev;
 	struct usb_interface *intf;
-	struct hci_dev *hdev;
 	/* int err; */
 #if defined RTKBT_SWITCH_PATCH || defined RTKBT_TV_POWERON_WHITELIST
+	struct hci_dev *hdev;
 	int result = 0;
 #endif
 #ifdef RTKBT_SWITCH_PATCH
@@ -1363,7 +1363,9 @@ int rtkbt_pm_notify(struct notifier_block *notifier,
 	data = container_of(notifier, struct btusb_data, pm_notifier);
 	udev = data->udev;
 	intf = data->intf;
+#if defined RTKBT_SWITCH_PATCH || defined RTKBT_TV_POWERON_WHITELIST
 	hdev = data->hdev;
+#endif
 
 	RTKBT_DBG("%s: pm_event %ld", __func__, pm_event);
 	switch (pm_event) {
@@ -1666,8 +1668,6 @@ static void btusb_disconnect(struct usb_interface *intf)
 {
 	struct btusb_data *data = usb_get_intfdata(intf);
 	struct hci_dev *hdev;
-	struct usb_device *udev;
-	udev = interface_to_usbdev(intf);
 
 	if (intf->cur_altsetting->desc.bInterfaceNumber != 0)
 		return;

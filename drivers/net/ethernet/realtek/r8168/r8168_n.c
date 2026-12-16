@@ -925,11 +925,11 @@ pci_power_t pci_choose_state(struct pci_dev *dev, pm_message_t state)
 #endif  //LINUX_VERSION_CODE < KERNEL_VERSION(2,6,11)
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(2,6,9)
+#define msleep_interruptible _kc_msleep_interruptible
 /**
- * msleep_interruptible - sleep waiting for waitqueue interruptions
+ * _kc_msleep_interruptible - sleep waiting for waitqueue interruptions
  * @msecs: Time in milliseconds to sleep for
  */
-#define msleep_interruptible _kc_msleep_interruptible
 unsigned long _kc_msleep_interruptible(unsigned int msecs)
 {
         unsigned long timeout = _kc_msecs_to_jiffies(msecs);
@@ -3576,7 +3576,6 @@ void rtl8168_oob_mutex_lock(struct rtl8168_private *tp)
 void rtl8168_oob_mutex_unlock(struct rtl8168_private *tp)
 {
         u16 ocp_reg_mutex_ib;
-        u16 ocp_reg_mutex_oob;
         u16 ocp_reg_mutex_prio;
 
         if (!tp->DASH)
@@ -3585,12 +3584,10 @@ void rtl8168_oob_mutex_unlock(struct rtl8168_private *tp)
         switch (tp->mcfg) {
         case CFG_METHOD_11:
         case CFG_METHOD_12:
-                ocp_reg_mutex_oob = 0x16;
                 ocp_reg_mutex_ib = 0x17;
                 ocp_reg_mutex_prio = 0x9C;
                 break;
         case CFG_METHOD_13:
-                ocp_reg_mutex_oob = 0x06;
                 ocp_reg_mutex_ib = 0x07;
                 ocp_reg_mutex_prio = 0x9C;
                 break;
@@ -3602,7 +3599,6 @@ void rtl8168_oob_mutex_unlock(struct rtl8168_private *tp)
         case CFG_METHOD_33:
         case CFG_METHOD_34:
         default:
-                ocp_reg_mutex_oob = 0x110;
                 ocp_reg_mutex_ib = 0x114;
                 ocp_reg_mutex_prio = 0x11C;
                 break;
@@ -6990,7 +6986,7 @@ static void rtl8168_gset_xmii(struct net_device *dev,
         u8 status;
         u8 autoneg, duplex;
         u32 speed = 0;
-        u16 bmcr, bmsr, anlpar, ctrl1000 = 0, stat1000 = 0;
+        u16 bmcr, bmsr, anlpar, stat1000 = 0;
         u32 supported, advertising, lp_advertising;
 
         supported = SUPPORTED_10baseT_Half |
@@ -7009,7 +7005,7 @@ static void rtl8168_gset_xmii(struct net_device *dev,
         bmcr = rtl8168_mdio_read(tp, MII_BMCR);
         bmsr = rtl8168_mdio_read(tp, MII_BMSR);
         anlpar = rtl8168_mdio_read(tp, MII_LPA);
-        ctrl1000 = rtl8168_mdio_read(tp, MII_CTRL1000);
+        rtl8168_mdio_read(tp, MII_CTRL1000);
         stat1000 = rtl8168_mdio_read(tp, MII_STAT1000);
 
         if (bmcr & BMCR_ANENABLE) {
@@ -8528,13 +8524,12 @@ rtl8168_print_mac_version(struct rtl8168_private *tp)
 
 static u8 rtl8168_calc_efuse_dummy_bit(u16 reg)
 {
-        int s,a,b;
+        int s,a;
         u8 dummyBitPos = 0;
 
 
         s=reg% 32;
         a=s % 16;
-        b=s/16;
 
         if (s/16) {
                 dummyBitPos = (u8)(16-a);
@@ -31397,18 +31392,12 @@ rtl8168_start_xmit(struct sk_buff *skb,
                 /* TCP Segmentation Offload (or TCP Large Send) */
                 if (mss) {
                         union {
-                                struct iphdr *v4;
-                                struct ipv6hdr *v6;
-                                unsigned char *hdr;
-                        } ip;
-                        union {
                                 struct tcphdr *tcp;
                                 struct udphdr *udp;
                                 unsigned char *hdr;
                         } l4;
                         u32 l4_offset, hdr_len;
 
-                        ip.hdr = skb_network_header(skb);
                         l4.hdr = skb_checksum_start(skb);
 
                         l4_offset = skb_transport_offset(skb);

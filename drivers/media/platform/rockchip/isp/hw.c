@@ -250,6 +250,7 @@ static irqreturn_t isp_irq_hdl(int irq, void *ctx)
 	return IRQ_HANDLED;
 }
 
+#ifdef CONFIG_CPU_RV1126B
 static irqreturn_t vpsl_mi_irq_hdl(int irq, void *ctx)
 {
 	struct device *dev = ctx;
@@ -285,6 +286,7 @@ static irqreturn_t vpsl_irq_hdl(int irq, void *ctx)
 
 	return IRQ_HANDLED;
 }
+#endif
 
 int rkisp_register_irq(struct rkisp_hw_dev *hw_dev)
 {
@@ -677,11 +679,13 @@ void rkisp_hw_reg_restore(struct rkisp_hw_dev *dev)
 	}
 }
 
+#ifdef CONFIG_CPU_RK3562
 static const char * const rk3562_isp_clks[] = {
 	"clk_isp_core",
 	"aclk_isp",
 	"hclk_isp",
 };
+#endif
 
 static const char * const rk3568_isp_clks[] = {
 	"clk_isp",
@@ -718,19 +722,24 @@ static const char * const rk3588_isp_unite_clks[] = {
 	"clk_isp_core_vicap1",
 };
 
+#if defined(CONFIG_CPU_RV1103B) || defined(CONFIG_CPU_RV1106)
 static const char * const rv1106_isp_clks[] = {
 	"clk_isp_core",
 	"aclk_isp",
 	"hclk_isp",
 	"clk_isp_core_vicap",
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const char * const rv1126_isp_clks[] = {
 	"clk_isp",
 	"aclk_isp",
 	"hclk_isp",
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126B
 static const char * const rv1126b_isp_clks[] = {
 	"clk_isp_core",
 	"aclk_isp",
@@ -740,7 +749,9 @@ static const char * const rv1126b_isp_clks[] = {
 	"aclk_vpsl",
 	"hclk_vpsl",
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3562
 static const struct isp_clk_info rk3562_isp_clk_rate[] = {
 	{
 		.clk_rate = 300,
@@ -756,6 +767,7 @@ static const struct isp_clk_info rk3562_isp_clk_rate[] = {
 		.refer_data = 3840,
 	}
 };
+#endif
 
 static const struct isp_clk_info rk3568_isp_clk_rate[] = {
 	{
@@ -812,6 +824,7 @@ static const struct isp_clk_info rk3588_isp_clk_rate[] = {
 	}
 };
 
+#if defined(CONFIG_CPU_RV1103B) || defined(CONFIG_CPU_RV1106)
 static const struct isp_clk_info rv1106_isp_clk_rate[] = {
 	{
 		.clk_rate = 200,
@@ -827,7 +840,9 @@ static const struct isp_clk_info rv1106_isp_clk_rate[] = {
 		.refer_data = 3840,
 	}
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const struct isp_clk_info rv1126_isp_clk_rate[] = {
 	{
 		.clk_rate = 20,
@@ -846,7 +861,9 @@ static const struct isp_clk_info rv1126_isp_clk_rate[] = {
 		.refer_data = 3840,
 	}
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126B
 static const struct isp_clk_info rv1126b_isp_clk_rate[] = {
 	{
 		.clk_rate = 100,
@@ -860,6 +877,7 @@ static const struct isp_clk_info rv1126b_isp_clk_rate[] = {
 		.clk_rate = 500,
 	}
 };
+#endif
 
 static struct isp_irqs_data isp_irqs[] = {
 	{"isp_irq", isp_irq_hdl},
@@ -867,6 +885,7 @@ static struct isp_irqs_data isp_irqs[] = {
 	{"mipi_irq", mipi_irq_hdl}
 };
 
+#ifdef CONFIG_CPU_RV1126B
 static struct isp_irqs_data isp35_irqs[] = {
 	{"isp_irq", isp_irq_hdl},
 	{"isp_mi_irq", mi_irq_hdl},
@@ -874,7 +893,9 @@ static struct isp_irqs_data isp35_irqs[] = {
 	{"vpsl_mi_irq", vpsl_mi_irq_hdl},
 	{"vpsl_irq", vpsl_irq_hdl},
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1103B
 static const struct isp_match_data rv1103b_isp_match_data = {
 	.clks = rv1106_isp_clks,
 	.num_clks = ARRAY_SIZE(rv1106_isp_clks),
@@ -885,7 +906,9 @@ static const struct isp_match_data rv1103b_isp_match_data = {
 	.num_irqs = ARRAY_SIZE(isp_irqs),
 	.unite = false,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1106
 static const struct isp_match_data rv1106_isp_match_data = {
 	.clks = rv1106_isp_clks,
 	.num_clks = ARRAY_SIZE(rv1106_isp_clks),
@@ -896,7 +919,9 @@ static const struct isp_match_data rv1106_isp_match_data = {
 	.num_irqs = ARRAY_SIZE(isp_irqs),
 	.unite = false,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const struct isp_match_data rv1126_isp_match_data = {
 	.clks = rv1126_isp_clks,
 	.num_clks = ARRAY_SIZE(rv1126_isp_clks),
@@ -907,7 +932,9 @@ static const struct isp_match_data rv1126_isp_match_data = {
 	.num_irqs = ARRAY_SIZE(isp_irqs),
 	.unite = false,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126B
 static const struct isp_match_data rv1126b_isp_match_data = {
 	.clks = rv1126b_isp_clks,
 	.num_clks = ARRAY_SIZE(rv1126b_isp_clks),
@@ -918,7 +945,9 @@ static const struct isp_match_data rv1126b_isp_match_data = {
 	.num_irqs = ARRAY_SIZE(isp35_irqs),
 	.unite = false,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3562
 static const struct isp_match_data rk3562_isp_match_data = {
 	.clks = rk3562_isp_clks,
 	.num_clks = ARRAY_SIZE(rk3562_isp_clks),
@@ -929,6 +958,7 @@ static const struct isp_match_data rk3562_isp_match_data = {
 	.num_irqs = ARRAY_SIZE(isp_irqs),
 	.unite = false,
 };
+#endif
 
 static const struct isp_match_data rk3568_isp_match_data = {
 	.clks = rk3568_isp_clks,

@@ -1604,9 +1604,11 @@ static void drbd_issue_peer_discard_or_zero_out(struct drbd_device *device, stru
 }
 
 /**
- * drbd_submit_peer_request()
- * @device:	DRBD device.
+ * drbd_submit_peer_request - Submit bios for a peer request
+ * @device:	DRBD device
  * @peer_req:	peer request
+ * @opf:	Block operation and flags for the bios
+ * @fault_type:	Fault-injection selector passed to bio submission
  *
  * May spread the pages to multiple bios,
  * depending on bio_add_page restrictions.

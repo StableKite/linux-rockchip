@@ -14,7 +14,9 @@
 #include <dt-bindings/display/drm_mipi_dsi.h>
 #include <dt-bindings/display/rockchip_vop.h>
 #include <dt-bindings/sensor-dev.h>
+#define RK3576_EDP_SINGLE_INPUT
 #include "rk3576.dtsi"
+#undef RK3576_EDP_SINGLE_INPUT
 #include "rk3576-linux.dtsi"
 #include "rk3576-rk806.dtsi"
 

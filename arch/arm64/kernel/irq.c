@@ -119,6 +119,9 @@ int __init set_handle_fiq(void (*handle_fiq)(struct pt_regs *))
 	return 0;
 }
 
+/* ARM64 IRQ initialization hook called from start_kernel(). */
+void __init init_IRQ(void);
+
 void __init init_IRQ(void)
 {
 	init_irq_stacks();

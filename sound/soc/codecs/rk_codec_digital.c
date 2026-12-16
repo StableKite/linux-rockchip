@@ -911,6 +911,7 @@ static const struct rk_codec_digital_soc_data rk3588_data = {
 	.deinit = rk3588_soc_deinit,
 };
 
+#ifdef CONFIG_CPU_RV1106
 static int rv1106_soc_init(struct device *dev)
 {
 	struct rk_codec_digital_priv *rcd = dev_get_drvdata(dev);
@@ -937,7 +938,9 @@ static const struct rk_codec_digital_soc_data rv1106_data = {
 	.init = rv1106_soc_init,
 	.deinit = rv1106_soc_deinit,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static int rv1126_soc_init(struct device *dev)
 {
 	struct rk_codec_digital_priv *rcd = dev_get_drvdata(dev);
@@ -964,6 +967,7 @@ static const struct rk_codec_digital_soc_data rv1126_data = {
 	.init = rv1126_soc_init,
 	.deinit = rv1126_soc_deinit,
 };
+#endif
 
 #ifdef CONFIG_OF
 static const struct of_device_id rcd_of_match[] = {

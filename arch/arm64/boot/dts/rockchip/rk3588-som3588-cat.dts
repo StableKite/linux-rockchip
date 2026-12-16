@@ -6,6 +6,8 @@
 
 /dts-v1/;
 
+#define RK3588_CMA_FIXED
+
 #include <dt-bindings/usb/pd.h>
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/pwm/pwm.h>
@@ -30,11 +32,12 @@
 		#size-cells = <2>;
 		ranges;
 		/* Reserve 256MB memory for hdmirx-controller@fdee0000 */
-		cma {
+		cma@10000000 {
 			compatible = "shared-dma-pool";
 			reusable;
 			reg = <0x0 (256 * 0x100000) 0x0 (256 * 0x100000)>;
 			linux,cma-default;
+			linux,cma-legacy-name = "cma";
 		};
 	};
 
@@ -527,12 +530,8 @@
 		status = "okay";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				usbc0_role_sw: endpoint@0 {
+			port {
+				usbc0_role_sw: endpoint {
 					remote-endpoint = <&dwc3_0_role_switch>;
 				};
 			};
@@ -1375,10 +1374,7 @@
 
 	status = "okay";
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-		dwc3_0_role_switch: endpoint@0 {
-			reg = <0>;
+		dwc3_0_role_switch: endpoint {
 			remote-endpoint = <&usbc0_role_sw>;
 		};
 	};

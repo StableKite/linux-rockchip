@@ -5,7 +5,7 @@
  */
 
 / {
-	max96756_dphy0_osc: max96712-dphy0-oscillator@0 {
+	max96756_dphy0_osc: max96712-dphy0-oscillator {
 		compatible = "fixed-clock";
 		#clock-cells = <1>;
 		clock-frequency  = <25000000>;

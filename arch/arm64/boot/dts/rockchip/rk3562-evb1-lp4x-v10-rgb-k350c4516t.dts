@@ -4,6 +4,8 @@
  *
  */
 
+#define RK3562_RGB_HAS_OUTPUT_PORT
+
 #include <dt-bindings/display/media-bus-format.h>
 #include "rk3562-evb1-lp4x-v10.dtsi"
 #include "rk3562-android.dtsi"
@@ -31,7 +33,7 @@
 		/*
 		 * 320x480 RGB/MCU screen K350C4516T
 		 */
-		panel: panel {
+		panel: panel@0 {
 			compatible = "simple-panel-spi";
 			reg = <0>;
 			bus-format = <MEDIA_BUS_FMT_RGB666_1X18>;
@@ -235,11 +237,7 @@
 	ports {
 		rgb_out: port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			rgb_out_panel: endpoint@0 {
-				reg = <0>;
+			rgb_out_panel: endpoint {
 				remote-endpoint = <&panel_in_rgb>;
 			};
 		};

@@ -371,32 +371,32 @@
 	polling-delay = <1000>;
 	polling-delay-passive = <2000>;
 	trips {
-		trip0: trip-point@0 {
+		trip0: trip-point0 {
 			temperature = <55000>;
 			hysteresis = <5000>;
 			type = "active";
 		};
-		trip1: trip-point@1 {
+		trip1: trip-point1 {
 			temperature = <60000>;
 			hysteresis = <5000>;
 			type = "active";
 		};
-		trip2: trip-point@2 {
+		trip2: trip-point2 {
 			temperature = <65000>;
 			hysteresis = <5000>;
 			type = "active";
 		};
-		trip3: trip-point@3 {
+		trip3: trip-point3 {
 			temperature = <70000>;
 			hysteresis = <5000>;
 			type = "active";
 		};
-		trip4: trip-point@4 {
+		trip4: trip-point4 {
 			temperature = <75000>;
 			hysteresis = <5000>;
 			type = "active";
 		};
-		pcritical: trip-point@5 {
+		pcritical: trip-point5 {
 			temperature = <80000>;
 			hysteresis = <5000>;
 			type = "active";
@@ -762,11 +762,7 @@
 		};
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_dsi1: endpoint {
 					remote-endpoint = <&dsi1_out_panel>;
 				};

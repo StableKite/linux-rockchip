@@ -1351,7 +1351,7 @@ static void ff_layout_io_track_ds_error(struct pnfs_layout_segment *lseg,
 						  lseg);
 	}
 
-	dprintk("%s: err %d op %d status %u\n", __func__, err, opnum, status);
+	pr_debug("%s: err %d op %d status %u\n", __func__, err, opnum, status);
 }
 
 /* NFS_PROTO call done callback routines */

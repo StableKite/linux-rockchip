@@ -6,6 +6,8 @@
 
 /dts-v1/;
 
+#define RK3588_CMA_FIXED
+
 #include <dt-bindings/display/rockchip_vop.h>
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/rk-input.h>
@@ -34,9 +36,10 @@
 		ranges;
 
 		/* Reserve 256MB memory for hdmirx-controller@fdee0000 */
-		cma {
+		cma@10000000 {
 			compatible = "shared-dma-pool";
 			linux,cma-default;
+			linux,cma-legacy-name = "cma";
 			reg = <0x0 (256 * 0x100000) 0x0 (256 * 0x100000)>;
 			reusable;
 		};
@@ -536,13 +539,9 @@
 		vbus-supply = <&vbus5v0_typec>;
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
+			port {
 
-			port@0 {
-				reg = <0>;
-
-				usbc0_role_sw: endpoint@0 {
+				usbc0_role_sw: endpoint {
 					remote-endpoint = <&dwc3_0_role_switch>;
 				};
 			};
@@ -1041,11 +1040,8 @@
 	usb-role-switch;
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		dwc3_0_role_switch: endpoint@0 {
-			reg = <0>;
+		dwc3_0_role_switch: endpoint {
 			remote-endpoint = <&usbc0_role_sw>;
 		};
 	};

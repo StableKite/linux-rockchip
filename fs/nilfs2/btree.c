@@ -1861,13 +1861,13 @@ nilfs_btree_commit_convert_and_insert(struct nilfs_bmap *btree,
 }
 
 /**
- * nilfs_btree_convert_and_insert -
- * @bmap:
- * @key:
- * @ptr:
- * @keys:
- * @ptrs:
- * @n:
+ * nilfs_btree_convert_and_insert - populate a B-tree and insert a mapping
+ * @btree: block mapping to convert
+ * @key: key to insert
+ * @ptr: pointer to store for the new key
+ * @keys: keys from the existing mapping
+ * @ptrs: pointers from the existing mapping
+ * @n: number of existing mappings
  */
 int nilfs_btree_convert_and_insert(struct nilfs_bmap *btree,
 				   __u64 key, __u64 ptr,

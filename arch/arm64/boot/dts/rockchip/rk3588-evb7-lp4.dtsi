@@ -17,11 +17,12 @@
 		ranges;
 
 		/* Reserve 256MB memory for hdmirx-controller@fdee0000 */
-		cma {
+		cma@10000000 {
 			compatible = "shared-dma-pool";
 			reusable;
 			reg = <0x0 (256 * 0x100000) 0x0 (256 * 0x100000)>;
 			linux,cma-default;
+			linux,cma-legacy-name = "cma";
 		};
 	};
 

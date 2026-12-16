@@ -66,8 +66,8 @@ struct general_op_s {
     int                         (*get_address)(PLAT_HANDLE handle);
     int                         (*support_fast_auto_cali)(void);
 
-    int                         (*myprintf)(const char *fmt, ...);
-    int                         (*mysprintf)(char *buf, const char *fmt, ...);
+    int                         (*myprintf)(const char *fmt, ...) __printf(1, 2);
+    int                         (*mysprintf)(char *buf, const char *fmt, ...) __printf(2, 3);
     void                        (*msdelay)(int ms);
 };
 

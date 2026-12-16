@@ -90,23 +90,21 @@ static void fxgmac_shutdown(struct pci_dev *pdev);
 /*
  * functions definitions
  */
-int fxgmac_dbg_log_init( void )
+#if FXGMAC_DBG && (LINUX_VERSION_CODE >= KERNEL_VERSION(5,13,0))
+static int fxgmac_dbg_log_init(void)
 {
-#if FXGMAC_DBG
     dbg_file = filp_open(file_name, O_RDWR | O_CREAT, 0644);
     if (IS_ERR(dbg_file))
     {
         DPRINTK("File fxgmac_dbg.log open or created failed.\n");
         return PTR_ERR(dbg_file);
     }
-#endif
 
     return 0;
 }
 
-int fxgmac_dbg_log_uninit( void )
+static int fxgmac_dbg_log_uninit(void)
 {
-#if FXGMAC_DBG
     if(IS_ERR(dbg_file)) 
     {
         DPRINTK("Invalid fd for file fxgmac_dbg.log, %p.\n", dbg_file);
@@ -116,10 +114,10 @@ int fxgmac_dbg_log_uninit( void )
 
     filp_close(dbg_file, NULL);
     dbg_file= NULL;
-#endif
 
     return 0;
 }
+#endif
 
 static int fxgmac_probe(struct pci_dev *pcidev, const struct pci_device_id *id)
 {

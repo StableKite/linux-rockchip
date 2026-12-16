@@ -754,11 +754,7 @@
 			};
 
 			ports {
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				port@0 {
-					reg = <0>;
+				port {
 					i2c2_max96752_from_i2c2_max96789: endpoint {
 						remote-endpoint = <&i2c2_max96789_out_i2c2_max96752>;
 					};
@@ -880,11 +876,7 @@
 			};
 
 			ports {
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				port@0 {
-					reg = <0>;
+				port {
 					i2c2_max96752_split_from_i2c2_max96789: endpoint {
 						remote-endpoint = <&i2c2_max96789_out_i2c2_max96752_split>;
 					};
@@ -933,8 +925,6 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&i2c4_serdes_pins>;
 		lock-gpios = <&gpio3 RK_PD2 GPIO_ACTIVE_HIGH>;
-		#address-cells = <1>;
-		#size-cells = <0>;
 		id-serdes-bridge-split = <0x02>;
 		status = "okay";
 
@@ -1303,8 +1293,6 @@
 	i2c4_max96752: i2c4-max96752@4a {
 		compatible = "maxim,max96752";
 		reg = <0x4a>;
-		#address-cells = <1>;
-		#size-cells = <0>;
 		id-serdes-panel-split = <0x02>;
 		link = <0x01>;
 		status = "okay";
@@ -1449,8 +1437,6 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&i2c5_serdes_pins>;
 		lock-gpios = <&gpio0 RK_PD5 GPIO_ACTIVE_HIGH>;
-		#address-cells = <1>;
-		#size-cells = <0>;
 		id-serdes-bridge-split = <0x03>;
 		status = "okay";
 
@@ -1822,8 +1808,6 @@
 	i2c5_max96752: i2c5-max96752@4a {
 		compatible = "maxim,max96752";
 		reg = <0x4a>;
-		#address-cells = <1>;
-		#size-cells = <0>;
 		id-serdes-panel-split = <0x03>;
 		link = <0x01>;
 		status = "okay";

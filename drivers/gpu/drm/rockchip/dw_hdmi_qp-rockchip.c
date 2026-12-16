@@ -220,6 +220,7 @@ struct rockchip_hdmi_chip_ops {
 /**
  * struct rockchip_hdmi_chip_data - split the grf setting of kind of chips
  * @ddc_en_reg: grf register offset of hdmi ddc enable
+ * @split_mode: Whether the controller supports a paired HDMI instance
  * @ops: hdmi grf config functions for different chips
  */
 struct rockchip_hdmi_chip_data {

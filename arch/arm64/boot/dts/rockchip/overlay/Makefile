@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0
 dtbo-$(CONFIG_ARCH_ROCKCHIP) += \
+	rockchip-gmac0-uio.dtbo \
+	rockchip-gmac1-uio.dtbo \
 	armsom-cm5-io-camera-imx219-cs0.dtbo \
 	armsom-cm5-io-camera-ov13850-cs1.dtbo \
 	armsom-cm5-io-display-10hd.dtbo \
@@ -36,6 +38,12 @@ dtbo-$(CONFIG_ARCH_ROCKCHIP) += \
 	orangepi-5-pro-cam1.dtbo \
 	orangepi-5-pro-cam2.dtbo \
 	orangepi-5-pro-disable-leds.dtbo \
+	rk3588-imx415-c1-2lane.dtbo \
+	rk3588-imx415-c1-4lane.dtbo \
+	rk3588-imx415-c2-2lane.dtbo \
+	rk3588-imx415-c2-4lane.dtbo \
+	rk3588-imx415-c3-2lane.dtbo \
+	rk3588-imx415-c3-4lane.dtbo \
 	rock-3a-sata.dtbo \
 	rock-5a-hdmi-8k.dtbo \
 	rock-5a-i2c5-rtc-hym8563.dtbo \

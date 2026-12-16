@@ -9,6 +9,8 @@
 #include <asm/memory.h>
 #include <asm/percpu.h>
 
+void kvm_nvhe_prepare_backtrace(unsigned long fp, unsigned long pc);
+
 DEFINE_PER_CPU(unsigned long [OVERFLOW_STACK_SIZE/sizeof(long)], overflow_stack)
 	__aligned(16);
 

@@ -665,6 +665,7 @@ SYSCALL_DEFINE2(chmod, const char __user *, filename, umode_t, mode)
 
 /**
  * setattr_vfsuid - check and set ia_fsuid attribute
+ * @attr: inode attributes to update
  * @kuid: new inode owner
  *
  * Check whether @kuid is valid and if so generate and set vfsuid_t in
@@ -683,7 +684,8 @@ static inline bool setattr_vfsuid(struct iattr *attr, kuid_t kuid)
 
 /**
  * setattr_vfsgid - check and set ia_fsgid attribute
- * @kgid: new inode owner
+ * @attr: inode attributes to update
+ * @kgid: new inode group
  *
  * Check whether @kgid is valid and if so generate and set vfsgid_t in
  * ia_vfsgid.
@@ -951,7 +953,6 @@ cleanup_file:
  * @file: file pointer
  * @dentry: pointer to dentry
  * @open: open callback
- * @opened: state of open
  *
  * This can be used to finish opening a file passed to i_op->atomic_open().
  *
@@ -1007,7 +1008,6 @@ EXPORT_SYMBOL(file_path);
  * vfs_open - open the file at the given path
  * @path: path to open
  * @file: newly allocated file with f_flag initialized
- * @cred: credentials to use
  */
 int vfs_open(const struct path *path, struct file *file)
 {
@@ -1462,11 +1462,11 @@ SYSCALL_DEFINE1(close, unsigned int, fd)
 }
 
 /**
- * close_range() - Close all file descriptors in a given range.
+ * sys_close_range() - Close all file descriptors in a given range.
  *
  * @fd:     starting file descriptor to close
  * @max_fd: last file descriptor to close
- * @flags:  reserved for future extensions
+ * @flags: close-range flags for unshare or close-on-exec
  *
  * This closes a range of file descriptors. All file descriptors
  * from @fd up to and including @max_fd are closed.

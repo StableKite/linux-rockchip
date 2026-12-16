@@ -2202,7 +2202,7 @@ osl_dma_lock_init(osl_t *osh)
 
 #if defined(NIC_REG_ACCESS_LEGACY) || defined(NIC_REG_ACCESS_LEGACY_DBG)
 osl_pcie_window_t osl_reg_access_pcie_window;
-/**
+/*
  * Initialize osl_reg_access_pcie_window.
  * @param[in]  osh                      OS handle.
  * @param[in]  bp_access_lock           Lock for restricting backplane access.
@@ -2220,7 +2220,7 @@ osl_reg_access_pcie_window_init(osl_t *osh, void *bp_access_lock, unsigned long 
 		osl_reg_access_pcie_window.window_offset, sizeof(uint32));
 }
 
-/**
+/*
  * Check that the osl_reg_access_pcie_window is configured to access the reg_addr and return the
  * window address. If the window is not properly configured, then it will be reconfigured.
  * @param[in]  osh        OS handle.

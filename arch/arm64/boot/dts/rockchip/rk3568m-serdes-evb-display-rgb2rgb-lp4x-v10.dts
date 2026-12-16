@@ -4,6 +4,8 @@
  *
  */
 
+#define RK356X_RGB_HAS_OUTPUT_PORT
+
 #include <dt-bindings/display/rockchip_vop.h>
 #include "rk3568m-serdes-evb-lp4x-v10.dtsi"
 #include "rk3568-android.dtsi"
@@ -61,11 +63,7 @@
 	remote0-port0 = <RK_SERDES_RGB_TX>;
 
 	ports {
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		port@0 {
-			reg = <0>;
+		port {
 			rkx110_x120_in_rgb: endpoint {
 				remote-endpoint = <&rgb_out_rkx110_x120>;
 			};

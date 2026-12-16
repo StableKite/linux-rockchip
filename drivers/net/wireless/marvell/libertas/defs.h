@@ -52,7 +52,7 @@ extern unsigned int lbs_debug;
 do { if ((lbs_debug & (grp)) == (grp)) \
   printk(KERN_DEBUG DRV_NAME grpnam ": " fmt, ## args); } while (0)
 #else
-#define LBS_DEB_LL(grp, grpnam, fmt, args...) do {} while (0)
+#define LBS_DEB_LL(grp, grpnam, fmt, args...) no_printk(fmt, ##args)
 #endif
 
 #define lbs_deb_main(fmt, args...)      LBS_DEB_LL(LBS_DEB_MAIN, " main", fmt, ##args)
@@ -103,7 +103,8 @@ static inline void lbs_deb_hex(unsigned int grp, const char *prompt,
 	}
 }
 #else
-#define lbs_deb_hex(grp,prompt,buf,len)	do {} while (0)
+#define lbs_deb_hex(grp, prompt, buf, len)			\
+	no_printk("%u %s %p %d", (grp), (prompt), (buf), (int)(len))
 #endif
 
 

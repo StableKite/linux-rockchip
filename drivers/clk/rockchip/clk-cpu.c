@@ -39,6 +39,7 @@
 /**
  * struct rockchip_cpuclk: information about clock supplied to a CPU core.
  * @hw:		handle between ccf and cpu clock.
+ * @pll_hw:	PLL hardware clock used as the CPU clock parent
  * @alt_parent:	alternate parent clock to use when switching the speed
  *		of the primary parent clock.
  * @reg_base:	base register for cpu-clock values.

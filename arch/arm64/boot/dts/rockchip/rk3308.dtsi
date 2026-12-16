@@ -362,17 +362,17 @@
 		pinctrl-0 = <&lcdc_ctl>;
 
 		ports {
+#ifdef RK3308_RGB_HAS_OUTPUT_PORT
 			#address-cells = <1>;
 			#size-cells = <0>;
 
 			port@0 {
 				reg = <0>;
+#else
+			port {
+#endif
 
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				rgb_in_vop: endpoint@0 {
-					reg = <0>;
+				rgb_in_vop: endpoint {
 					remote-endpoint = <&vop_out_rgb>;
 				};
 			};
@@ -510,8 +510,6 @@
 	core_grf: syscon@ff00c000 {
 		compatible = "rockchip,rk3308-core-grf", "syscon", "simple-mfd";
 		reg = <0x0 0xff00c000 0x0 0x1000>;
-		#address-cells = <1>;
-		#size-cells = <1>;
 
 		pvtm: pvtm {
 			compatible = "rockchip,rk3308-pvtm";
@@ -892,12 +890,12 @@
 			thermal-sensors = <&tsadc 0>;
 
 			trips {
-				threshold: trip-point@0 {
+				threshold: trip-point-0 {
 					temperature = <70000>;
 					hysteresis = <2000>;
 					type = "passive";
 				};
-				target: trip-point@1 {
+				target: trip-point-1 {
 					temperature = <85000>;
 					hysteresis = <2000>;
 					type = "passive";
@@ -1009,11 +1007,7 @@
 		status = "disabled";
 
 		vop_out: port {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			vop_out_rgb: endpoint@0 {
-				reg = <0>;
+			vop_out_rgb: endpoint {
 				remote-endpoint = <&rgb_in_vop>;
 			};
 		};
@@ -1313,10 +1307,10 @@
 		status = "disabled";
 	};
 
-	nfc: nand-controller@ff4b0000 {
+	nfc: nand-controller {
 		compatible = "rockchip,rk3308-nfc",
 			     "rockchip,rv1108-nfc";
-		reg = <0x0 0xff4b0000 0x0 0x4000>;
+		rockchip,shared-nand-reg = <&nandc>;
 		interrupts = <GIC_SPI 81 IRQ_TYPE_LEVEL_HIGH>;
 		clocks = <&cru HCLK_NANDC>, <&cru SCLK_NANDC>;
 		clock-names = "ahb", "nfc";

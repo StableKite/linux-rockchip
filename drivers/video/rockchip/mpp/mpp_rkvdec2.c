@@ -75,6 +75,7 @@ static struct mpp_hw_info rkvdec_vdpu383_hw_info = {
 	.link_info = &rkvdec_link_vdpu383_hw_info,
 };
 
+#if defined(CONFIG_CPU_RV1126B)
 static struct mpp_hw_info rkvdec_vdpu384a_hw_info = {
 	.reg_num = 296,
 	.reg_id = 0,
@@ -86,7 +87,9 @@ static struct mpp_hw_info rkvdec_vdpu384a_hw_info = {
 	.magic_base = 0x100,
 	.link_info = &rkvdec_link_vdpu384a_hw_info,
 };
+#endif /* defined(CONFIG_CPU_RV1126B) */
 
+#if defined(CONFIG_CPU_RK3538)
 static struct mpp_hw_info rkvdec_vdpu384b_hw_info = {
 	.reg_num = 320,
 	.reg_id = 0,
@@ -98,6 +101,7 @@ static struct mpp_hw_info rkvdec_vdpu384b_hw_info = {
 	.magic_base = 0x100,
 	.link_info = &rkvdec_link_vdpu384b_hw_info,
 };
+#endif /* defined(CONFIG_CPU_RK3538) */
 
 /*
  * file handle translate information
@@ -217,6 +221,7 @@ static struct mpp_trans_info rkvdec_vdpu383_trans[] = {
 /*
  * file handle translate information
  */
+#if defined(CONFIG_CPU_RV1126B)
 static const u16 trans_vdpu384a_tbl_h265d[] = {
 	/* 128-135 general in/out */
 	/* 140-160 rcb base */
@@ -229,7 +234,9 @@ static const u16 trans_vdpu384a_tbl_h265d[] = {
 	202, 203, 204, 205, 206, 207, 208, 209, 210, 216, 217, 218, 219, 220, 221,
 	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232
 };
+#endif /* defined(CONFIG_CPU_RV1126B) */
 
+#if defined(CONFIG_CPU_RV1126B)
 static const u16 trans_vdpu384a_tbl_h264d[] = {
 	/* 128-135 general in/out */
 	/* 140-160 rcb base */
@@ -242,7 +249,9 @@ static const u16 trans_vdpu384a_tbl_h264d[] = {
 	202, 203, 204, 205, 206, 207, 208, 209, 210, 216, 217, 218, 219, 220, 221,
 	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232
 };
+#endif /* defined(CONFIG_CPU_RV1126B) */
 
+#if defined(CONFIG_CPU_RV1126B)
 static struct mpp_trans_info rkvdec_vdpu384a_trans[] = {
 	[RKVDEC_FMT_H265D] = {
 		.count = ARRAY_SIZE(trans_vdpu384a_tbl_h265d),
@@ -253,10 +262,12 @@ static struct mpp_trans_info rkvdec_vdpu384a_trans[] = {
 		.table = trans_vdpu384a_tbl_h264d,
 	},
 };
+#endif /* defined(CONFIG_CPU_RV1126B) */
 
 /*
  * file handle translate information
  */
+#if defined(CONFIG_CPU_RK3538)
 static const u16 trans_vdpu384b_tbl_gen[] = {
 	/* 128-134 general in/out */
 	/* 140-160 rcb base */
@@ -269,7 +280,9 @@ static const u16 trans_vdpu384b_tbl_gen[] = {
 	202, 203, 204, 205, 206, 207, 208, 209, 210, 216, 217, 218, 219, 220, 221,
 	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232
 };
+#endif /* defined(CONFIG_CPU_RK3538) */
 
+#if defined(CONFIG_CPU_RK3538)
 static struct mpp_trans_info rkvdec_vdpu384b_trans[] = {
 	[RKVDEC_FMT_H265D] = {
 		.count = ARRAY_SIZE(trans_vdpu384b_tbl_gen),
@@ -292,6 +305,7 @@ static struct mpp_trans_info rkvdec_vdpu384b_trans[] = {
 		.table = trans_vdpu384b_tbl_gen,
 	}
 };
+#endif /* defined(CONFIG_CPU_RK3538) */
 
 static int mpp_extract_rcb_info(struct rkvdec2_rcb_info *rcb_inf,
 				struct mpp_request *req)
@@ -1466,6 +1480,7 @@ static int rkvdec2_vdpu382_reset(struct mpp_dev *mpp)
 
 }
 
+#if defined(CONFIG_CPU_RK3562)
 static int rkvdec2_rk3562_reset(struct mpp_dev *mpp)
 {
 	int ret = 0;
@@ -1483,6 +1498,7 @@ static int rkvdec2_rk3562_reset(struct mpp_dev *mpp)
 	return rkvdec2_reset(mpp);
 
 }
+#endif /* defined(CONFIG_CPU_RK3562) */
 
 static int rkvdec2_sip_reset(struct mpp_dev *mpp)
 {
@@ -1606,6 +1622,7 @@ static struct mpp_hw_ops rkvdec_vdpu382_hw_ops = {
 	.reset = rkvdec2_vdpu382_reset,
 };
 
+#if defined(CONFIG_CPU_RK3562)
 static struct mpp_hw_ops rkvdec_rk3562_hw_ops = {
 	.init = rkvdec2_init,
 	.clk_on = rkvdec2_clk_on,
@@ -1614,6 +1631,7 @@ static struct mpp_hw_ops rkvdec_rk3562_hw_ops = {
 	.set_freq = rkvdec2_set_freq,
 	.reset = rkvdec2_rk3562_reset,
 };
+#endif /* defined(CONFIG_CPU_RK3562) */
 
 static struct mpp_hw_ops rkvdec_rk3576_hw_ops = {
 	.init = rkvdec2_vdpu38x_init,
@@ -1626,6 +1644,7 @@ static struct mpp_hw_ops rkvdec_rk3576_hw_ops = {
 	.hack_run = rk3576_workaround_run,
 };
 
+#if defined(CONFIG_CPU_RV1126B) || defined(CONFIG_CPU_RK3538)
 static struct mpp_hw_ops rkvdec_vdpu384_hw_ops = {
 	.init = rkvdec2_vdpu38x_init,
 	.exit = rkvdec2_vdpu38x_exit,
@@ -1635,6 +1654,7 @@ static struct mpp_hw_ops rkvdec_vdpu384_hw_ops = {
 	.set_freq = rkvdec2_set_freq,
 	.reset = rkvdec_vdpu383_reset,
 };
+#endif /* defined(CONFIG_CPU_RV1126B) || defined(CONFIG_CPU_RK3538) */
 
 static struct mpp_dev_ops rkvdec_v2_dev_ops = {
 	.alloc_task = rkvdec2_alloc_task,
@@ -1701,6 +1721,7 @@ static const struct mpp_dev_var rkvdec_rk3528_data = {
 	.dev_ops = &rkvdec_v2_dev_ops,
 };
 
+#ifdef CONFIG_CPU_RK3562
 static const struct mpp_dev_var rkvdec_rk3562_data = {
 	.device_type = MPP_DEVICE_RKVDEC,
 	.hw_info = &rkvdec_vdpu382_hw_info,
@@ -1708,6 +1729,7 @@ static const struct mpp_dev_var rkvdec_rk3562_data = {
 	.hw_ops = &rkvdec_rk3562_hw_ops,
 	.dev_ops = &rkvdec_v2_dev_ops,
 };
+#endif /* CONFIG_CPU_RK3562 */
 
 static const struct mpp_dev_var rkvdec_rk3588_data = {
 	.device_type = MPP_DEVICE_RKVDEC,
@@ -1725,6 +1747,7 @@ static const struct mpp_dev_var rkvdec_rk3576_data = {
 	.dev_ops = &rkvdec_vdpu38x_dev_ops,
 };
 
+#ifdef CONFIG_CPU_RV1126B
 static const struct mpp_dev_var rkvdec_rv1126b_data = {
 	.device_type = MPP_DEVICE_RKVDEC,
 	.hw_info = &rkvdec_vdpu384a_hw_info,
@@ -1732,8 +1755,10 @@ static const struct mpp_dev_var rkvdec_rv1126b_data = {
 	.hw_ops = &rkvdec_vdpu384_hw_ops,
 	.dev_ops = &rkvdec_vdpu38x_dev_ops,
 };
+#endif /* CONFIG_CPU_RV1126B */
 
 /* rk3572/rk3538 */
+#ifdef CONFIG_CPU_RK3538
 static const struct mpp_dev_var rkvdec_vdpu384b_data = {
 	.device_type = MPP_DEVICE_RKVDEC,
 	.hw_info = &rkvdec_vdpu384b_hw_info,
@@ -1741,6 +1766,7 @@ static const struct mpp_dev_var rkvdec_vdpu384b_data = {
 	.hw_ops = &rkvdec_vdpu384_hw_ops,
 	.dev_ops = &rkvdec_vdpu38x_dev_ops,
 };
+#endif /* CONFIG_CPU_RK3538 */
 
 static const struct of_device_id mpp_rkvdec2_dt_match[] = {
 	{
@@ -1859,17 +1885,24 @@ static int rkvdec2_ccu_probe(struct platform_device *pdev)
 
 static int rkvdec2_alloc_rcbbuf(struct platform_device *pdev, struct rkvdec2_dev *dec)
 {
-	int ret;
-	u32 vals[2];
-	dma_addr_t iova;
-	u32 rcb_size, sram_size;
+	struct device *dev = &pdev->dev;
+	struct mpp_iommu_info *info = dec->mpp.iommu_info;
+	struct iommu_domain *domain;
 	struct device_node *sram_np;
 	struct resource sram_res;
-	resource_size_t sram_start, sram_end;
-	struct iommu_domain *domain;
-	struct device *dev = &pdev->dev;
+	resource_size_t sram_start = 0;
+	resource_size_t sram_end;
+	struct page *page = NULL;
+	size_t dram_size;
+	u32 rcb_size, sram_size = 0;
+	u32 vals[2];
+	dma_addr_t iova;
+	int ret;
 
-	/* get rcb iova start and size */
+	if (!info || !info->domain)
+		return -ENODEV;
+	domain = info->domain;
+
 	ret = device_property_read_u32_array(dev, "rockchip,rcb-iova", vals, 2);
 	if (ret) {
 		dev_err(dev, "could not find property rcb-iova\n");
@@ -1877,99 +1910,110 @@ static int rkvdec2_alloc_rcbbuf(struct platform_device *pdev, struct rkvdec2_dev
 	}
 	iova = PAGE_ALIGN(vals[0]);
 	rcb_size = PAGE_ALIGN(vals[1]);
-	if (!rcb_size) {
-		dev_err(dev, "rcb_size invalid.\n");
+	if (!iova || !rcb_size) {
+		dev_err(dev, "invalid RCB IOVA or size\n");
 		return -EINVAL;
 	}
-	/* alloc reserve iova for rcb */
-	ret = mpp_iommu_reserve_iova(dec->mpp.iommu_info, iova, rcb_size);
-	if (ret) {
-		dev_err(dev, "alloc rcb iova error.\n");
-		return ret;
-	}
-	/* get sram device node */
-	sram_np = of_parse_phandle(dev->of_node, "rockchip,sram", 0);
-	if (!sram_np) {
-		dev_err(dev, "could not find phandle sram\n");
-		return -ENODEV;
-	}
-	/* get sram start and size */
-	ret = of_address_to_resource(sram_np, 0, &sram_res);
-	of_node_put(sram_np);
-	if (ret) {
-		dev_err(dev, "find sram res error\n");
-		return ret;
-	}
-	/* check sram start and size is PAGE_SIZE align */
-	sram_start = round_up(sram_res.start, PAGE_SIZE);
-	sram_end = round_down(sram_res.start + resource_size(&sram_res), PAGE_SIZE);
-	if (sram_end <= sram_start) {
-		dev_err(dev, "no available sram, phy_start %pa, phy_end %pa\n",
-			&sram_start, &sram_end);
-		return -ENOMEM;
-	}
-	sram_size = sram_end - sram_start;
-	sram_size = rcb_size < sram_size ? rcb_size : sram_size;
-	/* iova map to sram */
-	domain = dec->mpp.iommu_info->domain;
-	ret = iommu_map(domain, iova, sram_start, sram_size, IOMMU_READ | IOMMU_WRITE);
-	if (ret) {
-		dev_err(dev, "sram iommu_map error.\n");
-		return ret;
-	}
-	/* alloc dma for the remaining buffer, sram + dma */
-	if (sram_size < rcb_size) {
-		struct page *page;
-		size_t page_size = PAGE_ALIGN(rcb_size - sram_size);
 
-		page = alloc_pages(GFP_KERNEL | __GFP_ZERO, get_order(page_size));
-		if (!page) {
-			dev_err(dev, "unable to allocate pages\n");
-			ret = -ENOMEM;
-			goto err_sram_map;
+	/* Boards can dedicate system SRAM to another device. */
+	if (of_property_present(dev->of_node, "rockchip,sram")) {
+		sram_np = of_parse_phandle(dev->of_node, "rockchip,sram", 0);
+		if (!sram_np) {
+			dev_err(dev, "invalid SRAM phandle\n");
+			return -EINVAL;
 		}
-		/* iova map to dma */
-		ret = iommu_map(domain, iova + sram_size, page_to_phys(page),
-				page_size, IOMMU_READ | IOMMU_WRITE);
-		if (ret) {
-			dev_err(dev, "page iommu_map error.\n");
-			__free_pages(page, get_order(page_size));
-			goto err_sram_map;
+		if (of_device_is_available(sram_np)) {
+			ret = of_address_to_resource(sram_np, 0, &sram_res);
+			of_node_put(sram_np);
+			if (ret) {
+				dev_err(dev, "could not obtain SRAM resource: %d\n", ret);
+				return ret;
+			}
+			sram_start = round_up(sram_res.start, PAGE_SIZE);
+			sram_end = round_down(sram_res.start +
+					      resource_size(&sram_res), PAGE_SIZE);
+			if (sram_end <= sram_start) {
+				dev_err(dev, "SRAM resource has no aligned pages\n");
+				return -EINVAL;
+			}
+			sram_size = min_t(resource_size_t, rcb_size,
+					  sram_end - sram_start);
+		} else {
+			of_node_put(sram_np);
 		}
-		dec->rcb_page = page;
 	}
+
+	dram_size = rcb_size - sram_size;
+	if (dram_size) {
+		page = alloc_pages(GFP_KERNEL | __GFP_ZERO, get_order(dram_size));
+		if (!page) {
+			dev_err(dev, "unable to allocate DRAM for RCB\n");
+			return -ENOMEM;
+		}
+	}
+
+	ret = mpp_iommu_reserve_iova(info, iova, rcb_size);
+	if (ret) {
+		dev_err(dev, "could not reserve RCB IOVA: %d\n", ret);
+		goto err_free_page;
+	}
+
+	if (sram_size) {
+		ret = iommu_map(domain, iova, sram_start, sram_size,
+				IOMMU_READ | IOMMU_WRITE);
+		if (ret) {
+			dev_err(dev, "could not map RCB SRAM: %d\n", ret);
+			goto err_free_page;
+		}
+	}
+	if (page) {
+		ret = iommu_map(domain, iova + sram_size, page_to_phys(page),
+				dram_size, IOMMU_READ | IOMMU_WRITE);
+		if (ret) {
+			dev_err(dev, "could not map RCB DRAM: %d\n", ret);
+			goto err_unmap_sram;
+		}
+	}
+
+	dec->rcb_page = page;
 	dec->sram_size = sram_size;
 	dec->rcb_size = rcb_size;
 	dec->rcb_iova = iova;
-	dev_info(dev, "sram_start %pa\n", &sram_start);
-	dev_info(dev, "rcb_iova %pad\n", &dec->rcb_iova);
-	dev_info(dev, "sram_size %u\n", dec->sram_size);
-	dev_info(dev, "rcb_size %u\n", dec->rcb_size);
+	dev_info(dev, "RCB IOVA %pad: SRAM %u bytes, DRAM %zu bytes\n",
+		 &dec->rcb_iova, sram_size, dram_size);
 
 	ret = of_property_read_u32(dev->of_node, "rockchip,rcb-min-width", &dec->rcb_min_width);
 	if (!ret && dec->rcb_min_width)
 		dev_info(dev, "min_width %u\n", dec->rcb_min_width);
 
-	/* if have, read rcb_info */
-	dec->rcb_info_count = device_property_count_u32(dev, "rockchip,rcb-info");
-	if (dec->rcb_info_count > 0 &&
-	    dec->rcb_info_count <= (sizeof(dec->rcb_infos) / sizeof(u32))) {
-		u32 i;
+	/* Link-mode code consumes register/size pairs only after validation. */
+	ret = device_property_count_u32(dev, "rockchip,rcb-info");
+	if (ret > 0 && !(ret & 1) && ret <= (int)ARRAY_SIZE(dec->rcb_infos)) {
+		unsigned int count = ret;
+		unsigned int i;
 
 		ret = device_property_read_u32_array(dev, "rockchip,rcb-info",
-						     dec->rcb_infos, dec->rcb_info_count);
+						     dec->rcb_infos, count);
 		if (!ret) {
-			dev_info(dev, "rcb_info_count %u\n", dec->rcb_info_count);
-			for (i = 0; i < dec->rcb_info_count; i += 2)
-				dev_info(dev, "[%u, %u]\n",
-					 dec->rcb_infos[i], dec->rcb_infos[i+1]);
+			dec->rcb_info_count = count;
+			for (i = 0; i < count; i += 2)
+				dev_dbg(dev, "[%u, %u]\n",
+					dec->rcb_infos[i], dec->rcb_infos[i + 1]);
+		} else {
+			dev_warn(dev, "could not read RCB register/size pairs: %d\n", ret);
 		}
+	} else if (ret > 0) {
+		dev_warn(dev, "invalid RCB register/size pair count: %d\n", ret);
 	}
 
 	return 0;
 
-err_sram_map:
-	iommu_unmap(domain, iova, sram_size);
+err_unmap_sram:
+	if (sram_size)
+		iommu_unmap(domain, iova, sram_size);
+err_free_page:
+	if (page)
+		__free_pages(page, get_order(dram_size));
 
 	return ret;
 }
@@ -2155,20 +2199,17 @@ static int rkvdec2_probe(struct platform_device *pdev)
 	return ret;
 }
 
-static int rkvdec2_free_rcbbuf(struct platform_device *pdev, struct rkvdec2_dev *dec)
+static int rkvdec2_free_rcbbuf(struct rkvdec2_dev *dec)
 {
 	struct iommu_domain *domain;
 
-	if (dec->rcb_page) {
-		size_t page_size = PAGE_ALIGN(dec->rcb_size - dec->sram_size);
-		int order = min(get_order(page_size), MAX_ORDER);
-
-		__free_pages(dec->rcb_page, order);
-	}
 	if (dec->rcb_iova) {
 		domain = dec->mpp.iommu_info->domain;
 		iommu_unmap(domain, dec->rcb_iova, dec->rcb_size);
 	}
+	if (dec->rcb_page)
+		__free_pages(dec->rcb_page,
+			     get_order(dec->rcb_size - dec->sram_size));
 
 	return 0;
 }
@@ -2189,7 +2230,7 @@ static int rkvdec2_remove(struct platform_device *pdev)
 			iounmap(dec->mmu_base);
 			dec->mmu_base = NULL;
 		}
-		rkvdec2_free_rcbbuf(pdev, dec);
+		rkvdec2_free_rcbbuf(dec);
 		mpp_dev_remove(mpp);
 		rkvdec2_procfs_remove(mpp);
 		rkvdec2_link_remove(mpp, dec->link_dec);

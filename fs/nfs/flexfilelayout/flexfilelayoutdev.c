@@ -181,7 +181,7 @@ out_scratch:
 out_err:
 	kfree(new_ds);
 
-	dprintk("%s ERROR: returning %d\n", __func__, ret);
+	pr_debug("%s ERROR: returning %d\n", __func__, ret);
 	return NULL;
 }
 

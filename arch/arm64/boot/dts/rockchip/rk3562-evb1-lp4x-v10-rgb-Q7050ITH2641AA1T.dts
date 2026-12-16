@@ -4,6 +4,8 @@
  *
  */
 
+#define RK3562_RGB_HAS_OUTPUT_PORT
+
 #include <dt-bindings/display/media-bus-format.h>
 #include "rk3562-evb1-lp4x-v10.dtsi"
 #include "rk3562-android.dtsi"

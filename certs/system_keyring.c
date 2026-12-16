@@ -33,7 +33,11 @@ extern __initconst const unsigned long system_certificate_list_size;
 extern __initconst const unsigned long module_cert_size;
 
 /**
- * restrict_link_to_builtin_trusted - Restrict keyring addition by built in CA
+ * restrict_link_by_builtin_trusted - Restrict keyring addition by built in CA
+ * @dest_keyring: destination keyring
+ * @type: type of the new key
+ * @payload: payload of the key being linked
+ * @restriction_key: key containing the applicable restriction
  *
  * Restrict the addition of keys into a keyring based on the key-to-be-added
  * being vouched for by a key in the built in system keyring.
@@ -51,6 +55,10 @@ int restrict_link_by_builtin_trusted(struct key *dest_keyring,
 /**
  * restrict_link_by_builtin_and_secondary_trusted - Restrict keyring
  *   addition by both builtin and secondary keyrings
+ * @dest_keyring: destination keyring
+ * @type: type of the new key
+ * @payload: payload of the key being linked
+ * @restrict_key: key containing the applicable restriction
  *
  * Restrict the addition of keys into a keyring based on the key-to-be-added
  * being vouched for by a key in either the built-in or the secondary system
@@ -76,6 +84,8 @@ int restrict_link_by_builtin_and_secondary_trusted(
 }
 
 /**
+ * get_builtin_and_secondary_restriction - allocate a keyring restriction
+ *
  * Allocate a struct key_restriction for the "builtin and secondary trust"
  * keyring. Only for use in system_trusted_keyring_init().
  */

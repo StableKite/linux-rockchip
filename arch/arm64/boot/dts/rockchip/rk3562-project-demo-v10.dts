@@ -4,6 +4,8 @@
  *
  */
 
+#define RK3562_LVDS_HAS_OUTPUT_PORT
+
 #include "rk3562-project-demo.dtsi"
 #include "rk3562-project-rk628-hdmi2csi.dtsi"
 #include "rk3562-android.dtsi"

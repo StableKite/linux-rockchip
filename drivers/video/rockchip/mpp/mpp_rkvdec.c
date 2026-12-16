@@ -873,6 +873,7 @@ static int rkvdec_3328_run(struct mpp_dev *mpp,
 	return 0;
 }
 
+#if defined(CONFIG_CPU_RV1126)
 static int rkvdec_1126_run(struct mpp_dev *mpp, struct mpp_task *mpp_task)
 {
 	struct rkvdec_task *task = to_rkvdec_task(mpp_task);
@@ -882,6 +883,7 @@ static int rkvdec_1126_run(struct mpp_dev *mpp, struct mpp_task *mpp_task)
 
 	return rkvdec_run(mpp, mpp_task);
 }
+#endif /* defined(CONFIG_CPU_RV1126) */
 
 static int rkvdec_px30_run(struct mpp_dev *mpp,
 		    struct mpp_task *mpp_task)
@@ -1183,12 +1185,14 @@ static int rkvdec_px30_init(struct mpp_dev *mpp)
 	return px30_workaround_combo_init(mpp);
 }
 
+#if defined(CONFIG_CPU_RK3036)
 static int rkvdec_3036_init(struct mpp_dev *mpp)
 {
 	rkvdec_init(mpp);
 	set_bit(mpp->var->device_type, &mpp->queue->dev_active_flags);
 	return 0;
 }
+#endif /* defined(CONFIG_CPU_RK3036) */
 
 static int rkvdec_3328_iommu_hdl(struct iommu_domain *iommu,
 				 struct device *iommu_dev,
@@ -1419,6 +1423,7 @@ static int rkvdec_3328_get_freq(struct mpp_dev *mpp,
 	return 0;
 }
 
+#if defined(CONFIG_CPU_RK3368)
 static int rkvdec_3368_set_grf(struct mpp_dev *mpp)
 {
 	struct rkvdec_dev *dec = to_rkvdec_dev(mpp);
@@ -1428,7 +1433,9 @@ static int rkvdec_3368_set_grf(struct mpp_dev *mpp)
 
 	return 0;
 }
+#endif /* defined(CONFIG_CPU_RK3368) */
 
+#if defined(CONFIG_CPU_RK3036)
 static int rkvdec_3036_set_grf(struct mpp_dev *mpp)
 {
 	int grf_changed;
@@ -1474,6 +1481,7 @@ static int rkvdec_3036_set_grf(struct mpp_dev *mpp)
 
 	return 0;
 }
+#endif /* defined(CONFIG_CPU_RK3036) */
 
 static int rkvdec_set_freq(struct mpp_dev *mpp,
 			   struct mpp_task *mpp_task)
@@ -1489,6 +1497,7 @@ static int rkvdec_set_freq(struct mpp_dev *mpp,
 	return 0;
 }
 
+#if defined(CONFIG_CPU_RK3368)
 static int rkvdec_3368_set_freq(struct mpp_dev *mpp, struct mpp_task *mpp_task)
 {
 	struct rkvdec_dev *dec = to_rkvdec_dev(mpp);
@@ -1507,6 +1516,7 @@ static int rkvdec_3368_set_freq(struct mpp_dev *mpp, struct mpp_task *mpp_task)
 
 	return 0;
 }
+#endif /* defined(CONFIG_CPU_RK3368) */
 
 static int rkvdec_3328_set_freq(struct mpp_dev *mpp,
 				struct mpp_task *mpp_task)
@@ -1650,6 +1660,7 @@ static struct mpp_hw_ops rkvdec_px30_hw_ops = {
 	.set_grf = px30_workaround_combo_switch_grf,
 };
 
+#if defined(CONFIG_CPU_RK3036)
 static struct mpp_hw_ops rkvdec_3036_hw_ops = {
 	.init = rkvdec_3036_init,
 	.clk_on = rkvdec_clk_on,
@@ -1660,6 +1671,7 @@ static struct mpp_hw_ops rkvdec_3036_hw_ops = {
 	.reset = rkvdec_reset,
 	.set_grf = rkvdec_3036_set_grf,
 };
+#endif /* defined(CONFIG_CPU_RK3036) */
 
 static struct mpp_hw_ops rkvdec_3399_hw_ops = {
 	.init = rkvdec_init,
@@ -1671,6 +1683,7 @@ static struct mpp_hw_ops rkvdec_3399_hw_ops = {
 	.reset = rkvdec_reset,
 };
 
+#if defined(CONFIG_CPU_RK3368)
 static struct mpp_hw_ops rkvdec_3368_hw_ops = {
 	.init = rkvdec_init,
 	.clk_on = rkvdec_clk_on,
@@ -1681,6 +1694,7 @@ static struct mpp_hw_ops rkvdec_3368_hw_ops = {
 	.reset = rkvdec_reset,
 	.set_grf = rkvdec_3368_set_grf,
 };
+#endif /* defined(CONFIG_CPU_RK3368) */
 
 static struct mpp_dev_ops rkvdec_v1_dev_ops = {
 	.alloc_task = rkvdec_alloc_task,
@@ -1734,6 +1748,7 @@ static struct mpp_dev_ops rkvdec_3399_dev_ops = {
 	.free_task = rkvdec_free_task,
 };
 
+#if defined(CONFIG_CPU_RV1126)
 static struct mpp_dev_ops rkvdec_1126_dev_ops = {
 	.alloc_task = rkvdec_alloc_task,
 	.run = rkvdec_1126_run,
@@ -1743,6 +1758,7 @@ static struct mpp_dev_ops rkvdec_1126_dev_ops = {
 	.result = rkvdec_result,
 	.free_task = rkvdec_free_task,
 };
+#endif /* defined(CONFIG_CPU_RV1126) */
 static const struct mpp_dev_var rk_hevcdec_data = {
 	.device_type = MPP_DEVICE_HEVC_DEC,
 	.hw_info = &rk_hevcdec_hw_info,
@@ -1751,6 +1767,7 @@ static const struct mpp_dev_var rk_hevcdec_data = {
 	.dev_ops = &rkvdec_v1_dev_ops,
 };
 
+#ifdef CONFIG_CPU_RK3036
 static const struct mpp_dev_var rk_hevcdec_3036_data = {
 	.device_type = MPP_DEVICE_HEVC_DEC,
 	.hw_info = &rk_hevcdec_hw_info,
@@ -1758,7 +1775,9 @@ static const struct mpp_dev_var rk_hevcdec_3036_data = {
 	.hw_ops = &rkvdec_3036_hw_ops,
 	.dev_ops = &rkvdec_v1_dev_ops,
 };
+#endif /* CONFIG_CPU_RK3036 */
 
+#ifdef CONFIG_CPU_RK3368
 static const struct mpp_dev_var rk_hevcdec_3368_data = {
 	.device_type = MPP_DEVICE_HEVC_DEC,
 	.hw_info = &rk_hevcdec_hw_info,
@@ -1766,6 +1785,7 @@ static const struct mpp_dev_var rk_hevcdec_3368_data = {
 	.hw_ops = &rkvdec_3368_hw_ops,
 	.dev_ops = &rkvdec_v1_dev_ops,
 };
+#endif /* CONFIG_CPU_RK3368 */
 
 static const struct mpp_dev_var rk_hevcdec_px30_data = {
 	.device_type = MPP_DEVICE_HEVC_DEC,
@@ -1799,6 +1819,7 @@ static const struct mpp_dev_var rkvdec_3328_data = {
 	.dev_ops = &rkvdec_3328_dev_ops,
 };
 
+#ifdef CONFIG_CPU_RV1126
 static const struct mpp_dev_var rkvdec_1126_data = {
 	.device_type = MPP_DEVICE_RKVDEC,
 	.hw_info = &rkvdec_v1_hw_info,
@@ -1806,6 +1827,7 @@ static const struct mpp_dev_var rkvdec_1126_data = {
 	.hw_ops = &rkvdec_v1_hw_ops,
 	.dev_ops = &rkvdec_1126_dev_ops,
 };
+#endif /* CONFIG_CPU_RV1126 */
 
 static const struct of_device_id mpp_rkvdec_dt_match[] = {
 	{

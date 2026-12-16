@@ -656,8 +656,6 @@
 	pmugrf: syscon@ff010000 {
 		compatible = "rockchip,px30-pmugrf", "syscon", "simple-mfd";
 		reg = <0x0 0xff010000 0x0 0x1000>;
-		#address-cells = <1>;
-		#size-cells = <1>;
 
 		pmu_io_domains: io-domains {
 			compatible = "rockchip,px30-pmu-io-voltage-domain";
@@ -769,7 +767,7 @@
 		status = "disabled";
 	};
 
-	rng: rng@ff0b0000 {
+	rng: rng@ff0b0400 {
 		compatible = "rockchip,cryptov2-rng";
 		reg = <0x0 0xff0b0400 0x0 0x80>;
 		clocks = <&cru SCLK_CRYPTO>, <&cru SCLK_CRYPTO_APK>,
@@ -801,8 +799,6 @@
 	grf: syscon@ff140000 {
 		compatible = "rockchip,px30-grf", "syscon", "simple-mfd";
 		reg = <0x0 0xff140000 0x0 0x1000>;
-		#address-cells = <1>;
-		#size-cells = <1>;
 
 		io_domains: io-domains {
 			compatible = "rockchip,px30-io-voltage-domain";
@@ -816,23 +812,33 @@
 			status = "disabled";
 
 			ports {
+#ifdef PX30_LVDS_HAS_OUTPUT_PORT
 				#address-cells = <1>;
 				#size-cells = <0>;
 
 				port@0 {
 					reg = <0>;
+#else
+				port {
+#endif
+#ifndef RK3326_DISPLAY_HAS_ONE_VOP
 					#address-cells = <1>;
 					#size-cells = <0>;
 
 					lvds_vopb_in: endpoint@0 {
 						reg = <0>;
+#else
+					lvds_vopb_in: endpoint {
+#endif
 						remote-endpoint = <&vopb_out_lvds>;
 					};
 
+#ifndef RK3326_DISPLAY_HAS_ONE_VOP
 					lvds_vopl_in: endpoint@1 {
 						reg = <1>;
 						remote-endpoint = <&vopl_out_lvds>;
 					};
+#endif
 				};
 			};
 		};
@@ -845,23 +851,33 @@
 			status = "disabled";
 
 			ports {
+#ifdef PX30_RGB_HAS_OUTPUT_PORT
 				#address-cells = <1>;
 				#size-cells = <0>;
 
 				port@0 {
 					reg = <0>;
+#else
+				port {
+#endif
+#ifndef RK3326_DISPLAY_HAS_ONE_VOP
 					#address-cells = <1>;
 					#size-cells = <0>;
 
 					rgb_in_vopb: endpoint@0 {
 						reg = <0>;
+#else
+					rgb_in_vopb: endpoint {
+#endif
 						remote-endpoint = <&vopb_out_rgb>;
 					};
 
+#ifndef RK3326_DISPLAY_HAS_ONE_VOP
 					rgb_in_vopl: endpoint@1 {
 						reg = <1>;
 						remote-endpoint = <&vopl_out_rgb>;
 					};
+#endif
 				};
 			};
 		};
@@ -870,8 +886,6 @@
 	core_grf: syscon@ff148000 {
 		compatible = "syscon", "simple-mfd";
 		reg = <0x0 0xff148000 0x0 0x1000>;
-		#address-cells = <1>;
-		#size-cells = <1>;
 
 		pvtm: pvtm {
 			compatible = "rockchip,px30-pvtm";
@@ -1464,9 +1478,9 @@
 		status = "disabled";
 	};
 
-	nfc: nand-controller@ff3b0000 {
+	nfc: nand-controller {
 		compatible = "rockchip,px30-nfc";
-		reg = <0x0 0xff3b0000 0x0 0x4000>;
+		rockchip,shared-nand-reg = <&nandc0>;
 		interrupts = <GIC_SPI 57 IRQ_TYPE_LEVEL_HIGH>;
 		clocks = <&cru HCLK_NANDC>, <&cru SCLK_NANDC>;
 		clock-names = "ahb", "nfc";
@@ -1731,11 +1745,15 @@
 
 			port@0 {
 				reg = <0>;
+#ifndef RK3326_DISPLAY_HAS_ONE_VOP
 				#address-cells = <1>;
 				#size-cells = <0>;
 
 				dsi_in_vopb: endpoint@0 {
 					reg = <0>;
+#else
+				dsi_in_vopb: endpoint {
+#endif
 					remote-endpoint = <&vopb_out_dsi>;
 				};
 
@@ -1743,6 +1761,11 @@
 					reg = <1>;
 					remote-endpoint = <&vopl_out_dsi>;
 				};
+			};
+
+			/* Board DTS or overlay connects the output. */
+			port@1 {
+				reg = <1>;
 			};
 		};
 	};

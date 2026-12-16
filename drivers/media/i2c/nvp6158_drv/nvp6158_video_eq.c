@@ -124,7 +124,6 @@ CABLE_DISTANCE nvp6158_get_eq_dist(video_equalizer_info_s *ps_eq_info)
 	video_input_hsync_accum Hsync_Accumulation;
 	video_input_sam_val SAM;
 	video_input_agc_val AGC;
-	NC_VD_AUTO_CABLE_DIST_STR Cable_Distance;
 	video_input_cable_dist sManualDistance;
 
 	unsigned char oDevAddr = 0x00;
@@ -139,8 +138,6 @@ CABLE_DISTANCE nvp6158_get_eq_dist(video_equalizer_info_s *ps_eq_info)
 	Hsync_Accumulation.devnum = oDevAddr;
 	AGC.ch = oChannel;
 	AGC.devnum = oDevAddr;
-	Cable_Distance.Ch = oChannel;
-	Cable_Distance.devnum = oDevAddr;
 	if(nvp6158_chip_id[oChannel/4]==NVP6158_R0_ID || nvp6158_chip_id[oChannel/4]==NVP6158C_R0_ID)
 	{
 		while(1)

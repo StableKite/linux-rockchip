@@ -785,6 +785,8 @@ void __init parse_early_param(void)
 	done = 1;
 }
 
+/* Architecture hooks with weak fallbacks are externally visible. */
+void __init arch_post_acpi_subsys_init(void);
 void __init __weak arch_post_acpi_subsys_init(void) { }
 
 void __init __weak smp_setup_processor_id(void)
@@ -797,6 +799,7 @@ void __init __weak thread_stack_cache_init(void)
 }
 #endif
 
+void __init poking_init(void);
 void __init __weak poking_init(void) { }
 
 void __init __weak pgtable_cache_init(void) { }

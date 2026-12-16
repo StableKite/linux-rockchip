@@ -1,0 +1,17 @@
+Rockchip RK3576 VOP-Lite
+
+The EBC timing controller and VOP-Lite are mutually exclusive modes of the
+same register bank and interrupt. In the shared-bank description the EBC
+node retains the physical register range and the VOP-Lite node references it.
+
+Required properties:
+- compatible: "rockchip,rk3576-vop-lit".
+- rockchip,ebc-controller: one phandle to the "rockchip,rk3576-ebc-tcon" node
+  with register range 0x27900000 through 0x27904fff. EBC must be disabled
+  whenever VOP-Lite is enabled. VOP-Lite uses only bytes 0 through 0x1ff.
+  The shared-bank description has no reg or reg-names on VOP-Lite.
+- interrupts, clocks, clock-names, power-domains, power-domain-names and
+  port: specify the interrupt, clock inputs, power domains and display graph.
+
+Legacy trees can use a direct reg for the 512-byte VOP-Lite range and an
+optional reg-names entry "regs". Such trees omit rockchip,ebc-controller.

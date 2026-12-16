@@ -273,6 +273,7 @@ struct rockchip_usb2phy_cfg {
  * @chg_work: charge detect kthread work.
  * @chg_worker: charge detect kthread worker.
  * @vbus: vbus regulator supply on few rockchip boards.
+ * @wakelock: wake lock held for the port state machine.
  * @sw: orientation switch, communicate with TCPM (Type-C Port Manager).
  * @port_cfg: port register configuration, assigned by driver data.
  * @event_nb: hold event notification callback.
@@ -326,7 +327,7 @@ struct rockchip_usb2phy_port {
  * @grf: General Register Files regmap.
  * @usbgrf: USB General Register Files regmap.
  * @usbctrl_grf: USB Controller General Register Files regmap.
- * *phy_base: the base address of USB PHY.
+ * @phy_base: the base address of USB PHY.
  * @phy_reset: phy reset control.
  * @clks: array of phy input clocks.
  * @clk480m: clock struct of phy output clk.
@@ -2803,6 +2804,7 @@ static int px30_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 	return 0;
 }
 
+#ifdef CONFIG_CPU_RK312X
 static int rk312x_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
 	int ret;
@@ -2814,7 +2816,9 @@ static int rk312x_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 
 	return 0;
 }
+#endif /* CONFIG_CPU_RK312X */
 
+#ifdef CONFIG_CPU_RK322X
 static int rk3228_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
 	int ret = 0;
@@ -2825,7 +2829,9 @@ static int rk3228_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 
 	return ret;
 }
+#endif /* CONFIG_CPU_RK322X */
 
+#ifdef CONFIG_CPU_RK3308
 static int rk3308_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
 	int ret;
@@ -2882,6 +2888,7 @@ static int rk3308_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 
 	return 0;
 }
+#endif /* CONFIG_CPU_RK3308 */
 
 static int rk3328_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
@@ -2910,6 +2917,7 @@ static int rk3328_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 	return 0;
 }
 
+#ifdef CONFIG_CPU_RK3366
 static int rk3366_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
 	unsigned int open_pre_emphasize = 0xffff851f;
@@ -2928,6 +2936,7 @@ static int rk3366_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 
 	return ret;
 }
+#endif /* CONFIG_CPU_RK3366 */
 
 static int rk3399_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
@@ -3000,6 +3009,7 @@ static int rk3399_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 	return ret;
 }
 
+#ifdef CONFIG_CPU_RK3506
 static int rk3506_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
 	int ret = 0;
@@ -3024,6 +3034,7 @@ static int rk3506_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 
 	return ret;
 }
+#endif /* CONFIG_CPU_RK3506 */
 
 static int rk3528_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
@@ -3050,6 +3061,7 @@ static int rk3528_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 	return ret;
 }
 
+#ifdef CONFIG_CPU_RK3538
 static int rk3538_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
 	int ret = 0;
@@ -3074,7 +3086,9 @@ static int rk3538_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 
 	return ret;
 }
+#endif /* CONFIG_CPU_RK3538 */
 
+#ifdef CONFIG_CPU_RK3562
 static int rk3562_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
 	int ret = 0;
@@ -3102,6 +3116,7 @@ static int rk3562_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 
 	return ret;
 }
+#endif /* CONFIG_CPU_RK3562 */
 
 static int rk3568_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
@@ -3139,6 +3154,7 @@ static int rk3568_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 	return ret;
 }
 
+#ifdef CONFIG_CPU_RV1103B
 static int rv1103b_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
 	/* Always enable pre-emphasis in SOF & EOP & chirp & non-chirp state */
@@ -3173,7 +3189,9 @@ static int rv1103b_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 
 	return 0;
 }
+#endif /* CONFIG_CPU_RV1103B */
 
+#ifdef CONFIG_CPU_RV1106
 static int rv1106_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
 	/* Always enable pre-emphasis in SOF & EOP & chirp & non-chirp state */
@@ -3208,6 +3226,7 @@ static int rv1106_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 
 	return 0;
 }
+#endif /* CONFIG_CPU_RV1106 */
 
 static int rockchip_usb2phy_vbus_det_control(struct rockchip_usb2phy *rphy,
 					     const struct usb2phy_reg *vbus_det_en,
@@ -3390,6 +3409,7 @@ static int rk3588_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 	return ret;
 }
 
+#ifdef CONFIG_CPU_RV1126B
 static int rv1126b_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
 	int ret = 0;
@@ -3423,6 +3443,7 @@ static int rv1126b_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 
 	return ret;
 }
+#endif /* CONFIG_CPU_RV1126B */
 
 #ifdef CONFIG_PM_SLEEP
 static int rockchip_usb2phy_pm_suspend(struct device *dev)
@@ -3754,6 +3775,7 @@ static const struct rockchip_usb2phy_cfg rk1808_phy_cfgs[] = {
 	{ /* sentinel */ }
 };
 
+#ifdef CONFIG_CPU_RK312X
 static const struct rockchip_usb2phy_cfg rk312x_phy_cfgs[] = {
 	{
 		.reg = 0x17c,
@@ -3805,7 +3827,9 @@ static const struct rockchip_usb2phy_cfg rk312x_phy_cfgs[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif /* CONFIG_CPU_RK312X */
 
+#ifdef CONFIG_CPU_RK322X
 static const struct rockchip_usb2phy_cfg rk3228_phy_cfgs[] = {
 	{
 		.reg = 0x760,
@@ -3875,7 +3899,9 @@ static const struct rockchip_usb2phy_cfg rk3228_phy_cfgs[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif /* CONFIG_CPU_RK322X */
 
+#ifdef CONFIG_CPU_RK3308
 static const struct rockchip_usb2phy_cfg rk3308_phy_cfgs[] = {
 	{
 		.reg = 0x100,
@@ -3929,6 +3955,7 @@ static const struct rockchip_usb2phy_cfg rk3308_phy_cfgs[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif /* CONFIG_CPU_RK3308 */
 
 static const struct rockchip_usb2phy_cfg rk3328_phy_cfgs[] = {
 	{
@@ -3986,6 +4013,7 @@ static const struct rockchip_usb2phy_cfg rk3328_phy_cfgs[] = {
 	{ /* sentinel */ }
 };
 
+#ifdef CONFIG_CPU_RK3366
 static const struct rockchip_usb2phy_cfg rk3366_phy_cfgs[] = {
 	{
 		.reg = 0x700,
@@ -4005,7 +4033,9 @@ static const struct rockchip_usb2phy_cfg rk3366_phy_cfgs[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif /* CONFIG_CPU_RK3366 */
 
+#ifdef CONFIG_CPU_RK3368
 static const struct rockchip_usb2phy_cfg rk3368_phy_cfgs[] = {
 	{
 		.reg = 0x700,
@@ -4055,6 +4085,7 @@ static const struct rockchip_usb2phy_cfg rk3368_phy_cfgs[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif /* CONFIG_CPU_RK3368 */
 
 static const struct rockchip_usb2phy_cfg rk3399_phy_cfgs[] = {
 	{
@@ -4162,6 +4193,7 @@ static const struct rockchip_usb2phy_cfg rk3399_phy_cfgs[] = {
 	{ /* sentinel */ }
 };
 
+#ifdef CONFIG_CPU_RK3506
 static const struct rockchip_usb2phy_cfg rk3506_phy_cfgs[] = {
 	{
 		.reg = 0xff2b0000,
@@ -4250,6 +4282,7 @@ static const struct rockchip_usb2phy_cfg rk3506_phy_cfgs[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif /* CONFIG_CPU_RK3506 */
 
 static const struct rockchip_usb2phy_cfg rk3528_phy_cfgs[] = {
 	{
@@ -4307,6 +4340,7 @@ static const struct rockchip_usb2phy_cfg rk3528_phy_cfgs[] = {
 	}
 };
 
+#ifdef CONFIG_CPU_RK3538
 static const struct rockchip_usb2phy_cfg rk3538_phy_cfgs[] = {
 	{
 		.reg = 0xfdba0000,
@@ -4362,7 +4396,9 @@ static const struct rockchip_usb2phy_cfg rk3538_phy_cfgs[] = {
 		},
 	}
 };
+#endif /* CONFIG_CPU_RK3538 */
 
+#ifdef CONFIG_CPU_RK3562
 static const struct rockchip_usb2phy_cfg rk3562_phy_cfgs[] = {
 	{
 		.reg = 0xff740000,
@@ -4421,6 +4457,7 @@ static const struct rockchip_usb2phy_cfg rk3562_phy_cfgs[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif /* CONFIG_CPU_RK3562 */
 
 static const struct rockchip_usb2phy_cfg rk3568_phy_cfgs[] = {
 	{
@@ -4779,6 +4816,7 @@ static const struct rockchip_usb2phy_cfg rk3588_phy_cfgs[] = {
 	{ /* sentinel */ }
 };
 
+#ifdef CONFIG_CPU_RV1103B
 static const struct rockchip_usb2phy_cfg rv1103b_phy_cfgs[] = {
 	{
 		.reg = 0x20e10000,
@@ -4824,7 +4862,9 @@ static const struct rockchip_usb2phy_cfg rv1103b_phy_cfgs[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif /* CONFIG_CPU_RV1103B */
 
+#ifdef CONFIG_CPU_RV1106
 static const struct rockchip_usb2phy_cfg rv1106_phy_cfgs[] = {
 	{
 		.reg = 0xff3e0000,
@@ -4870,7 +4910,9 @@ static const struct rockchip_usb2phy_cfg rv1106_phy_cfgs[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif /* CONFIG_CPU_RV1106 */
 
+#ifdef CONFIG_CPU_RV1108
 static const struct rockchip_usb2phy_cfg rv1108_phy_cfgs[] = {
 	{
 		.reg = 0x100,
@@ -4912,7 +4954,9 @@ static const struct rockchip_usb2phy_cfg rv1108_phy_cfgs[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif /* CONFIG_CPU_RV1108 */
 
+#ifdef CONFIG_CPU_RV1126B
 static const struct rockchip_usb2phy_cfg rv1126b_phy_cfgs[] = {
 	{
 		.reg = 0x21400000,
@@ -4973,6 +5017,7 @@ static const struct rockchip_usb2phy_cfg rv1126b_phy_cfgs[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif /* CONFIG_CPU_RV1126B */
 
 static const struct of_device_id rockchip_usb2phy_dt_match[] = {
 #ifdef CONFIG_CPU_PX30

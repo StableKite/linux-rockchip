@@ -6,7 +6,11 @@
 
 /dts-v1/;
 
+#define RK3576_RGB_HAS_OUTPUT_PORT
+
+#define RK3576_EDP_SINGLE_INPUT
 #include "rk3576.dtsi"
+#undef RK3576_EDP_SINGLE_INPUT
 #include "rk3576-evb2.dtsi"
 #include "rk3576-evb2-rk628-bt1120-to-hdmi.dtsi"
 #include "rk3576-evb2-rk628-hdmi2csi.dtsi"

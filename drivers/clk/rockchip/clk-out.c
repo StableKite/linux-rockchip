@@ -12,12 +12,48 @@
 
 static DEFINE_SPINLOCK(clk_out_lock);
 
+static int rockchip_clk_out_reg(struct platform_device *pdev, u32 *shift,
+			       struct resource *reg)
+{
+	struct device_node *node = pdev->dev.of_node;
+	struct device_node *parent;
+	struct resource *resource;
+	int ret;
+
+	if (!of_device_is_compatible(node, "rockchip,clk-out-bit")) {
+		ret = device_property_read_u32(&pdev->dev, "rockchip,bit-shift", shift);
+		if (ret)
+			return ret;
+
+		resource = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+		if (!resource)
+			return -ENOMEM;
+		*reg = *resource;
+		return 0;
+	}
+
+	if (of_property_read_u32(node, "reg", shift) || *shift >= 16)
+		return -EINVAL;
+
+	parent = of_get_parent(node);
+	if (!of_device_is_compatible(parent, "rockchip,clk-out-register")) {
+		of_node_put(parent);
+		return -EINVAL;
+	}
+	ret = of_address_to_resource(parent, 0, reg);
+	of_node_put(parent);
+	if (!ret && resource_size(reg) != sizeof(u32))
+		return -EINVAL;
+
+	return ret;
+}
+
 static int rockchip_clk_out_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 	struct device_node *node = pdev->dev.of_node;
 	struct clk_hw *hw;
-	struct resource *res;
+	struct resource res;
 	const char *clk_name = node->name;
 	const char *parent_name;
 	void __iomem *reg;
@@ -29,7 +65,7 @@ static int rockchip_clk_out_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
-	ret = device_property_read_u32(dev, "rockchip,bit-shift", &shift);
+	ret = rockchip_clk_out_reg(pdev, &shift, &res);
 	if (ret)
 		return ret;
 
@@ -40,11 +76,7 @@ static int rockchip_clk_out_probe(struct platform_device *pdev)
 	if (ret != 1)
 		return -EINVAL;
 
-	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-	if (!res)
-		return -ENOMEM;
-
-	reg = devm_ioremap(dev, res->start, resource_size(res));
+	reg = devm_ioremap(dev, res.start, resource_size(&res));
 	if (!reg)
 		return -ENOMEM;
 
@@ -53,12 +85,17 @@ static int rockchip_clk_out_probe(struct platform_device *pdev)
 	hw = clk_hw_register_gate(dev, clk_name, parent_name, CLK_SET_RATE_PARENT,
 				  reg, shift, clk_gate_flags, &clk_out_lock);
 	if (IS_ERR(hw)) {
-		ret = -EINVAL;
+		ret = PTR_ERR(hw);
 		goto err_disable_pm_runtime;
 	}
 
-	of_clk_add_hw_provider(node, of_clk_hw_simple_get, hw);
+	ret = of_clk_add_hw_provider(node, of_clk_hw_simple_get, hw);
+	if (ret) {
+		clk_hw_unregister_gate(hw);
+		goto err_disable_pm_runtime;
+	}
 
+	platform_set_drvdata(pdev, hw);
 	return 0;
 
 err_disable_pm_runtime:
@@ -72,6 +109,7 @@ static int rockchip_clk_out_remove(struct platform_device *pdev)
 	struct device_node *node = pdev->dev.of_node;
 
 	of_clk_del_provider(node);
+	clk_hw_unregister_gate(platform_get_drvdata(pdev));
 	pm_runtime_disable(&pdev->dev);
 
 	return 0;
@@ -79,6 +117,7 @@ static int rockchip_clk_out_remove(struct platform_device *pdev)
 
 static const struct of_device_id rockchip_clk_out_match[] = {
 	{ .compatible = "rockchip,clk-out", },
+	{ .compatible = "rockchip,clk-out-bit", },
 	{},
 };
 

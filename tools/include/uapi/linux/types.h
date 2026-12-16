@@ -4,6 +4,12 @@
 
 #include <asm-generic/int-ll64.h>
 
+/* Shared guard: tools and tools/uapi headers may be included together. */
+#if defined(__SIZEOF_INT128__) && !defined(__TOOLS_U128_TYPE_DEFINED)
+#define __TOOLS_U128_TYPE_DEFINED
+typedef unsigned __int128 __u128;
+#endif
+
 /* copied from linux:include/uapi/linux/types.h */
 #define __bitwise
 typedef __u16 __bitwise __le16;

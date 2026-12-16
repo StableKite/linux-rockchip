@@ -515,7 +515,9 @@ BCMFASTPATH(pktsegcnt)(osl_t *osh, void *p)
 
 #ifdef DONGLEBUILD
 /**
- * Takes in a lbuf/lfrag and no of bytes to be trimmed from tail.
+ * DOC: pktfrag_trim_tailbytes
+ *
+ * Trim bytes from the tail of a packet or packet fragment.
  * trim bytes  could be spread out in below 3 formats
  *     1. entirely in dongle
  *     2. entirely in host
@@ -4140,13 +4142,14 @@ bcm_next_tlv(const bcm_tlv_t *elt, uint *buflen)
 }
 
 /**
+ * bcm_tlv_buffer_advance_to - Advance a TLV buffer to a given element.
+ * @elt: Pointer to a TLV element in the buffer.
+ * @buffer: Pointer to the buffer cursor.
+ * @buflen: Pointer to the remaining buffer length in bytes.
+ *
  * Advance a const tlv buffer pointer and length up to the given tlv element pointer
  * 'elt'.  The function checks that elt is a valid tlv; the elt pointer and data
  * are all in the range of the buffer/length.
- *
- * @param elt      pointer to a valid bcm_tlv_t in the buffer
- * @param buffer   pointer to a tlv buffer
- * @param buflen   length of the buffer in bytes
  *
  * On return, if elt is not a tlv in the buffer bounds, the *buffer parameter
  * will be set to NULL and *buflen parameter will be set to zero.  Otherwise,
@@ -4201,14 +4204,15 @@ bcm_tlv_buffer_advance_to(const bcm_tlv_t *elt, const uint8 **buffer, uint *bufl
 }
 
 /**
+ * bcm_tlv_buffer_advance_past - Advance a TLV buffer past a given element.
+ * @elt: Pointer to a TLV element in the buffer.
+ * @buffer: Pointer to the buffer cursor.
+ * @buflen: Pointer to the remaining buffer length in bytes.
+ *
  * Advance a const tlv buffer pointer and length past the given tlv element pointer
  * 'elt'.  The function checks that elt is a valid tlv; the elt pointer and data
  * are all in the range of the buffer/length.  The function also checks that the
  * remaining buffer starts with a valid tlv.
- *
- * @param elt      pointer to a valid bcm_tlv_t in the buffer
- * @param buffer   pointer to a tlv buffer
- * @param buflen   length of the buffer in bytes
  *
  * On return, if elt is not a tlv in the buffer bounds, or the remaining buffer
  * following the elt does not begin with a tlv in the buffer bounds, the *buffer
@@ -4462,15 +4466,16 @@ bcm_parse_ordered_tlvs(const  void *buf, uint buflen, uint key)
 }
 
 /**
+ * bcm_tlv_sub_buffer - Get a sub-buffer of a TLV value.
+ * @elt: Pointer to a valid BCM TLV element.
+ * @body_offset: Byte offset in the element value.
+ * @buffer: Output pointer to the start of the sub-buffer.
+ * @buflen: Output length of the sub-buffer in bytes.
+ *
  * Return a const tlv buffer pointer and length representing the sub-buffer contained
  * inside the given 'elt' starting at the given 'body_offset'.
  * The function assumes that elt is a valid tlv; the elt pointer and data
  * are all in the range of its parent buffer/length.
- *
- * @param elt         pointer to a valid bcm_tlv_t
- * @param body_offset offset into the data body of elt
- * @param buffer      on return, pointer to an offset in elt
- * @param buflen      on return, length of the buffer to the end of elt
  *
  * On return, if body_offset is not less than the elt's body length, the *buffer parameter
  * will be set to NULL and *buflen parameter will be set to zero.  Otherwise,
@@ -6125,8 +6130,14 @@ varbuf_append(varbuf_t *b, const char *fmt, ...)
 
 #if defined(BCMDRIVER)
 /**
- * Create variable table from memory.
- * Return 0 on success, nonzero on error.
+ * initvars_table - Copy a variable table from memory.
+ * @osh: OS handle for memory allocation.
+ * @start: First byte of the input buffer.
+ * @end: Exclusive end of the input buffer.
+ * @vars: Output pointer to the allocated table.
+ * @count: Output table length in bytes.
+ *
+ * Return: 0 on success, nonzero on error.
  */
 int
 initvars_table(osl_t *osh, char *start, char *end, char **vars,
@@ -6242,12 +6253,11 @@ uint32 g_dbg_seq_pkt[DBG_SEQ_SEQ_LOG_MAX] = {0};
 uint32 g_dbg_seq_pkt_prev_free[DBG_SEQ_SEQ_LOG_MAX] = {0};
 
 /**
- * @brief Function to log the sequence numbers in a compreesed or uncompressed format.
- *
- * @param[in] id    Debug module ID. Refer to dbg_seq_log_id_t for possible values.
- * @param[in] seq   Sequence number to log
- * @param[in] arg1  User specific argument 1 to log
- * @param[in] arg2  User specific argument 2 to log
+ * dbg_seq_log_seq - Log a sequence number in compressed or uncompressed form.
+ * @id: Debug module ID from dbg_seq_log_id_t.
+ * @seq: Sequence number to log.
+ * @arg1: First caller-supplied argument to log.
+ * @arg2: Second caller-supplied argument to log.
  */
 void dbg_seq_log_seq(dbg_seq_log_id_t id, uint16 seq, void *arg1, void *arg2)
 {
@@ -6395,11 +6405,9 @@ bcm_mwbmap_total_pktid(struct bcm_mwbmap * mwbmap_hdl)
 #endif /* DBG_PKTID_POOLPKT_PROCESS */
 
 /**
- * @brief Divide the uint64 dividend 'q' by 1,000
+ * DOC: div_1K
  *
- * @param[in] dividend
- *
- * @return    quotient
+ * Divide the 64-bit dividend @q by 1,000.
  */
 uint64
 BCMPOSTTRAPFASTPATH(div_1K)(uint64 q)
@@ -6444,11 +6452,9 @@ BCMPOSTTRAPFASTPATH(div_1K)(uint64 q)
 }
 
 /**
- * @brief Divide the uint64 dividend 'q' by 1,000,000
+ * DOC: div_1M
  *
- * @param[in] dividend
- *
- * @return    quotient
+ * Divide the 64-bit dividend @q by 1,000,000.
  */
 uint64
 BCMPOSTTRAPFASTPATH(div_1M)(uint64 q)

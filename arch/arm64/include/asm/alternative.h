@@ -23,6 +23,9 @@ typedef void (*alternative_cb_t)(struct alt_instr *alt,
 
 void __init apply_boot_alternatives(void);
 void __init apply_alternatives_all(void);
+void apply_alternatives_vdso(void);
+void alt_cb_patch_nops(struct alt_instr *alt, __le32 *origptr,
+		       __le32 *updptr, int nr_inst);
 bool alternative_is_applied(u16 cpufeature);
 
 #ifdef CONFIG_MODULES

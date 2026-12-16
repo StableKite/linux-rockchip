@@ -20,6 +20,9 @@
 #include <asm/tlbflush.h>
 #include <asm/unistd.h>
 
+/* Called by the AArch32 syscall fallback in arch/arm64/kernel/syscall.c. */
+long compat_arm_syscall(struct pt_regs *regs, int scno);
+
 static long
 __do_compat_cache_op(unsigned long start, unsigned long end)
 {

@@ -264,7 +264,6 @@ static struct xz3216_board *xz3216_parse_dt(struct xz3216 *xz3216)
 	struct xz3216_board *pdata;
 	struct device_node *regs;
 	struct device_node *xz3216_np;
-	int count;
 
 	xz3216_np = of_node_get(xz3216->dev->of_node);
 	if (!xz3216_np) {
@@ -274,7 +273,7 @@ static struct xz3216_board *xz3216_parse_dt(struct xz3216 *xz3216)
 	regs = of_find_node_by_name(xz3216_np, "regulators");
 	if (!regs)
 		return NULL;
-	count = of_regulator_match(xz3216->dev, regs, xz3216_reg_matches,
+	of_regulator_match(xz3216->dev, regs, xz3216_reg_matches,
 				   XZ3216_NUM_REGULATORS);
 	of_node_put(regs);
 	pdata = devm_kzalloc(xz3216->dev, sizeof(*pdata), GFP_KERNEL);

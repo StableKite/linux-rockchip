@@ -179,7 +179,7 @@
 		pinctrl-0 = <&serdes_reset_ser0_gpio &serdes_enable_ser0_gpio
 			     &serdes_irq_ser0_gpio>;
 
-		serdes_panel: serdes-panel {
+		serdes_panel: serdes-panel@0 {
 			compatible = "rockchip,serdes-panel";
 			reg = <0>;
 			status = "okay";
@@ -225,7 +225,7 @@
 		pinctrl-0 = <&serdes_reset_ser1_gpio &serdes_enable_ser1_gpio
 			     &serdes_irq_ser1_gpio>;
 
-		serdes_panel1: serdes-panel {
+		serdes_panel1: serdes-panel@0 {
 			compatible = "rockchip,serdes-panel";
 			reg = <0>;
 			status = "okay";

@@ -291,6 +291,10 @@ ftrace_graph_get_ret_stack(struct task_struct *task, int idx)
 /**
  * ftrace_graph_ret_addr - convert a potentially modified stack return address
  *			   to its original value
+ * @task: task whose function graph return stack is inspected
+ * @idx: unwinder state index initialized to zero
+ * @ret: observed return address to translate
+ * @retp: pointer to the return address on the stack
  *
  * This function can be called by stack unwinding code to convert a found stack
  * return address ('ret') to its original value, in case the function graph

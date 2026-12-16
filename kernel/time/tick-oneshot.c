@@ -18,7 +18,9 @@
 #include "tick-internal.h"
 
 /**
- * tick_program_event
+ * tick_program_event - program the next per-CPU clock event
+ * @expires: time at which the next event should fire
+ * @force: force programming even when the event is in the past
  */
 int tick_program_event(ktime_t expires, int force)
 {
@@ -57,6 +59,9 @@ void tick_resume_oneshot(void)
 
 /**
  * tick_setup_oneshot - setup the event device for oneshot mode (hres or nohz)
+ * @newdev: clock event device to configure
+ * @handler: event callback for one-shot operation
+ * @next_event: first expiry time
  */
 void tick_setup_oneshot(struct clock_event_device *newdev,
 			void (*handler)(struct clock_event_device *),
@@ -69,6 +74,7 @@ void tick_setup_oneshot(struct clock_event_device *newdev,
 
 /**
  * tick_switch_to_oneshot - switch to oneshot mode
+ * @handler: callback handling one-shot events
  */
 int tick_switch_to_oneshot(void (*handler)(struct clock_event_device *))
 {
@@ -99,7 +105,7 @@ int tick_switch_to_oneshot(void (*handler)(struct clock_event_device *))
 }
 
 /**
- * tick_check_oneshot_mode - check whether the system is in oneshot mode
+ * tick_oneshot_mode_active - check whether the system is in oneshot mode
  *
  * returns 1 when either nohz or highres are enabled. otherwise 0.
  */

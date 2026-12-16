@@ -42,8 +42,6 @@
 #define PINCTRL_STATE_SUSPEND   "pmx_ts_suspend"
 
 static int goodix_ts_remove(struct platform_device *pdev);
-int goodix_start_later_init(struct goodix_ts_core *ts_core);
-void goodix_ts_dev_release(void);
 
 struct goodix_module goodix_modules;
 
@@ -55,6 +53,7 @@ int core_module_prob_sate = CORE_MODULE_UNPROBED;
 
 /**
  * __do_register_ext_module - register external module
+ * @work: registration work item for the extension module
  * to register into touch core modules structure
  */
 static void  __do_register_ext_module(struct work_struct *work)
@@ -899,7 +898,7 @@ static void goodix_ts_sysfs_exit(struct goodix_ts_core *core_data)
 /* event notifier */
 static BLOCKING_NOTIFIER_HEAD(ts_notifier_list);
 /**
- * goodix_ts_register_client - register a client notifier
+ * goodix_ts_register_notifier - register a client notifier
  * @nb: notifier block to callback on events
  *  see enum ts_notify_event in goodix_ts_core.h
  */
@@ -910,7 +909,7 @@ int goodix_ts_register_notifier(struct notifier_block *nb)
 EXPORT_SYMBOL(goodix_ts_register_notifier);
 
 /**
- * goodix_ts_unregister_client - unregister a client notifier
+ * goodix_ts_unregister_notifier - unregister a client notifier
  * @nb: notifier block to callback on events
  *	see enum ts_notify_event in goodix_ts_core.h
  */
@@ -921,7 +920,9 @@ int goodix_ts_unregister_notifier(struct notifier_block *nb)
 EXPORT_SYMBOL(goodix_ts_unregister_notifier);
 
 /**
- * fb_notifier_call_chain - notify clients of fb_events
+ * goodix_ts_blocking_notify - notify clients of a touchscreen event
+ * @evt: touchscreen event code
+ * @v: event-specific payload
  *	see enum ts_notify_event in goodix_ts_core.h
  */
 int goodix_ts_blocking_notify(enum ts_notify_event evt, void *v)
@@ -1011,11 +1012,12 @@ static void goodix_ts_report_finger(struct input_dev *dev,
 
 /**
  * goodix_ts_threadirq_func - Bottom half of interrupt
+ * @irq: interrupt number
+ * @data: touchscreen core data
  * This functions is excuted in thread context,
  * sleep in this function is permit.
  *
- * @core_data: pointer to touch core data
- * return: 0 ok, <0 failed
+ * Return: IRQ_HANDLED.
  */
 static irqreturn_t goodix_ts_threadirq_func(int irq, void *data)
 {
@@ -1064,7 +1066,7 @@ static irqreturn_t goodix_ts_threadirq_func(int irq, void *data)
 }
 
 /**
- * goodix_ts_init_irq - Requset interrput line from system
+ * goodix_ts_irq_setup - request the interrupt line
  * @core_data: pointer to touch core data
  * return: 0 ok, <0 failed
  */
@@ -1097,7 +1099,7 @@ int goodix_ts_irq_setup(struct goodix_ts_core *core_data)
 /**
  * goodix_ts_irq_enable - Enable/Disable a irq
  * @core_data: pointer to touch core data
- * enable: enable or disable irq
+ * @enable: true to enable the IRQ
  * return: 0 ok, <0 failed
  */
 int goodix_ts_irq_enable(struct goodix_ts_core *core_data,
@@ -1304,7 +1306,9 @@ static int goodix_ts_gpio_setup(struct goodix_ts_core *core_data)
 }
 
 /**
- * goodix_input_set_params - set input parameters
+ * goodix_ts_set_input_params - set input parameters
+ * @input_dev: input device to configure
+ * @ts_bdata: touchscreen board configuration
  */
 static void goodix_ts_set_input_params(struct input_dev *input_dev,
 		struct goodix_ts_board_data *ts_bdata)
@@ -1433,14 +1437,14 @@ static int goodix_ts_pen_dev_config(struct goodix_ts_core *core_data)
 	return 0;
 }
 
-void goodix_ts_input_dev_remove(struct goodix_ts_core *core_data)
+static void goodix_ts_input_dev_remove(struct goodix_ts_core *core_data)
 {
 	input_unregister_device(core_data->input_dev);
 	input_free_device(core_data->input_dev);
 	core_data->input_dev = NULL;
 }
 
-void goodix_ts_pen_dev_remove(struct goodix_ts_core *core_data)
+static void goodix_ts_pen_dev_remove(struct goodix_ts_core *core_data)
 {
 	input_unregister_device(core_data->pen_dev);
 	input_free_device(core_data->pen_dev);
@@ -1449,6 +1453,7 @@ void goodix_ts_pen_dev_remove(struct goodix_ts_core *core_data)
 
 /**
  * goodix_ts_esd_work - check hardware status and recovery
+ * @work: delayed work item for ESD recovery
  *  the hardware if needed.
  */
 static void goodix_ts_esd_work(struct work_struct *work)
@@ -1493,6 +1498,7 @@ static void goodix_ts_esd_work(struct work_struct *work)
 
 /**
  * goodix_ts_esd_on - turn on esd protection
+ * @core: touchscreen core data
  */
 static void goodix_ts_esd_on(struct goodix_ts_core *core)
 {
@@ -1510,6 +1516,7 @@ static void goodix_ts_esd_on(struct goodix_ts_core *core)
 
 /**
  * goodix_ts_esd_off - turn off esd protection
+ * @core: touchscreen core data
  */
 static void goodix_ts_esd_off(struct goodix_ts_core *core)
 {
@@ -1523,6 +1530,9 @@ static void goodix_ts_esd_off(struct goodix_ts_core *core)
 
 /**
  * goodix_esd_notifier_callback - notification callback
+ * @nb: ESD notifier block
+ * @action: touchscreen event code
+ * @data: event-specific payload
  *  under certain condition, we need to turn off/on the esd
  *  protector, we use kernel notify call chain to achieve this.
  *
@@ -1557,6 +1567,7 @@ static int goodix_esd_notifier_callback(struct notifier_block *nb,
 
 /**
  * goodix_ts_esd_init - initialize esd protection
+ * @core: touchscreen core data
  */
 int goodix_ts_esd_init(struct goodix_ts_core *core)
 {
@@ -1608,6 +1619,7 @@ static void goodix_ts_release_connects(struct goodix_ts_core *core_data)
 
 /**
  * goodix_ts_suspend - Touchscreen suspend function
+ * @core_data: touchscreen core data
  * Called by PM/FB/EARLYSUSPEN module to put the device to  sleep
  */
 static int goodix_ts_suspend(struct goodix_ts_core *core_data)
@@ -1688,6 +1700,7 @@ out:
 
 /**
  * goodix_ts_resume - Touchscreen resume function
+ * @core_data: touchscreen core data
  * Called by PM/FB/EARLYSUSPEN module to wakeup device
  */
 static int goodix_ts_resume(struct goodix_ts_core *core_data)
@@ -1768,6 +1781,9 @@ out:
 #ifdef CONFIG_FB
 /**
  * goodix_ts_fb_notifier_callback - Framebuffer notifier callback
+ * @self: framebuffer notifier block
+ * @event: framebuffer event code
+ * @data: framebuffer event payload
  * Called by kernel during framebuffer blanck/unblank phrase
  */
 int goodix_ts_fb_notifier_callback(struct notifier_block *self,
@@ -1794,6 +1810,7 @@ int goodix_ts_fb_notifier_callback(struct notifier_block *self,
 #ifdef CONFIG_HAS_EARLYSUSPEND
 /**
  * goodix_ts_earlysuspend - Early suspend function
+ * @h: early-suspend registration for the touchscreen
  * Called by kernel during system suspend phrase
  */
 static void goodix_ts_earlysuspend(struct early_suspend *h)
@@ -1806,6 +1823,7 @@ static void goodix_ts_earlysuspend(struct early_suspend *h)
 }
 /**
  * goodix_ts_lateresume - Late resume function
+ * @h: early-suspend registration for the touchscreen
  * Called by kernel during system wakeup
  */
 static void goodix_ts_lateresume(struct early_suspend *h)
@@ -1822,6 +1840,7 @@ static void goodix_ts_lateresume(struct early_suspend *h)
 #if !defined(CONFIG_FB) && !defined(CONFIG_HAS_EARLYSUSPEND)
 /**
  * goodix_ts_pm_suspend - PM suspend function
+ * @dev: touchscreen platform device
  * Called by kernel during system suspend phrase
  */
 static int goodix_ts_pm_suspend(struct device *dev)
@@ -1833,6 +1852,7 @@ static int goodix_ts_pm_suspend(struct device *dev)
 }
 /**
  * goodix_ts_pm_resume - PM resume function
+ * @dev: touchscreen platform device
  * Called by kernel during system wakeup
  */
 static int goodix_ts_pm_resume(struct device *dev)
@@ -1847,6 +1867,9 @@ static int goodix_ts_pm_resume(struct device *dev)
 
 /**
  * goodix_generic_noti_callback - generic notifier callback
+ * @self: touchscreen notifier block
+ * @action: touchscreen event code
+ * @data: event-specific payload
  *  for goodix touch notification event.
  */
 static int goodix_generic_noti_callback(struct notifier_block *self,
@@ -1937,6 +1960,7 @@ err_finger:
 
 /**
  * goodix_ts_probe - called by kernel when a Goodix touch
+ * @pdev: touchscreen platform device
  *  platform driver is added.
  */
 static int goodix_ts_probe(struct platform_device *pdev)

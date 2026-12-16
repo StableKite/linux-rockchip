@@ -444,7 +444,7 @@ int vgic_lazy_init(struct kvm *kvm)
 
 /* RESOURCE MAPPING */
 
-/**
+/*
  * Map the MMIO regions depending on the VGIC model exposed to the guest
  * called on the first VCPU run.
  * Also map the virtual CPU interface into the VM.

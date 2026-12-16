@@ -104,6 +104,10 @@ extern int dhd_sync_with_dongle(dhd_pub_t *dhdp);
 extern int dhd_prot_init(dhd_pub_t *dhd);
 
 /* Stop protocol: sync w/dongle state. */
+void dhd_prot_clean_flow_ring(dhd_pub_t *dhd, void *msgbuf_flow_info);
+void dhd_msgbuf_delay_post_ts_bufs(dhd_pub_t *dhd);
+void dhd_prot_clearcounts(dhd_pub_t *dhd);
+
 extern void dhd_prot_stop(dhd_pub_t *dhdp);
 
 /* Add any protocol-specific data header.

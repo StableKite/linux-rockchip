@@ -6,6 +6,7 @@
 #include <linux/fs.h>
 #include <linux/slab.h>
 #include <linux/prefetch.h>
+#include "internal.h"
 #include "mount.h"
 
 struct prepend_buffer {

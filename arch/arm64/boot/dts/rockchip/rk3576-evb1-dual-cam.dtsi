@@ -28,11 +28,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csi_dphy_output: endpoint@0 {
-				reg = <0>;
+			csi_dphy_output: endpoint {
 				remote-endpoint = <&mipi1_csi2_input>;
 			};
 		};
@@ -146,11 +143,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi1_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi1_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in>;
 			};
 		};

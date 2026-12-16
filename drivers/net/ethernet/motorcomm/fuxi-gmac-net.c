@@ -1089,8 +1089,6 @@ static int fxgmac_disable_pci_msix_config(struct pci_dev *pdev)
     return ret;
 }
 
-extern int fxgmac_dismiss_all_int(struct fxgmac_pdata *pdata);
-
 int fxgmac_start(struct fxgmac_pdata *pdata)
 {
     struct fxgmac_hw_ops *hw_ops = &pdata->hw_ops;
@@ -1897,12 +1895,13 @@ static int fxgmac_tx_poll(struct fxgmac_channel *channel)
     int processed = 0;
     unsigned int cur;
 
-    static int fxgmac_restart_need = 0;
-    static u32 change_cnt = 0;
+#if FXGMAC_TRIGGER_TX_HANG
+    static int fxgmac_restart_need;
+#endif
+#if FXGMAC_TRIGGER_TX_HANG || FXGMAC_TX_HANG_TIMER_EN
+    static u32 change_cnt;
     static u32 reg_cur_pre = 0xffffffff;
-
-#if FXGMAC_TX_HANG_TIMER_EN
-    static u32 reg_cur = 0;
+    static u32 reg_cur;
 #endif
 
     desc_ops = &pdata->desc_ops;
@@ -2001,9 +2000,13 @@ static int fxgmac_tx_poll(struct fxgmac_channel *channel)
             break;
         }
 
-        reg_cur_pre = 0xffffffff;
+#if FXGMAC_TRIGGER_TX_HANG
         fxgmac_restart_need = 0;
+#endif
+#if FXGMAC_TRIGGER_TX_HANG || FXGMAC_TX_HANG_TIMER_EN
+        reg_cur_pre = 0xffffffff;
         change_cnt = 0;
+#endif
 
         /* Make sure descriptor fields are read after reading
          * the OWN bit
@@ -2045,8 +2048,6 @@ static int fxgmac_tx_poll(struct fxgmac_channel *channel)
 
     return processed;
 }
-extern void fxgmac_print_pkt(struct net_device *netdev,
-                      struct sk_buff *skb, bool tx_rx);
 
 static int fxgmac_rx_poll(struct fxgmac_channel *channel, int budget)
 {
@@ -2272,11 +2273,10 @@ static int fxgmac_one_poll_tx(struct napi_struct *napi, int budget)
     struct fxgmac_channel *channel = container_of(napi,
                         struct fxgmac_channel,
                         expansion.napi_tx);
-    int ret = 0;
     struct fxgmac_pdata *pdata = channel->pdata;
     struct fxgmac_hw_ops *hw_ops = &pdata->hw_ops;
 
-    ret = fxgmac_tx_poll(channel);
+    fxgmac_tx_poll(channel);
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4,10,0))
     if (napi_complete_done(napi, 0)) {
         hw_ops->enable_msix_one_interrupt(pdata, MSI_ID_TXQ0);

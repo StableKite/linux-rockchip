@@ -212,6 +212,7 @@ EXPORT_SYMBOL(unregister_restart_handler);
 
 /**
  *	do_kernel_restart - Execute kernel restart handler call chain
+ *	@cmd: Command string passed to the restart handlers
  *
  *	Calls functions registered with register_restart_handler.
  *
@@ -940,10 +941,10 @@ static DECLARE_DELAYED_WORK(hw_failure_emergency_poweroff_work,
 			    hw_failure_emergency_poweroff_func);
 
 /**
- * hw_failure_emergency_poweroff - Trigger an emergency system poweroff
+ * hw_failure_emergency_poweroff - Schedule an emergency system poweroff
+ * @poweroff_delay_ms: Delay in milliseconds; nonpositive disables scheduling
  *
- * This may be called from any critical situation to trigger a system shutdown
- * after a given period of time. If time is negative this is not scheduled.
+ * Use this to schedule a last-resort shutdown after a critical failure.
  */
 static void hw_failure_emergency_poweroff(int poweroff_delay_ms)
 {

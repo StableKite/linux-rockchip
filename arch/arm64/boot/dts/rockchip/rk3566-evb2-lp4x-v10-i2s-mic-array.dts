@@ -12,12 +12,15 @@
 	compatible = "rockchip,rk3566-evb2-lp4x-v10", "rockchip,rk3566";
 
 	rk809_sound_micarray: rk809-sound-micarray {
+		#address-cells = <1>;
+		#size-cells = <0>;
 		compatible = "simple-audio-card";
 		simple-audio-card,format = "i2s";
 		simple-audio-card,name = "rockchip,rk809-codec";
 		simple-audio-card,mclk-fs = <256>;
 
 		simple-audio-card,dai-link@0 {
+			reg = <0>;
 			format = "i2s";
 			cpu {
 				sound-dai = <&i2s1_8ch>;
@@ -27,6 +30,7 @@
 			};
 		};
 		simple-audio-card,dai-link@1 {
+			reg = <1>;
 			format = "i2s";
 			cpu {
 				sound-dai = <&i2s1_8ch>;

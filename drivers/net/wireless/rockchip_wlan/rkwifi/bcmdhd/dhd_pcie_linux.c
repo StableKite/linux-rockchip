@@ -1599,7 +1599,7 @@ exit:
 	return err;
 }
 
-int
+static int
 dhdpcie_detach(dhdpcie_info_t *pch)
 {
 	if (pch) {
@@ -1701,7 +1701,7 @@ dhdpcie_pci_shutdown(struct pci_dev *pdev)
 }
 
 /* Enable Linux Msi */
-int
+static int
 dhdpcie_enable_msi(struct pci_dev *pdev, unsigned int min_vecs, unsigned int max_vecs)
 {
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0))
@@ -1714,7 +1714,7 @@ dhdpcie_enable_msi(struct pci_dev *pdev, unsigned int min_vecs, unsigned int max
 }
 
 /* Disable Linux Msi */
-void
+static void
 dhdpcie_disable_msi(struct pci_dev *pdev)
 {
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0))
@@ -1728,7 +1728,7 @@ dhdpcie_disable_msi(struct pci_dev *pdev)
 }
 
 /* Request Linux irq */
-int
+static int
 dhdpcie_request_irq(dhdpcie_info_t *dhdpcie_info)
 {
 	dhd_bus_t *bus = dhdpcie_info->bus;
@@ -1776,7 +1776,9 @@ dhdpcie_request_irq(dhdpcie_info_t *dhdpcie_info)
 }
 
 /**
- *	dhdpcie_get_pcieirq - return pcie irq number to linux-dhd
+ * dhdpcie_get_pcieirq - return the PCIe IRQ number to linux-dhd.
+ * @bus: driver bus state.
+ * @irq: receives the IRQ number on success.
  */
 int
 dhdpcie_get_pcieirq(struct dhd_bus *bus, unsigned int *irq)
@@ -1825,7 +1827,7 @@ Access PCI configuration space, retrieve  PCI allocated resources , updates in r
 #ifdef DHD_DEBUG_REG_DUMP
 uint64 regs_addr;
 #endif /* DHD_DEBUG_REG_DUMP */
-int dhdpcie_get_resource(dhdpcie_info_t *dhdpcie_info)
+static int dhdpcie_get_resource(dhdpcie_info_t *dhdpcie_info)
 {
 	phys_addr_t  bar0_addr, bar1_addr;
 	ulong bar1_size;
@@ -1919,7 +1921,7 @@ err:
 	return -1;  /* FAILURE */
 }
 
-int dhdpcie_scan_resource(dhdpcie_info_t *dhdpcie_info)
+static int dhdpcie_scan_resource(dhdpcie_info_t *dhdpcie_info)
 {
 
 	DHD_TRACE(("%s: ENTER\n", __FUNCTION__));

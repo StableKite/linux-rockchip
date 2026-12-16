@@ -391,6 +391,7 @@ static void rockchip_i2s_tdm_rk1808_src_clk_ctrl(struct rk_i2s_tdm_dev *i2s_tdm,
 	rockchip_i2s_tdm_src_clk_ctrl(i2s_tdm, en, gate_reg, gate_val, sel_reg);
 }
 
+#ifdef CONFIG_CPU_RK3308
 static void rockchip_i2s_tdm_rk3308_src_clk_ctrl(struct rk_i2s_tdm_dev *i2s_tdm, bool en)
 {
 	unsigned int gate_reg = 0, gate_val = 0, sel_reg = 0;
@@ -433,6 +434,8 @@ static void rockchip_i2s_tdm_rk3308_src_clk_ctrl(struct rk_i2s_tdm_dev *i2s_tdm,
 
 	rockchip_i2s_tdm_src_clk_ctrl(i2s_tdm, en, gate_reg, gate_val, sel_reg);
 }
+
+#endif /* CONFIG_CPU_RK3308 */
 
 static void rockchip_i2s_tdm_reset_assert(struct rk_i2s_tdm_dev *i2s_tdm)
 {
@@ -2690,10 +2693,12 @@ static const struct txrx_config rk1808_txrx_config[] = {
 	{ 0xff7e0000, 0x190, RK1808_I2S0_CLK_TXONLY, RK1808_I2S0_CLK_RXONLY },
 };
 
+#ifdef CONFIG_CPU_RK3308
 static const struct txrx_config rk3308_txrx_config[] = {
 	{ 0xff300000, 0x308, RK3308_I2S0_CLK_TXONLY, RK3308_I2S0_CLK_RXONLY },
 	{ 0xff310000, 0x308, RK3308_I2S1_CLK_TXONLY, RK3308_I2S1_CLK_RXONLY },
 };
+#endif /* CONFIG_CPU_RK3308 */
 
 static const struct txrx_config rk3568_txrx_config[] = {
 	{ 0xfe410000, 0x504, RK3568_I2S1_CLK_TXONLY, RK3568_I2S1_CLK_RXONLY },
@@ -2701,9 +2706,11 @@ static const struct txrx_config rk3568_txrx_config[] = {
 	{ 0xfe430000, 0x508, RK3568_I2S3_MCLK_TXONLY, RK3568_I2S3_MCLK_RXONLY },
 };
 
+#ifdef CONFIG_CPU_RV1126
 static const struct txrx_config rv1126_txrx_config[] = {
 	{ 0xff800000, 0x10260, RV1126_I2S0_CLK_TXONLY, RV1126_I2S0_CLK_RXONLY },
 };
+#endif /* CONFIG_CPU_RV1126 */
 
 static const struct rk_i2s_soc_data px30_i2s_soc_data = {
 	.softrst_offset = 0x0300,
@@ -2725,6 +2732,7 @@ static const struct rk_i2s_soc_data rk1808_i2s_soc_data = {
 #endif
 };
 
+#ifdef CONFIG_CPU_RK3308
 static const struct rk_i2s_soc_data rk3308_i2s_soc_data = {
 	.softrst_offset = 0x0400,
 	.grf_reg_offset = 0x0308,
@@ -2736,6 +2744,7 @@ static const struct rk_i2s_soc_data rk3308_i2s_soc_data = {
 	.src_clk_ctrl = rockchip_i2s_tdm_rk3308_src_clk_ctrl,
 #endif
 };
+#endif /* CONFIG_CPU_RK3308 */
 
 static const struct rk_i2s_soc_data rk3568_i2s_soc_data = {
 	.softrst_offset = 0x0400,
@@ -2744,12 +2753,14 @@ static const struct rk_i2s_soc_data rk3568_i2s_soc_data = {
 	.init = common_soc_init,
 };
 
+#ifdef CONFIG_CPU_RV1126
 static const struct rk_i2s_soc_data rv1126_i2s_soc_data = {
 	.softrst_offset = 0x0300,
 	.configs = rv1126_txrx_config,
 	.config_count = ARRAY_SIZE(rv1126_txrx_config),
 	.init = common_soc_init,
 };
+#endif /* CONFIG_CPU_RV1126 */
 
 static const struct of_device_id rockchip_i2s_tdm_match[] = {
 #ifdef CONFIG_CPU_PX30

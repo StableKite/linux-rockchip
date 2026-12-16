@@ -111,8 +111,10 @@ static void tcp_lp_init(struct sock *sk)
 }
 
 /**
- * tcp_lp_cong_avoid
+ * tcp_lp_cong_avoid - apply low-priority congestion avoidance
  * @sk: socket to avoid congesting
+ * @ack: most recently acknowledged sequence number
+ * @acked: count of newly acknowledged packets
  *
  * Implementation of cong_avoid.
  * Will only call newReno CA when away from inference.
@@ -259,8 +261,9 @@ static void tcp_lp_rtt_sample(struct sock *sk, u32 rtt)
 }
 
 /**
- * tcp_lp_pkts_acked
+ * tcp_lp_pkts_acked - handle TCP-LP acknowledgment feedback
  * @sk: socket requiring congestion avoidance calculations
+ * @sample: RTT and acknowledgment sample
  *
  * Implementation of pkts_acked.
  * Deal with active drop under Early Congestion Indication.

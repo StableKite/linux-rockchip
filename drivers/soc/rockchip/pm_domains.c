@@ -2116,6 +2116,7 @@ static const struct rockchip_domain_info px30_pm_domains[] = {
 	[PX30_PD_GPU]		= DOMAIN_PX30("gpu",        BIT(15), BIT(15), BIT(2),  false),
 };
 
+#ifdef CONFIG_CPU_RV1126
 static const struct rockchip_domain_info rv1126_pm_domains[] = {
 	[RV1126_PD_CRYPTO]	= DOMAIN_RV1126_O("crypto",   BIT(10), BIT(4),  BIT(20), 0x4, false),
 	[RV1126_PD_VEPU]	= DOMAIN_RV1126("vepu",       BIT(2),  BIT(9),  BIT(9),  false),
@@ -2128,13 +2129,16 @@ static const struct rockchip_domain_info rv1126_pm_domains[] = {
 	[RV1126_PD_USB]		= DOMAIN_RV1126("usb",        BIT(9),  BIT(15), BIT(15), true),
 	[RV1126_PD_NPU]		= DOMAIN_RV1126_O("npu",      BIT(0),  BIT(2),  BIT(18), 0x4, false),
 };
+#endif /* CONFIG_CPU_RV1126 */
 
+#ifdef CONFIG_CPU_RV1126B
 static const struct rockchip_domain_info rv1126b_pm_domains[] = {
 					      /* name    pwr     req      wakeup */
 	[RV1126B_PD_NPU]	= DOMAIN_RV1126B("npu",  BIT(0), BIT(8),  false),
 	[RV1126B_PD_VDO]	= DOMAIN_RV1126B("vdo",  BIT(1), BIT(9),  false),
 	[RV1126B_PD_AISP]	= DOMAIN_RV1126B("aisp", BIT(2), BIT(10), false),
 };
+#endif /* CONFIG_CPU_RV1126B */
 
 static const struct rockchip_domain_info rk1808_pm_domains[] = {
 	[RK1808_VD_NPU]		= DOMAIN_PX30("npu",         BIT(15), BIT(15), BIT(2), false),
@@ -2143,6 +2147,7 @@ static const struct rockchip_domain_info rk1808_pm_domains[] = {
 	[RK1808_PD_VIO]		= DOMAIN_PX30_PROTECT("vio", BIT(14), BIT(14), BIT(8), false),
 };
 
+#ifdef CONFIG_CPU_RK3036
 static const struct rockchip_domain_info rk3036_pm_domains[] = {
 	[RK3036_PD_MSCH]	= DOMAIN_RK3036("msch", BIT(14), BIT(23), BIT(30), true),
 	[RK3036_PD_CORE]	= DOMAIN_RK3036("core", BIT(13), BIT(17), BIT(24), false),
@@ -2152,7 +2157,9 @@ static const struct rockchip_domain_info rk3036_pm_domains[] = {
 	[RK3036_PD_GPU]		= DOMAIN_RK3036("gpu",  BIT(9),  BIT(21), BIT(28), false),
 	[RK3036_PD_SYS]		= DOMAIN_RK3036("sys",  BIT(8),  BIT(22), BIT(29), false),
 };
+#endif /* CONFIG_CPU_RK3036 */
 
+#ifdef CONFIG_CPU_RK30XX
 static const struct rockchip_domain_info rk3066_pm_domains[] = {
 	[RK3066_PD_GPU]		= DOMAIN("gpu",   BIT(9), BIT(9), BIT(3), BIT(24), BIT(29), false, false),
 	[RK3066_PD_VIDEO]	= DOMAIN("video", BIT(8), BIT(8), BIT(4), BIT(23), BIT(28), false, false),
@@ -2160,7 +2167,9 @@ static const struct rockchip_domain_info rk3066_pm_domains[] = {
 	[RK3066_PD_PERI]	= DOMAIN("peri",  BIT(6), BIT(6), BIT(2), BIT(25), BIT(30), false, false),
 	[RK3066_PD_CPU]		= DOMAIN("cpu",   0,      BIT(5), BIT(1), BIT(26), BIT(31), false, false),
 };
+#endif /* CONFIG_CPU_RK30XX */
 
+#ifdef CONFIG_CPU_RK312X
 static const struct rockchip_domain_info rk3128_pm_domains[] = {
 	[RK3128_PD_CORE]	= DOMAIN_RK3288("core",        BIT(0), BIT(0), BIT(4), false),
 	[RK3128_PD_MSCH]	= DOMAIN_RK3288("msch",        0,      0,      BIT(6), true),
@@ -2168,7 +2177,9 @@ static const struct rockchip_domain_info rk3128_pm_domains[] = {
 	[RK3128_PD_VIDEO]	= DOMAIN_RK3288("video",       BIT(2), BIT(2), BIT(1), false),
 	[RK3128_PD_GPU]		= DOMAIN_RK3288("gpu",         BIT(1), BIT(1), BIT(3), false),
 };
+#endif /* CONFIG_CPU_RK312X */
 
+#ifdef CONFIG_CPU_RK3188
 static const struct rockchip_domain_info rk3188_pm_domains[] = {
 	[RK3188_PD_GPU]		= DOMAIN("gpu",   BIT(9), BIT(9), BIT(3), BIT(24), BIT(29), false, false),
 	[RK3188_PD_VIDEO]	= DOMAIN("video", BIT(8), BIT(8), BIT(4), BIT(23), BIT(28), false, false),
@@ -2176,7 +2187,9 @@ static const struct rockchip_domain_info rk3188_pm_domains[] = {
 	[RK3188_PD_PERI]	= DOMAIN("peri",  BIT(6), BIT(6), BIT(2), BIT(25), BIT(30), false, false),
 	[RK3188_PD_CPU]		= DOMAIN("cpu",   BIT(5), BIT(5), BIT(1), BIT(26), BIT(31), false, false),
 };
+#endif /* CONFIG_CPU_RK3188 */
 
+#ifdef CONFIG_CPU_RK322X
 static const struct rockchip_domain_info rk3228_pm_domains[] = {
 	[RK3228_PD_CORE]	= DOMAIN_RK3036("core", BIT(0),  BIT(0),  BIT(16), true),
 	[RK3228_PD_MSCH]	= DOMAIN_RK3036("msch", BIT(1),  BIT(1),  BIT(17), true),
@@ -2190,13 +2203,16 @@ static const struct rockchip_domain_info rk3228_pm_domains[] = {
 	[RK3228_PD_PERI]	= DOMAIN_RK3036("peri", BIT(9),  BIT(9),  BIT(25), true),
 	[RK3228_PD_GMAC]	= DOMAIN_RK3036("gmac", BIT(10), BIT(10), BIT(26), false),
 };
+#endif /* CONFIG_CPU_RK322X */
 
+#ifdef CONFIG_CPU_RK3288
 static const struct rockchip_domain_info rk3288_pm_domains[] = {
 	[RK3288_PD_VIO]		= DOMAIN_RK3288_PROTECT("vio", BIT(7),  BIT(7),  BIT(4), false),
 	[RK3288_PD_HEVC]	= DOMAIN_RK3288("hevc",        BIT(14), BIT(10), BIT(9), false),
 	[RK3288_PD_VIDEO]	= DOMAIN_RK3288("video",       BIT(8),  BIT(8),  BIT(3), false),
 	[RK3288_PD_GPU]		= DOMAIN_RK3288("gpu",         BIT(9),  BIT(9),  BIT(2), false),
 };
+#endif /* CONFIG_CPU_RK3288 */
 
 static const struct rockchip_domain_info rk3328_pm_domains[] = {
 	[RK3328_PD_CORE]	= DOMAIN_RK3328("core",  0, BIT(0), BIT(0), false),
@@ -2210,6 +2226,7 @@ static const struct rockchip_domain_info rk3328_pm_domains[] = {
 	[RK3328_PD_VPU]		= DOMAIN_RK3328("vpu",   0, BIT(9), BIT(9), false),
 };
 
+#ifdef CONFIG_CPU_RK3366
 static const struct rockchip_domain_info rk3366_pm_domains[] = {
 	[RK3366_PD_PERI]	= DOMAIN_RK3368("peri",        BIT(10), BIT(10), BIT(6), true),
 	[RK3366_PD_VIO]		= DOMAIN_RK3368_PROTECT("vio", BIT(14), BIT(14), BIT(8), false),
@@ -2219,7 +2236,9 @@ static const struct rockchip_domain_info rk3366_pm_domains[] = {
 	[RK3366_PD_VPU]		= DOMAIN_RK3368("vpu",         BIT(12), BIT(12), BIT(7), false),
 	[RK3366_PD_GPU]		= DOMAIN_RK3368("gpu",         BIT(15), BIT(15), BIT(2), false),
 };
+#endif /* CONFIG_CPU_RK3366 */
 
+#ifdef CONFIG_CPU_RK3368
 static const struct rockchip_domain_info rk3368_pm_domains[] = {
 	[RK3368_PD_PERI]	= DOMAIN_RK3368("peri",        BIT(13), BIT(12), BIT(6), true),
 	[RK3368_PD_VIO]		= DOMAIN_RK3368_PROTECT("vio", BIT(15), BIT(14), BIT(8), false),
@@ -2227,6 +2246,7 @@ static const struct rockchip_domain_info rk3368_pm_domains[] = {
 	[RK3368_PD_GPU_0]	= DOMAIN_RK3368("gpu_0",       BIT(16), BIT(15), BIT(2), false),
 	[RK3368_PD_GPU_1]	= DOMAIN_RK3368("gpu_1",       BIT(17), BIT(16), BIT(2), false),
 };
+#endif /* CONFIG_CPU_RK3368 */
 
 static const struct rockchip_domain_info rk3399_pm_domains[] = {
 	[RK3399_PD_TCPD0]	= DOMAIN_RK3399("tcpd0",        BIT(8),  BIT(8),  0,       false),
@@ -2270,6 +2290,7 @@ static const struct rockchip_domain_info rk3528_pm_domains[] = {
 	[RK3528_PD_VPU]		= DOMAIN_RK3528(0, BIT(8), true, false),
 };
 
+#ifdef CONFIG_CPU_RK3538
 static const struct rockchip_domain_info rk3538_pm_domains[] = {
 	[RK3538_PD_RKVDEC]	= DOMAIN_RK3538("rkvdec", BIT(2), false),
 	[RK3538_PD_PHPL]	= DOMAIN_RK3538("phpl",   BIT(4), false),
@@ -2278,7 +2299,9 @@ static const struct rockchip_domain_info rk3538_pm_domains[] = {
 	[RK3538_PD_VO]		= DOMAIN_RK3538("vo",     BIT(7), false),
 	[RK3538_PD_GPU]		= DOMAIN_RK3538("gpu",    BIT(8), false),
 };
+#endif /* CONFIG_CPU_RK3538 */
 
+#ifdef CONFIG_CPU_RK3562
 static const struct rockchip_domain_info rk3562_pm_domains[] = {
 					     /* name           pwr     req     g_mask  mem wakeup */
 	[RK3562_PD_GPU]		= DOMAIN_RK3562("gpu",         BIT(0), BIT(1), BIT(1), 0, false),
@@ -2290,6 +2313,7 @@ static const struct rockchip_domain_info rk3562_pm_domains[] = {
 	[RK3562_PD_VO]		= DOMAIN_RK3562_PROTECT("vo",  BIT(6), BIT(4), BIT(4), 16, false),
 	[RK3562_PD_PHP]		= DOMAIN_RK3562("php",         BIT(7), BIT(8), BIT(8), 0, false),
 };
+#endif /* CONFIG_CPU_RK3562 */
 
 static const struct rockchip_domain_info rk3568_pm_domains[] = {
 	[RK3568_PD_NPU]		= DOMAIN_RK3568("npu",        BIT(1), BIT(2),  false),
@@ -2381,6 +2405,7 @@ static const struct rockchip_pmu_info rk1808_pmu = {
 	.domain_info = rk1808_pm_domains,
 };
 
+#ifdef CONFIG_CPU_RK3036
 static const struct rockchip_pmu_info rk3036_pmu = {
 	.req_offset = 0x148,
 	.idle_offset = 0x14c,
@@ -2389,7 +2414,9 @@ static const struct rockchip_pmu_info rk3036_pmu = {
 	.num_domains = ARRAY_SIZE(rk3036_pm_domains),
 	.domain_info = rk3036_pm_domains,
 };
+#endif /* CONFIG_CPU_RK3036 */
 
+#ifdef CONFIG_CPU_RK30XX
 static const struct rockchip_pmu_info rk3066_pmu = {
 	.pwr_offset = 0x08,
 	.status_offset = 0x0c,
@@ -2400,7 +2427,9 @@ static const struct rockchip_pmu_info rk3066_pmu = {
 	.num_domains = ARRAY_SIZE(rk3066_pm_domains),
 	.domain_info = rk3066_pm_domains,
 };
+#endif /* CONFIG_CPU_RK30XX */
 
+#ifdef CONFIG_CPU_RK312X
 static const struct rockchip_pmu_info rk3128_pmu = {
 	.pwr_offset = 0x04,
 	.status_offset = 0x08,
@@ -2411,7 +2440,9 @@ static const struct rockchip_pmu_info rk3128_pmu = {
 	.num_domains = ARRAY_SIZE(rk3128_pm_domains),
 	.domain_info = rk3128_pm_domains,
 };
+#endif /* CONFIG_CPU_RK312X */
 
+#ifdef CONFIG_CPU_RK3188
 static const struct rockchip_pmu_info rk3188_pmu = {
 	.pwr_offset = 0x08,
 	.status_offset = 0x0c,
@@ -2422,7 +2453,9 @@ static const struct rockchip_pmu_info rk3188_pmu = {
 	.num_domains = ARRAY_SIZE(rk3188_pm_domains),
 	.domain_info = rk3188_pm_domains,
 };
+#endif /* CONFIG_CPU_RK3188 */
 
+#ifdef CONFIG_CPU_RK322X
 static const struct rockchip_pmu_info rk3228_pmu = {
 	.req_offset = 0x40c,
 	.idle_offset = 0x488,
@@ -2431,7 +2464,9 @@ static const struct rockchip_pmu_info rk3228_pmu = {
 	.num_domains = ARRAY_SIZE(rk3228_pm_domains),
 	.domain_info = rk3228_pm_domains,
 };
+#endif /* CONFIG_CPU_RK322X */
 
+#ifdef CONFIG_CPU_RK3288
 static const struct rockchip_pmu_info rk3288_pmu = {
 	.pwr_offset = 0x08,
 	.status_offset = 0x0c,
@@ -2448,6 +2483,7 @@ static const struct rockchip_pmu_info rk3288_pmu = {
 	.num_domains = ARRAY_SIZE(rk3288_pm_domains),
 	.domain_info = rk3288_pm_domains,
 };
+#endif /* CONFIG_CPU_RK3288 */
 
 static const struct rockchip_pmu_info rk3328_pmu = {
 	.req_offset = 0x414,
@@ -2458,6 +2494,7 @@ static const struct rockchip_pmu_info rk3328_pmu = {
 	.domain_info = rk3328_pm_domains,
 };
 
+#ifdef CONFIG_CPU_RK3366
 static const struct rockchip_pmu_info rk3366_pmu = {
 	.pwr_offset = 0x0c,
 	.status_offset = 0x10,
@@ -2474,7 +2511,9 @@ static const struct rockchip_pmu_info rk3366_pmu = {
 	.num_domains = ARRAY_SIZE(rk3366_pm_domains),
 	.domain_info = rk3366_pm_domains,
 };
+#endif /* CONFIG_CPU_RK3366 */
 
+#ifdef CONFIG_CPU_RK3368
 static const struct rockchip_pmu_info rk3368_pmu = {
 	.pwr_offset = 0x0c,
 	.status_offset = 0x10,
@@ -2491,6 +2530,7 @@ static const struct rockchip_pmu_info rk3368_pmu = {
 	.num_domains = ARRAY_SIZE(rk3368_pm_domains),
 	.domain_info = rk3368_pm_domains,
 };
+#endif /* CONFIG_CPU_RK3368 */
 
 static const struct rockchip_pmu_info rk3399_pmu = {
 	.pwr_offset = 0x14,
@@ -2516,6 +2556,7 @@ static const struct rockchip_pmu_info rk3528_pmu = {
 	.domain_info = rk3528_pm_domains,
 };
 
+#ifdef CONFIG_CPU_RK3538
 static const struct rockchip_pmu_info rk3538_pmu = {
 	.req_offset = 0x110,
 	.idle_offset = 0x130,
@@ -2525,7 +2566,9 @@ static const struct rockchip_pmu_info rk3538_pmu = {
 	.num_domains = ARRAY_SIZE(rk3538_pm_domains),
 	.domain_info = rk3538_pm_domains,
 };
+#endif /* CONFIG_CPU_RK3538 */
 
+#ifdef CONFIG_CPU_RK3562
 static const struct rockchip_pmu_info rk3562_pmu = {
 	.pwr_offset = 0x210,
 	.status_offset = 0x230,
@@ -2538,6 +2581,7 @@ static const struct rockchip_pmu_info rk3562_pmu = {
 	.num_domains = ARRAY_SIZE(rk3562_pm_domains),
 	.domain_info = rk3562_pm_domains,
 };
+#endif /* CONFIG_CPU_RK3562 */
 
 static const struct rockchip_pmu_info rk3568_pmu = {
 	.pwr_offset = 0xa0,
@@ -2581,6 +2625,7 @@ static const struct rockchip_pmu_info rk3588_pmu = {
 	.domain_info = rk3588_pm_domains,
 };
 
+#ifdef CONFIG_CPU_RV1126
 static const struct rockchip_pmu_info rv1126_pmu = {
 	.pwr_offset = 0x110,
 	.status_offset = 0x108,
@@ -2591,7 +2636,9 @@ static const struct rockchip_pmu_info rv1126_pmu = {
 	.num_domains = ARRAY_SIZE(rv1126_pm_domains),
 	.domain_info = rv1126_pm_domains,
 };
+#endif /* CONFIG_CPU_RV1126 */
 
+#ifdef CONFIG_CPU_RV1126B
 static const struct rockchip_pmu_info rv1126b_pmu = {
 	.pwr_offset = 0x210,
 	.status_offset = 0x230,
@@ -2603,6 +2650,7 @@ static const struct rockchip_pmu_info rv1126b_pmu = {
 	.num_domains = ARRAY_SIZE(rv1126b_pm_domains),
 	.domain_info = rv1126b_pm_domains,
 };
+#endif /* CONFIG_CPU_RV1126B */
 
 static const struct of_device_id rockchip_pm_domain_dt_match[] = {
 #ifdef CONFIG_CPU_PX30

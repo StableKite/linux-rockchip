@@ -340,11 +340,7 @@
 		status = "disabled";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			hdmi1_in: port@0 {
-				reg = <0>;
+			hdmi1_in: port {
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -618,9 +614,8 @@
 		};
 	};
 
-	gmac_uio0: uio@fe1b0000 {
+	gmac_uio0: gmac0-uio {
 		compatible = "rockchip,uio-gmac";
-		reg = <0x0 0xfe1b0000 0x0 0x10000>;
 		rockchip,ethernet = <&gmac0>;
 		status = "disabled";
 	};

@@ -3240,8 +3240,9 @@ static void fxgmac_config_rss(struct fxgmac_pdata *pdata)
     else
         ret = fxgmac_disable_rss(pdata);
 
-    if (ret)
-        DBGPRINT(MP_ERROR, ("fxgmac_config_rss: error configuring RSS\n")); 
+    if (ret) {
+        DBGPRINT(MP_ERROR, ("fxgmac_config_rss: error configuring RSS\n"));
+    }
 }
 
 #if defined(LINUX) || defined(_WIN64) || defined(_WIN32)
@@ -3660,7 +3661,6 @@ static int fxgmac_set_wake_pattern(
     u8                          mask[MAX_PATTERN_SIZE];
     u32                         regval = 0;
     u32                         total_cnt = 0, pattern_inherited_cnt = 0;
-    u8* ptdata, * ptmask;
 
     if (pattern_cnt > MAX_PATTERN_COUNT) {
         DbgPrintF(MP_TRACE, "%s - Error: %d patterns, exceed %d, not supported!\n",
@@ -3714,8 +3714,8 @@ static int fxgmac_set_wake_pattern(
         // Print pattern match, for debug purpose.
         DbgPrintF(MP_LOUD, "%s - Pattern[%d]:", __FUNCTION__, i);
         for (kp = 0, km = 0; kp < sizeof(pdata->pattern[i].pattern_info); kp += 16, km += 2) {
-            ptdata = &pdata->pattern[i].pattern_info[kp];
-            ptmask = &pdata->pattern[i].mask_info[km];
+            const u8 *ptdata __maybe_unused = &pdata->pattern[i].pattern_info[kp];
+            const u8 *ptmask __maybe_unused = &pdata->pattern[i].mask_info[km];
             DBGPRINT(MP_LOUD, ("\n    %02x-%02x-%02x-%02x-%02x-%02x-%02x-%02x  %02x-%02x-%02x-%02x-%02x-%02x-%02x-%02x  Mask %02x-%02x",
                 ptdata[0], ptdata[1], ptdata[2], ptdata[3], ptdata[4], ptdata[5], ptdata[6], ptdata[7],
                 ptdata[8], ptdata[9], ptdata[10], ptdata[11], ptdata[12], ptdata[13], ptdata[14], ptdata[15],
@@ -5027,7 +5027,7 @@ static int fxgmac_dev_read(struct fxgmac_channel *channel)
     struct fxgmac_desc_data *desc_data;
     struct fxgmac_dma_desc *dma_desc;
     struct fxgmac_pkt_info *pkt_info;
-    unsigned int err, etlt, l34t;
+    unsigned int err, etlt;
 
     //unsigned int i;
     static unsigned int cnt_incomplete = 0;
@@ -5098,7 +5098,6 @@ static int fxgmac_dev_read(struct fxgmac_channel *channel)
         if (desc_data->rx.hdr_len)
             pdata->stats.rx_split_header_packets++;
     }
-    l34t = 0;
 
 #if 0 //(FXGMAC_RSS_FEATURE_ENABLED) //20210608
     /* Get the RSS hash */
@@ -5113,7 +5112,7 @@ static int fxgmac_dev_read(struct fxgmac_channel *channel)
 
         pkt_info->rss_hash = le32_to_cpu(dma_desc->desc1);
 
-        l34t = FXGMAC_GET_REG_BITS_LE(dma_desc->desc3,
+        unsigned int l34t = FXGMAC_GET_REG_BITS_LE(dma_desc->desc3,
                           RX_NORMAL_DESC3_L34T_POS,
                       RX_NORMAL_DESC3_L34T_LEN);
         switch (l34t) {
@@ -5372,7 +5371,7 @@ static void fxgmac_dismiss_MTL_Q_int(struct fxgmac_pdata *pdata)
 
 static int fxgmac_dismiss_MAC_int(struct fxgmac_pdata *pdata)
 {
-    u32 regval,regErrVal;
+    u32 regval __maybe_unused, regErrVal __maybe_unused;
 
     /* all MAC interrupts in 0xb0 */
     regval = readreg(pdata->pAdapter, pdata->mac_regs + MAC_ISR);
@@ -5392,7 +5391,7 @@ static int fxgmac_dismiss_MAC_int(struct fxgmac_pdata *pdata)
 
 static int fxgmac_dismiss_MAC_PMT_int(struct fxgmac_pdata *pdata)
 {
-    u32 regval;
+    u32 regval __maybe_unused;
 
     /* MAC PMT interrupts in 0xc0 */
     regval = readreg(pdata->pAdapter, pdata->mac_regs + MAC_PMT_STA);
@@ -5410,7 +5409,7 @@ static int fxgmac_dismiss_MAC_PMT_int(struct fxgmac_pdata *pdata)
 
 static int fxgmac_dismiss_MAC_LPI_int(struct fxgmac_pdata *pdata)
 {
-    u32 regval;
+    u32 regval __maybe_unused;
 
     /* MAC PMT interrupts in 0xc0 */
     regval = readreg(pdata->pAdapter, pdata->mac_regs + MAC_LPI_STA);
@@ -5446,8 +5445,7 @@ int fxgmac_dismiss_all_int(struct fxgmac_pdata *pdata)
 {
 #ifdef LINUX
     struct fxgmac_channel *channel;
-    unsigned int i, regval;
-    struct net_device *netdev = pdata->netdev;
+    unsigned int i;
 
     if (netif_msg_drv(pdata)) { DPRINTK("fxgmac_dismiss_all_int callin\n"); }
 
@@ -5461,10 +5459,6 @@ int fxgmac_dismiss_all_int(struct fxgmac_pdata *pdata)
     fxgmac_dismiss_MAC_LPI_int(pdata);
     fxgmac_dismiss_MAC_DBG_int(pdata);
 
-    //control module int to PCIe slot
-    if (netdev->base_addr) {
-        regval = (unsigned int)(* ((u32 *)(netdev->base_addr + MGMT_INT_CTRL0)));
-    }
 #else
     pdata = pdata;
 #endif

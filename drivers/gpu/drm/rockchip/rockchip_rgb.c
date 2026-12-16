@@ -585,11 +585,17 @@ static irqreturn_t rockchip_mcu_te_irq_handler(int irq, void *dev_id)
 	return IRQ_HANDLED;
 }
 
+static void rockchip_mcu_panel_put_crtc_node(void *node)
+{
+	of_node_put(node);
+}
+
 static int rockchip_mcu_panel_init(struct rockchip_rgb *rgb)
 {
 	struct device *dev = rgb->dev;
 	struct device_node *np_mcu_panel = rgb->np_mcu_panel;
-	struct device_node *port, *endpoint, *np_crtc, *remote, *np_mcu_timing;
+	struct device_node *port, *endpoint, *np_crtc = NULL, *remote;
+	struct device_node *parent, *np_mcu_timing;
 	struct rockchip_mcu_panel *mcu_panel = to_rockchip_mcu_panel(rgb->panel);
 	struct drm_display_mode *mode;
 	const void *data;
@@ -702,45 +708,49 @@ static int rockchip_mcu_panel_init(struct rockchip_rgb *rgb)
 				remote = of_graph_get_remote_endpoint(endpoint);
 				if (remote) {
 					np_crtc = of_get_next_parent(remote);
-					mcu_panel->np_crtc = np_crtc;
-
-					of_node_put(np_crtc);
+					of_node_put(endpoint);
 					break;
 				}
 			}
 		}
+		of_node_put(port);
 
-		if (!mcu_panel->np_crtc) {
+		if (!np_crtc) {
 			DRM_DEV_ERROR(dev, "failed to find available crtc for mcu panel\n");
 			return -EINVAL;
 		}
 
-		np_mcu_timing = of_parse_phandle(mcu_panel->np_crtc, "rockchip,mcu-timing", 0);
+		np_mcu_timing = of_parse_phandle(np_crtc, "rockchip,mcu-timing", 0);
 		if (!np_mcu_timing)
-			np_mcu_timing = of_get_child_by_name(mcu_panel->np_crtc, "mcu-timing");
+			np_mcu_timing = of_get_child_by_name(np_crtc, "mcu-timing");
 		if (!np_mcu_timing) {
-			np_crtc = of_get_parent(mcu_panel->np_crtc);
-			if (np_crtc)
-				np_mcu_timing = of_get_child_by_name(np_crtc, "mcu-timing");
+			parent = of_get_parent(np_crtc);
+			if (parent)
+				np_mcu_timing = of_get_child_by_name(parent, "mcu-timing");
+			of_node_put(parent);
+		}
 
-			if (!np_mcu_timing) {
-				DRM_DEV_ERROR(dev, "failed to find timing config for mcu panel\n");
-				of_node_put(np_crtc);
-				return -EINVAL;
-			}
-
+		if (!np_mcu_timing) {
+			DRM_DEV_ERROR(dev, "failed to find timing config for mcu panel\n");
 			of_node_put(np_crtc);
+			return -EINVAL;
 		}
 
 		ret = of_property_read_u32(np_mcu_timing, "mcu-pix-total", &val);
+		of_node_put(np_mcu_timing);
 		if (ret || val == 0) {
 			DRM_DEV_ERROR(dev, "failed to parse mcu_pix_total config\n");
-			of_node_put(np_mcu_timing);
+			of_node_put(np_crtc);
 			return -EINVAL;
 		}
-		rgb->mcu_pix_total = val;
 
-		of_node_put(np_mcu_timing);
+		ret = devm_add_action_or_reset(dev, rockchip_mcu_panel_put_crtc_node,
+					       np_crtc);
+		if (ret)
+			return ret;
+
+		mcu_panel->np_crtc = np_crtc;
+		rgb->mcu_pix_total = val;
 	}
 
 	return 0;
@@ -760,7 +770,7 @@ static int rockchip_mcu_panel_xfer_mcu_cmd_seq(struct rockchip_mcu_panel *mcu_pa
 	struct drm_device *drm_dev = mcu_panel->drm_dev;
 	struct drm_panel *panel = &mcu_panel->base;
 	struct device_node *np_crtc = mcu_panel->np_crtc;
-	struct drm_crtc *crtc;
+	struct drm_crtc *crtc = NULL, *candidate;
 	struct mcu_cmd_desc *cmd;
 	struct rockchip_drm_private *priv;
 	int i;
@@ -770,14 +780,22 @@ static int rockchip_mcu_panel_xfer_mcu_cmd_seq(struct rockchip_mcu_panel *mcu_pa
 	if (!cmds)
 		return -EINVAL;
 
-	drm_for_each_crtc(crtc, drm_dev) {
-		if (crtc->port == np_crtc)
+	if (!np_crtc)
+		return -ENODEV;
+
+	drm_for_each_crtc(candidate, drm_dev) {
+		if (candidate->port == np_crtc) {
+			crtc = candidate;
 			break;
+		}
 	}
+	if (!crtc)
+		return -ENODEV;
 
 	pipe = drm_crtc_index(crtc);
 	priv = crtc->dev->dev_private;
-	if (!priv->crtc_funcs[pipe]->crtc_send_mcu_cmd) {
+	if (!priv->crtc_funcs[pipe] ||
+	    !priv->crtc_funcs[pipe]->crtc_send_mcu_cmd) {
 		DRM_DEV_ERROR(panel->dev, "crtc not supported to send mcu cmds\n");
 		return -EINVAL;
 	}

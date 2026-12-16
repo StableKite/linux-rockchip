@@ -6,7 +6,9 @@
 
 /dts-v1/;
 
+#define RK356X_NAND_DIRECT_REG
 #include "rk3568-odroid.dtsi"
+#undef RK356X_NAND_DIRECT_REG
 #include "rk3568-linux.dtsi"
 
 / {

@@ -12,7 +12,7 @@ maintainers:
 
 properties:
   $nodename:
-    pattern: '^gpu@[a-f0-9]+$'
+    pattern: '^(gpu@[a-f0-9]+|gpu-panthor)$'
 
   compatible:
     oneOf:
@@ -23,6 +23,12 @@ properties:
 
   reg:
     maxItems: 1
+
+  rockchip,shared-gpu-reg:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: |
+      References the disabled vendor GPU node whose register range is shared
+      by the alternative RK3588 Panthor profile.
 
   interrupts:
     items:
@@ -88,11 +94,27 @@ properties:
 
 required:
   - compatible
-  - reg
   - interrupts
   - interrupt-names
   - clocks
   - mali-supply
+
+oneOf:
+  - required:
+      - reg
+    properties:
+      $nodename:
+        pattern: '^gpu@[a-f0-9]+$'
+      rockchip,shared-gpu-reg: false
+  - required:
+      - rockchip,shared-gpu-reg
+    properties:
+      $nodename:
+        const: gpu-panthor
+      reg: false
+      compatible:
+        contains:
+          const: rockchip,rk3588-mali
 
 additionalProperties: false
 

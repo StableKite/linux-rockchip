@@ -203,12 +203,12 @@ static void wf_chanspec_iter_6g_range_init(wf_chanspec_iter_t *iter, chanspec_bw
 static bool wf_chanspec_iter_next_6g(wf_chanspec_iter_t *iter);
 
 /**
- * Return the chanspec bandwidth in MHz
+ * wf_bw_chspec_to_mhz - Return the chanspec bandwidth in MHz
+ * @chspec: Channel specification.
+ *
  * Bandwidth of 160 MHz will be returned for 80+80MHz chanspecs.
  *
- * @param	chspec		chanspec_t
- *
- * @return	bandwidth of chspec in MHz units
+ * Return: bandwidth of chspec in MHz units
  */
 uint
 wf_bw_chspec_to_mhz(chanspec_t chspec)
@@ -394,12 +394,10 @@ channel_6g_320mhz_to_id(uint ch)
 }
 
 /**
- * This function returns the the 5GHz 80MHz center channel for the given chanspec 80MHz ID
+ * wf_chspec_5G_id80_to_ch - Return the 5GHz 80MHz center channel
+ * @chan_80MHz_id: 80MHz chanspec ID.
  *
- * @param    chan_80MHz_id    80MHz chanspec ID
- *
- * @return   Return the center channel number, or 0 on error.
- *
+ * Return: The center channel number, or 0 on error.
  */
 static uint8
 wf_chspec_5G_id80_to_ch(uint8 chan_80MHz_id)
@@ -412,12 +410,10 @@ wf_chspec_5G_id80_to_ch(uint8 chan_80MHz_id)
 }
 
 /**
- * This function returns the the 6GHz 80MHz center channel for the given chanspec 80MHz ID
+ * wf_chspec_6G_id80_to_ch - Return the 6GHz 80MHz center channel
+ * @chan_80MHz_id: 80MHz chanspec ID.
  *
- * @param    chan_80MHz_id    80MHz chanspec ID
- *
- * @return   Return the center channel number, or 0 on error.
- *
+ * Return: The center channel number, or 0 on error.
  */
 static uint8
 wf_chspec_6G_id80_to_ch(uint8 chan_80MHz_id)
@@ -435,12 +431,10 @@ wf_chspec_6G_id80_to_ch(uint8 chan_80MHz_id)
 }
 
 /**
- * This function returns the the 5GHz 160MHz center channel for the given chanspec 160MHz ID
+ * wf_chspec_5G_id160_to_ch - Return the 5GHz 160MHz center channel
+ * @chan_160MHz_id: 160MHz chanspec ID.
  *
- * @param    chan_160MHz_id    160MHz chanspec ID
- *
- * @return   Return the center channel number, or 0 on error.
- *
+ * Return: The center channel number, or 0 on error.
  */
 static uint8
 wf_chspec_5G_id160_to_ch(uint8 chan_160MHz_id)
@@ -453,12 +447,10 @@ wf_chspec_5G_id160_to_ch(uint8 chan_160MHz_id)
 }
 
 /**
- * This function returns the the 6GHz 160MHz center channel for the given chanspec 160MHz ID
+ * wf_chspec_6G_id160_to_ch - Return the 6GHz 160MHz center channel
+ * @chan_160MHz_id: 160MHz chanspec ID.
  *
- * @param    chan_160MHz_id    160MHz chanspec ID
- *
- * @return   Return the center channel number, or 0 on error.
- *
+ * Return: The center channel number, or 0 on error.
  */
 static uint8
 wf_chspec_6G_id160_to_ch(uint8 chan_160MHz_id)
@@ -476,12 +468,10 @@ wf_chspec_6G_id160_to_ch(uint8 chan_160MHz_id)
 }
 
 /**
- * This function returns the the 6GHz 240MHz center channel for the given chanspec 240MHz ID
+ * wf_chspec_6G_id240_to_ch - Return the 6GHz 240MHz center channel
+ * @chan_240MHz_id: 240MHz chanspec ID.
  *
- * @param    chan_240MHz_id    240MHz chanspec ID
- *
- * @return   Return the center channel number, or 0 on error.
- *
+ * Return: The center channel number, or 0 on error.
  */
 static uint8
 wf_chspec_6G_id240_to_ch(uint8 chan_240MHz_id)
@@ -512,12 +502,10 @@ wf_chspec_240_id2cch(chanspec_t chanspec)
 }
 
 /**
- * This function returns the the 6GHz 320MHz center channel for the given chanspec 320MHz ID
+ * wf_chspec_6G_id320_to_ch - Return the 6GHz 320MHz center channel
+ * @chan_320MHz_id: 320MHz chanspec ID.
  *
- * @param    chan_320MHz_id    320MHz chanspec ID
- *
- * @return   Return the center channel number, or 0 on error.
- *
+ * Return: The center channel number, or 0 on error.
  */
 static uint8
 wf_chspec_6G_id320_to_ch(uint8 chan_320MHz_id)
@@ -548,17 +536,14 @@ wf_chspec_320_id2cch(chanspec_t chanspec)
 }
 
 /**
- * Convert chanspec to ascii string, or formats hex of an invalid chanspec.
+ * wf_chspec_ntoa_ex - Convert chanspec to ASCII string, or formats hex of an invalid chanspec
+ * @chspec: chanspec to format.
+ * @buf: pointer to buf with room for at least CHANSPEC_STR_LEN bytes.
  *
- * @param	chspec   chanspec to format
- * @param	buf      pointer to buf with room for at least CHANSPEC_STR_LEN bytes
- *
- * @return      Returns pointer to passed in buf. The buffer will have the ascii
- *              representation of the given chspec, or "invalid 0xHHHH" where
- *              0xHHHH is the hex representation of the invalid chanspec.
- *
- * @see		CHANSPEC_STR_LEN
- *
+ * Return: A pointer to @buf. The buffer will have the ASCII
+ * representation of the given chspec, or "invalid 0xHHHH" where
+ * 0xHHHH is the hex representation of the invalid chanspec.
+ * See %CHANSPEC_STR_LEN.
  * Wrapper function for wf_chspec_ntoa. In case of an error it puts
  * the original chanspec in the output buffer, prepended with "invalid".
  * Can be directly used in print routines as it takes care of null
@@ -572,16 +557,13 @@ wf_chspec_ntoa_ex(chanspec_t chspec, char *buf)
 }
 
 /**
- * Convert chanspec to ascii string, or return NULL on error.
+ * wf_chspec_ntoa - Convert chanspec to ASCII string, or return NULL on error
+ * @chspec: chanspec to format.
+ * @buf: pointer to buf with room for at least CHANSPEC_STR_LEN bytes.
  *
- * @param	chspec   chanspec to format
- * @param	buf      pointer to buf with room for at least CHANSPEC_STR_LEN bytes
- *
- * @return      Returns pointer to passed in buf or NULL on error. On sucess, the buffer
- *              will have the ascii representation of the given chspec.
- *
- * @see		CHANSPEC_STR_LEN
- *
+ * Return: A pointer to @buf or NULL on error. On success, the buffer
+ * will have the ASCII representation of the given chspec.
+ * See %CHANSPEC_STR_LEN.
  * Given a chanspec and a string buffer, format the chanspec as a
  * string, and return the original pointer buf.
  * Min buffer length must be CHANSPEC_STR_LEN.
@@ -710,11 +692,10 @@ read_uint(const char **p, unsigned int *num)
 }
 
 /**
- * Convert ascii string to chanspec
+ * wf_chspec_aton - Convert ASCII string to chanspec
+ * @a: pointer to input string.
  *
- * @param	a     pointer to input string
- *
- * @return	Return > 0 if successful or 0 otherwise
+ * Return: The channel specification on success, or 0 on failure.
  */
 chanspec_t
 wf_chspec_aton(const char *a)
@@ -867,13 +848,13 @@ done_read:
 }
 
 /**
- * Verify the chanspec is using a legal set of parameters, i.e. that the
+ * DOC: wf_chspec_malformed
+ *
+ * @chanspec is the channel specification to check. Verify that the
  * chanspec specified a band, bw, pri_sb and channel and that the
  * combination could be legal given any set of circumstances.
  *
- * @param  chanspec   the chanspec to check
- *
- * @return Returns TRUE if the chanspec is malformed, FALSE if it looks good.
+ * Return: TRUE if the chanspec is malformed, FALSE if it looks good.
  */
 bool
 #ifdef BCMPOSTTRAPFN
@@ -1011,11 +992,10 @@ wf_chspec_malformed(chanspec_t chanspec)
 }
 
 /**
- * Verify the chanspec specifies a valid channel according to 802.11.
+ * wf_chspec_valid - Verify the chanspec specifies a valid channel according to 802.11
+ * @chanspec: The channel specification to check.
  *
- * @param   chanspec     the chanspec to check
- *
- * @return  Returns TRUE if the chanspec is a valid 802.11 channel
+ * Return: TRUE if the chanspec is a valid 802.11 channel
  */
 bool
 wf_chspec_valid(chanspec_t chanspec)
@@ -1141,7 +1121,10 @@ enum wf_iter_state {
 };
 
 /**
- * @brief  Initialize a chanspec iteration structure.
+ * wf_chanspec_iter_init - Initialize a chanspec iteration structure
+ * @iter: Channel specification iterator.
+ * @band: Frequency band to iterate.
+ * @bw: Channel bandwidth.
  */
 bool
 wf_chanspec_iter_init(wf_chanspec_iter_t *iter, chanspec_band_t band, chanspec_bw_t bw)
@@ -1195,7 +1178,9 @@ wf_chanspec_iter_init(wf_chanspec_iter_t *iter, chanspec_band_t band, chanspec_b
 }
 
 /**
- * Start the iterator off from the 'init' state.
+ * wf_chanspec_iter_firstchan - Start the iterator off from the 'init' state
+ * @iter: Channel specification iterator.
+ *
  * The internal state is set up and advanced to the first chanspec.
  */
 static void
@@ -1234,7 +1219,8 @@ wf_chanspec_iter_firstchan(wf_chanspec_iter_t *iter)
 }
 
 /**
- * @brief Return the current chanspec of the iteration.
+ * wf_chanspec_iter_current - Return the current chanspec of the iteration
+ * @iter: Channel specification iterator.
  */
 chanspec_t
 wf_chanspec_iter_current(wf_chanspec_iter_t *iter)
@@ -1243,7 +1229,9 @@ wf_chanspec_iter_current(wf_chanspec_iter_t *iter)
 }
 
 /**
- * @brief Advance the iteration to the next chanspec in the set.
+ * wf_chanspec_iter_next - Advance the iteration to the next chanspec in the set
+ * @iter: Channel specification iterator.
+ * @chspec: Output for the next channel specification.
  */
 bool
 wf_chanspec_iter_next(wf_chanspec_iter_t *iter, chanspec_t *chspec)
@@ -1279,6 +1267,9 @@ wf_chanspec_iter_next(wf_chanspec_iter_t *iter, chanspec_t *chspec)
 }
 
 /**
+ * wf_iter_next_bw - Select the next channel bandwidth
+ * @bw: Channel bandwidth.
+ *
  * When the iterator completes a particular bandwidth, this function
  * returns the next BW, or INVCHANSPEC when done.
  *
@@ -1313,7 +1304,8 @@ wf_iter_next_bw(chanspec_bw_t bw)
 }
 
 /**
- * This is the _iter_next() helper for 2g band chanspec iteration.
+ * wf_chanspec_iter_next_2g - This is the _iter_next() helper for 2g band chanspec iteration
+ * @iter: Channel specification iterator.
  */
 static bool
 wf_chanspec_iter_next_2g(wf_chanspec_iter_t *iter)
@@ -1358,7 +1350,9 @@ wf_chanspec_iter_next_2g(wf_chanspec_iter_t *iter)
 }
 
 /**
- * This is the _iter_next() helper for 5g band chanspec iteration.
+ * wf_chanspec_iter_next_5g - This is the _iter_next() helper for 5g band chanspec iteration
+ * @iter: Channel specification iterator.
+ *
  * The 5g iterator uses ranges of primary 20MHz channels, and the current BW, to create
  * each chanspec in the set.
  * When a 5g range is exhausted, wf_chanspec_iter_next_5g_range() is called to get the next
@@ -1413,12 +1407,15 @@ wf_chanspec_iter_next_5g(wf_chanspec_iter_t *iter)
 }
 
 /**
- * Helper function to set up the next range of primary 20MHz channels to
+ * wf_chanspec_iter_next_5g_range - Helper function to set up the next range of primary 20MHz channels to
+ * @iter: Channel specification iterator.
+ * @bw: Channel bandwidth.
+ *
  * iterate over for the current BW. This will advance
- *    iter->range_id
+ * iter->range_id
  * and set up
- *    iter->range.start
- *    iter->range.end
+ * iter->range.start
+ * iter->range.end
  * for the new range.
  * Returns FALSE if there are no more ranges in the current BW.
  */
@@ -1477,7 +1474,9 @@ wf_chanspec_iter_next_5g_range(wf_chanspec_iter_t *iter, chanspec_bw_t bw)
 }
 
 /**
- * This is the _iter_next() helper for 6g band chanspec iteration.
+ * wf_chanspec_iter_next_6g - This is the _iter_next() helper for 6g band chanspec iteration
+ * @iter: Channel specification iterator.
+ *
  * The 6g iterator uses ranges of primary 20MHz channels, and the current BW, to create
  * each chanspec in the set.
  * Each BW in 6g has one contiguous range of primary 20MHz channels. When a range is
@@ -1534,7 +1533,10 @@ wf_chanspec_iter_next_6g(wf_chanspec_iter_t *iter)
 }
 
 /**
- * Helper used by wf_chanspec_iter_firstchan() to set up the first range of
+ * wf_chanspec_iter_6g_range_init - Helper used by wf_chanspec_iter_firstchan() to set up the first range of
+ * @iter: Channel specification iterator.
+ * @bw: Channel bandwidth.
+ *
  * primary channels for the 6g band and for the BW being iterated.
  */
 static void
@@ -1559,12 +1561,11 @@ wf_chanspec_iter_6g_range_init(wf_chanspec_iter_t *iter, chanspec_bw_t bw)
 }
 
 /**
- * Verify that the channel is a valid 20MHz channel according to 802.11.
+ * wf_valid_20MHz_chan - Verify that the channel is a valid 20MHz channel according to 802.11
+ * @channel: 20MHz channel number to validate.
+ * @band: chanspec band.
  *
- * @param  channel   20MHz channel number to validate
- * @param  band      chanspec band
- *
- * @return Return TRUE if valid
+ * Return: Return TRUE if valid
  */
 bool
 wf_valid_20MHz_chan(uint channel, chanspec_band_t band)
@@ -1624,12 +1625,11 @@ wf_valid_20MHz_chan(uint channel, chanspec_band_t band)
 }
 
 /**
- * Verify that the center channel is a valid 40MHz center channel according to 802.11.
+ * wf_valid_40MHz_center_chan - Verify that the center channel is a valid 40MHz center channel according to 802.11
+ * @center_channel: 40MHz center channel to validate.
+ * @band: chanspec band.
  *
- * @param  center_channel   40MHz center channel to validate
- * @param  band             chanspec band
- *
- * @return Return TRUE if valid
+ * Return: Return TRUE if valid
  */
 bool
 wf_valid_40MHz_center_chan(uint center_channel, chanspec_band_t band)
@@ -1661,12 +1661,11 @@ wf_valid_40MHz_center_chan(uint center_channel, chanspec_band_t band)
 }
 
 /**
- * Verify that the center channel is a valid 80MHz center channel according to 802.11.
+ * wf_valid_80MHz_center_chan - Verify that the center channel is a valid 80MHz center channel according to 802.11
+ * @center_channel: 80MHz center channel to validate.
+ * @band: chanspec band.
  *
- * @param  center_channel   80MHz center channel to validate
- * @param  band             chanspec band
- *
- * @return Return TRUE if valid
+ * Return: Return TRUE if valid
  */
 bool
 wf_valid_80MHz_center_chan(uint center_channel, chanspec_band_t band)
@@ -1687,12 +1686,11 @@ wf_valid_80MHz_center_chan(uint center_channel, chanspec_band_t band)
 }
 
 /**
- * Verify that the center channel is a valid 160MHz center channel according to 802.11.
+ * wf_valid_160MHz_center_chan - Verify that the center channel is a valid 160MHz center channel according to 802.11
+ * @center_channel: 160MHz center channel to validate.
+ * @band: chanspec band.
  *
- * @param  center_channel   160MHz center channel to validate
- * @param  band             chanspec band
- *
- * @return Return TRUE if valid
+ * Return: Return TRUE if valid
  */
 bool
 wf_valid_160MHz_center_chan(uint center_channel, chanspec_band_t band)
@@ -1719,12 +1717,11 @@ wf_valid_160MHz_center_chan(uint center_channel, chanspec_band_t band)
 }
 
 /**
- * Verify that the center channel is a valid 240MHz center channel according to 802.11.
+ * wf_valid_240MHz_center_chan - Verify that the center channel is a valid 240MHz center channel according to 802.11
+ * @center_channel: 240MHz center channel to validate.
+ * @band: chanspec band.
  *
- * @param  center_channel   240MHz center channel to validate
- * @param  band             chanspec band
- *
- * @return Return TRUE if valid
+ * Return: Return TRUE if valid
  */
 bool
 wf_valid_240MHz_center_chan(uint center_channel, chanspec_band_t band)
@@ -1742,12 +1739,11 @@ wf_valid_240MHz_center_chan(uint center_channel, chanspec_band_t band)
 }
 
 /**
- * Verify that the center channel is a valid 320MHz center channel according to 802.11.
+ * wf_valid_320MHz_center_chan - Verify that the center channel is a valid 320MHz center channel according to 802.11
+ * @center_channel: 320MHz center channel to validate.
+ * @band: chanspec band.
  *
- * @param  center_channel   320MHz center channel to validate
- * @param  band             chanspec band
- *
- * @return Return TRUE if valid
+ * Return: Return TRUE if valid
  */
 bool
 wf_valid_320MHz_center_chan(uint center_channel, chanspec_band_t band)
@@ -1784,14 +1780,13 @@ wf_chspec_coexist(chanspec_t chspec1, chanspec_t chspec2)
 }
 
 /**
- * Create a 20MHz chanspec for the given band.
+ * wf_create_20MHz_chspec - Create a 20MHz chanspec for the given band
+ * @channel: 20MHz channel number.
+ * @band: a chanspec band (e.g. WL_CHANSPEC_BAND_2G).
  *
  * This function returns a 20MHz chanspec in the given band.
  *
- * @param	channel   20MHz channel number
- * @param	band      a chanspec band (e.g. WL_CHANSPEC_BAND_2G)
- *
- * @return Returns a 20MHz chanspec, or IVNCHANSPEC in case of error.
+ * Return: a 20MHz chanspec, or IVNCHANSPEC in case of error.
  */
 chanspec_t
 wf_create_20MHz_chspec(uint channel, chanspec_band_t band)
@@ -1814,17 +1809,19 @@ wf_create_20MHz_chspec(uint channel, chanspec_band_t band)
 }
 
 /**
+ * wf_create_40MHz_chspec - Create a 40 MHz channel specification
+ * @primary_channel: primary 20Mhz channel.
+ * @center_channel: center channel of the 40MHz channel.
+ * @band: band of the 40MHz channel (chanspec_band_t value).
+ *
  * Returns the chanspec for a 40MHz channel given the primary 20MHz channel number,
  * the center channel number, and the band.
  *
- * @param  primary_channel  primary 20Mhz channel
- * @param  center_channel   center channel of the 40MHz channel
- * @param  band             band of the 40MHz channel (chanspec_band_t value)
  *
  * The center_channel can be one of the 802.11 spec valid 40MHz chenter channels
  * in the given band.
  *
- * @return returns a 40MHz chanspec, or INVCHANSPEC in case of error
+ * Return: returns a 40MHz chanspec, or INVCHANSPEC in case of error
  */
 chanspec_t
 wf_create_40MHz_chspec(uint primary_channel, uint center_channel,
@@ -1850,17 +1847,19 @@ wf_create_40MHz_chspec(uint primary_channel, uint center_channel,
 }
 
 /**
+ * wf_create_40MHz_chspec_primary_sb - Create a 40 MHz specification with a primary sideband
+ * @primary_channel: primary 20Mhz channel.
+ * @primary_subband: sub-band of the 20MHz primary channel (chanspec_subband_t value).
+ * @band: band of the 40MHz channel (chanspec_band_t value).
+ *
  * Returns the chanspec for a 40MHz channel given the primary 20MHz channel number,
  * the sub-band for the primary 20MHz channel, and the band.
  *
- * @param  primary_channel  primary 20Mhz channel
- * @param  primary_subband  sub-band of the 20MHz primary channel (chanspec_subband_t value)
- * @param  band             band of the 40MHz channel (chanspec_band_t value)
  *
  * The primary channel and sub-band should describe one of the 802.11 spec valid
  * 40MHz channels in the given band.
  *
- * @return returns a 40MHz chanspec, or INVCHANSPEC in case of error
+ * Return: returns a 40MHz chanspec, or INVCHANSPEC in case of error
  */
 chanspec_t
 wf_create_40MHz_chspec_primary_sb(uint primary_channel, chanspec_subband_t primary_subband,
@@ -1881,17 +1880,19 @@ wf_create_40MHz_chspec_primary_sb(uint primary_channel, chanspec_subband_t prima
 }
 
 /**
+ * wf_create_80MHz_chspec - Create an 80 MHz channel specification
+ * @primary_channel: primary 20Mhz channel.
+ * @center_channel: center channel of the 80MHz channel.
+ * @band: band of the 80MHz channel (chanspec_band_t value).
+ *
  * Returns the chanspec for an 80MHz channel given the primary 20MHz channel number,
  * the center channel number, and the band.
  *
- * @param  primary_channel  primary 20Mhz channel
- * @param  center_channel   center channel of the 80MHz channel
- * @param  band             band of the 80MHz channel (chanspec_band_t value)
  *
  * The center_channel can be one of {42, 58, 106, 122, 138, 155} for 5G,
  * or {7 + 16*X for 0 <= X <= 13} for 6G.
  *
- * @return returns an 80MHz chanspec, or INVCHANSPEC in case of error
+ * Return: returns an 80MHz chanspec, or INVCHANSPEC in case of error
  */
 chanspec_t
 wf_create_80MHz_chspec(uint primary_channel, uint center_channel,
@@ -1917,17 +1918,19 @@ wf_create_80MHz_chspec(uint primary_channel, uint center_channel,
 }
 
 /**
+ * wf_create_160MHz_chspec - Create a 160 MHz channel specification
+ * @primary_channel: primary 20Mhz channel.
+ * @center_channel: center channel of the 160MHz channel.
+ * @band: band of the 160MHz channel (chanspec_band_t value).
+ *
  * Returns the chanspec for an 160MHz channel given the primary 20MHz channel number,
  * the center channel number, and the band.
  *
- * @param  primary_channel  primary 20Mhz channel
- * @param  center_channel   center channel of the 160MHz channel
- * @param  band             band of the 160MHz channel (chanspec_band_t value)
  *
  * The center_channel can be one of {50, 114} for 5G,
  * or {15 + 32*X for 0 <= X <= 7} for 6G.
  *
- * @return returns an 160MHz chanspec, or INVCHANSPEC in case of error
+ * Return: returns an 160MHz chanspec, or INVCHANSPEC in case of error
  */
 chanspec_t
 wf_create_160MHz_chspec(uint primary_channel, uint center_channel, chanspec_band_t band)
@@ -1952,20 +1955,21 @@ wf_create_160MHz_chspec(uint primary_channel, uint center_channel, chanspec_band
 }
 
 /**
+ * wf_create_8080MHz_chspec - Create an 80+80 MHz channel specification
+ * @primary_channel: primary 20 Mhz channel.
+ * @chan0: center channel number of one frequency segment.
+ * @chan1: center channel number of the other frequency segment.
+ * @band: band of the 80+80 MHz channel (chanspec_band_t value).
+ *
  * Returns the chanspec for an 80+80MHz channel given the primary 20MHz channel number,
  * the center channel numbers for each frequency segment, and the band.
  *
- * @param  primary_channel  primary 20 Mhz channel
- * @param  chan0            center channel number of one frequency segment
- * @param  chan1            center channel number of the other frequency segment
- * @param  band             band of the 80+80 MHz channel (chanspec_band_t value)
  *
  * Parameters chan0 and chan1 are valid 80 MHz center channel numbers for the given band.
  * The primary channel must be contained in one of the 80 MHz channels. This routine
  * will determine which frequency segment is the primary 80 MHz segment.
  *
- * @return returns an 80+80 MHz chanspec, or INVCHANSPEC in case of error
- *
+ * Return: returns an 80+80 MHz chanspec, or INVCHANSPEC in case of error
  * Refer to 802.11-2016 section 21.3.14 "Channelization".
  */
 chanspec_t
@@ -2025,20 +2029,21 @@ wf_create_8080MHz_chspec(uint primary_channel, uint chan0, uint chan1,
 }
 
 /**
+ * wf_create_160160MHz_chspec - Create a 160+160 MHz channel specification
+ * @primary_channel: primary 20 Mhz channel.
+ * @chan0: center channel number of one frequency segment.
+ * @chan1: center channel number of the other frequency segment.
+ * @band: band of the 160+160 MHz channel (chanspec_band_t value).
+ *
  * Returns the chanspec for an 160+160MHz channel given the primary 20MHz channel number,
  * the center channel numbers for each frequency segment, and the band.
  *
- * @param  primary_channel  primary 20 Mhz channel
- * @param  chan0            center channel number of one frequency segment
- * @param  chan1            center channel number of the other frequency segment
- * @param  band             band of the 160+160 MHz channel (chanspec_band_t value)
  *
  * Parameters chan0 and chan1 are valid 160 MHz center channel numbers for the given band.
  * The primary channel must be contained in one of the 160 MHz channels. This routine
  * will determine which frequency segment is the primary 160 MHz segment.
  *
- * @return returns an 160+160 MHz chanspec, or INVCHANSPEC in case of error
- *
+ * Return: returns an 160+160 MHz chanspec, or INVCHANSPEC in case of error
  * Refer to <TBD> "Channelization".
  */
 chanspec_t
@@ -2098,15 +2103,15 @@ wf_create_160160MHz_chspec(uint primary_channel, uint chan0, uint chan1,
 }
 
 /**
+ * wf_create_240MHz_chspec - Create a 240 MHz channel specification
+ * @primary_channel: primary 20 Mhz channel.
+ * @center_channel: center channel number.
+ * @band: band of the 240 MHz channel (chanspec_band_t value).
+ *
  * Returns the chanspec for an 240MHz channel given the primary 20MHz channel number,
  * the center channel number, and the band.
  *
- * @param  primary_channel  primary 20 Mhz channel
- * @param  chan             center channel number
- * @param  band             band of the 240 MHz channel (chanspec_band_t value)
- *
- * @return returns an 240 MHz chanspec, or INVCHANSPEC in case of error
- *
+ * Return: returns an 240 MHz chanspec, or INVCHANSPEC in case of error
  * Refer to <TBD> "Channelization".
  */
 chanspec_t
@@ -2146,18 +2151,19 @@ wf_create_240MHz_chspec(uint primary_channel, uint center_channel, chanspec_band
 }
 
 /**
+ * wf_create_320MHz_chspec - Create a 320 MHz channel specification
+ * @primary_channel: primary 20 Mhz channel.
+ * @center_channel: center channel number.
+ * @band: band of the 320 MHz channel (chanspec_band_t value).
+ *
  * Returns the chanspec for an 320MHz channel given the primary 20MHz channel number,
  * the center channel number, and the band.
  *
- * @param  primary_channel  primary 20 Mhz channel
- * @param  chan             center channel number
- * @param  band             band of the 320 MHz channel (chanspec_band_t value)
  *
  * Parameters chan is valid 320 MHz center channel numbers for the given band.
  * The primary channel must be contained in one of the 320 MHz channels.
  *
- * @return returns an 320 MHz chanspec, or INVCHANSPEC in case of error
- *
+ * Return: returns an 320 MHz chanspec, or INVCHANSPEC in case of error
  * Refer to <TBD> "Channelization".
  */
 chanspec_t
@@ -2197,21 +2203,23 @@ wf_create_320MHz_chspec(uint primary_channel, uint center_channel, chanspec_band
 }
 
 /**
+ * wf_create_chspec - Create a channel specification with an explicit center channel
+ * @primary_channel: primary 20Mhz channel.
+ * @center_channel: center channel of the channel.
+ * @bw: width of the channel (chanspec_bw_t).
+ * @band: chanspec band of channel  (chanspec_band_t).
+ *
  * Returns the chanspec given the primary 20MHz channel number,
  * the center channel number, channel width, and the band. The channel width
  * must be 20, 40, 80, 160, 240 or 320 MHz.
  * 80+80 or 160+160 MHz chanspec creation is not handled by this function,
  * use wf_create_8080MHz_chspec() or wf_create_160160MHz_chspec()instead.
  *
- * @param  primary_channel  primary 20Mhz channel
- * @param  center_channel   center channel of the channel
- * @param  bw               width of the channel (chanspec_bw_t)
- * @param  band             chanspec band of channel  (chanspec_band_t)
  *
  * The center_channel can be one of the 802.11 spec valid center channels
  * for the given bandwidth in the given band.
  *
- * @return returns a chanspec, or INVCHANSPEC in case of error
+ * Return: returns a chanspec, or INVCHANSPEC in case of error
  */
 chanspec_t
 wf_create_chspec(uint primary_channel, uint center_channel,
@@ -2268,28 +2276,24 @@ wf_create_chspec(uint primary_channel, uint center_channel,
 }
 
 /**
+ * wf_create_chspec_from_primary - Create a channel specification from a primary channel
+ * @primary_channel: primary 20Mhz channel.
+ * @bw: width of the channel (chanspec_bw_t).
+ * @band: chanspec band of channel  (chanspec_band_t).
+ *
  * Returns the chanspec given the primary 20MHz channel number,
  * channel width, and the band.
  *
- * @param  primary_channel  primary 20Mhz channel
- * @param  bw               width of the channel (chanspec_bw_t)
- * @param  band             chanspec band of channel  (chanspec_band_t)
- *
- * @return returns a chanspec, or INVCHANSPEC in case of error
- *
+ * Return: returns a chanspec, or INVCHANSPEC in case of error
  * This function is a similar to wf_create_chspec() but does not require the
  * center_channel parameter. As a result, it can not create 40MHz channels on
  * the 2G band.
- *
  * This function supports creating 20MHz bandwidth chanspecs on any band.
- *
  * For the 2GHz band, 40MHz channels overlap, so two 40MHz channels may
  * have the same primary 20MHz channel. This function will return INVCHANSPEC
  * whenever called with a bandwidth of 40MHz or wider for the 2GHz band.
- *
  * 5GHz and 6GHz bands have non-overlapping 40/80/160 MHz channels, so a
  * 20MHz primary channel uniquely specifies a wider channel in a given band.
- *
  * 80+80MHz channels also cannot be uniquely defined. This function will return
  * INVCHANSPEC whenever bandwidth of WL_CHANSPEC_BW_8080.
  */
@@ -2371,15 +2375,14 @@ wf_create_chspec_from_primary(uint primary_channel, chanspec_bw_t bw, chanspec_b
 }
 
 /**
- * Return the primary 20MHz channel.
+ * wf_chspec_primary20_chan - Return the primary 20MHz channel
+ * @chspec: input chanspec.
  *
  * This function returns the channel number of the primary 20MHz channel. For
  * 20MHz channels this is just the channel number. For 40MHz or wider channels
  * it is the primary 20MHz channel specified by the chanspec.
  *
- * @param	chspec    input chanspec
- *
- * @return Returns the channel number of the primary 20MHz channel
+ * Return: the channel number of the primary 20MHz channel
  */
 uint8
 wf_chspec_primary20_chan(chanspec_t chspec)
@@ -2456,14 +2459,15 @@ wf_chspec_primary20_chan(chanspec_t chspec)
 }
 
 /**
+ * DOC: wf_chspec_to_bw_str
+ *
  * Return the bandwidth string for a given chanspec
  *
  * This function returns the bandwidth string for the passed chanspec.
+ * The caller supplies the input channel specification.
  *
- * @param	chspec    input chanspec
- *
- * @return Returns the bandwidth string:
- *         "320", "160+160", "20", "40", "80", "160", "80+80", "240"
+ * Return: The bandwidth string:
+ * "320", "160+160", "20", "40", "80", "160", "80+80", "240"
  */
 const char *
 BCMRAMFN(wf_chspec_to_bw_str)(chanspec_t chspec)
@@ -2472,15 +2476,14 @@ BCMRAMFN(wf_chspec_to_bw_str)(chanspec_t chspec)
 }
 
 /**
- * Return the primary 20MHz chanspec of a given chanspec
+ * wf_chspec_primary20_chspec - Return the primary 20MHz chanspec of a given chanspec
+ * @chspec: input chanspec.
  *
  * This function returns the chanspec of the primary 20MHz channel. For 20MHz
  * channels this is just the chanspec. For 40MHz or wider channels it is the
  * chanspec of the primary 20MHz channel specified by the chanspec.
  *
- * @param	chspec    input chanspec
- *
- * @return Returns the chanspec of the primary 20MHz channel
+ * Return: the chanspec of the primary 20MHz channel
  */
 chanspec_t
 wf_chspec_primary20_chspec(chanspec_t chspec)
@@ -2555,16 +2558,15 @@ wf_channel2chspec(uint pri_ch, uint bw)
 }
 
 /**
- * Return the primary 40MHz chanspec or a 40MHz or wider channel
+ * wf_chspec_primary40_chspec - Return the primary 40MHz chanspec or a 40MHz or wider channel
+ * @chspec: input chanspec.
  *
  * This function returns the chanspec for the primary 40MHz of an 80MHz or wider channel.
  * The primary 40MHz channel is the 40MHz sub-band that contains the primary 20MHz channel.
  * The primary 20MHz channel of the returned 40MHz chanspec is the same as the primary 20MHz
  * channel of the input chanspec.
  *
- * @param	chspec    input chanspec
- *
- * @return Returns the chanspec of the primary 20MHz channel
+ * Return: the chanspec of the primary 20MHz channel
  */
 chanspec_t
 wf_chspec_primary40_chspec(chanspec_t chspec)
@@ -2605,11 +2607,10 @@ wf_chspec_primary40_chspec(chanspec_t chspec)
 }
 
 /**
- * Return the chanspec band for a given frequency.
+ * wf_mhz2chanspec_band - Return the chanspec band for a given frequency
+ * @freq: frequency in MHz of the channel center.
  *
- * @param  freq		frequency in MHz of the channel center
- *
- * @return  Returns chanspec band of frequency (chanspec_band_t)
+ * Return: chanspec band of frequency (chanspec_band_t)
  */
 chanspec_band_t
 wf_mhz2chanspec_band(uint freq)
@@ -2628,40 +2629,30 @@ wf_mhz2chanspec_band(uint freq)
 }
 
 /**
- * Return the channel number for a given frequency and base frequency.
+ * wf_mhz2channel - Return the channel number for a given frequency and base frequency
+ * @freq: frequency in MHz of the channel center.
+ * @start_factor: starting base frequency in 500 KHz units.
  *
- * @param   freq            frequency in MHz of the channel center
- * @param   start_factor    starting base frequency in 500 KHz units
- *
- * @return  Returns a channel number > 0, or -1 on error
- *
+ * Return: a channel number > 0, or -1 on error
  * The returned channel number is relative to the given base frequency.
- *
  * The base frequency is specified as (start_factor * 500 kHz).
  * Constants WF_CHAN_FACTOR_2_4_G, WF_CHAN_FACTOR_5_G, and WF_CHAN_FACTOR_6_G are
  * defined for 2.4 GHz, 5 GHz, and 6 GHz bands.
- *
  * If the given base frequency is zero these base frequencies are assumed:
- *
- *              freq (GHz)  -> assumed base freq (GHz)
- *  2G band   2.4   - 2.5      2.407
- *  5G band   5.0   - 5.940    5.000
- *  6G band   5.940 - 7.205    5.940
- *
+ * freq (GHz)  -> assumed base freq (GHz)
+ * 2G band   2.4   - 2.5      2.407
+ * 5G band   5.0   - 5.940    5.000
+ * 6G band   5.940 - 7.205    5.940
  * It is an error if the start_factor is zero and the freq is not in one of
  * these ranges.
- *
  * The returned channel will be in the range [1, 14] in the 2.4 GHz band,
  * [1, 253] for 6 GHz band, or [1, 200] otherwise.
- *
  * It is an error if the start_factor is WF_CHAN_FACTOR_2_4_G and the
  * frequency is not a 2.4 GHz channel. For any other start factor the frequency
  * must be an even 5 MHz multiple greater than the base frequency.
- *
  * For a start_factor WF_CHAN_FACTOR_6_G, the frequency may be up to 7.205 MHz
  * (channel 253). For any other start_factor, the frequence can be up to
  * 1 GHz from the base freqency (channel 200).
- *
  * Reference 802.11-2016, section 17.3.8.3 and section 16.3.6.3
  */
 int
@@ -2727,7 +2718,9 @@ wf_mhz2channel(uint freq, uint start_factor)
 }
 
 /**
- * Return the center frequency in MHz of the given channel and base frequency.
+ * wf_channel2mhz - Return the center frequency in MHz of the given channel and base frequency
+ * @ch: input channel number.
+ * @start_factor: base frequency in 500 kHz units, e.g. 10000 for 5 GHz.
  *
  * The channel number is interpreted relative to the given base frequency.
  *
@@ -2744,11 +2737,7 @@ wf_mhz2channel(uint freq, uint start_factor)
  *
  * Reference 802.11-2016, section 17.3.8.3 and section 16.3.6.3
  *
- * @param	channel       input channel number
- * @param	start_factor  base frequency in 500 kHz units, e.g. 10000 for 5 GHz
- *
- * @return Returns a frequency in MHz
- *
+ * Return: a frequency in MHz
  * @see  WF_CHAN_FACTOR_2_4_G
  * @see  WF_CHAN_FACTOR_5_G
  * @see  WF_CHAN_FACTOR_6_G

@@ -1701,7 +1701,7 @@ static void __timekeeping_inject_sleeptime(struct timekeeper *tk,
 }
 
 #if defined(CONFIG_PM_SLEEP) && defined(CONFIG_RTC_HCTOSYS_DEVICE)
-/**
+/*
  * We have three kinds of time sources to use for sleep time
  * injection, the preference order is:
  * 1) non-stop clocksource
@@ -1722,7 +1722,7 @@ bool timekeeping_rtc_skipresume(void)
 	return !suspend_timing_needed;
 }
 
-/**
+/*
  * 1) can be determined whether to use or not only when doing
  * timekeeping_resume() which is invoked after rtc_suspend(),
  * so we can't skip rtc_suspend() surely if system has 1).
@@ -2417,7 +2417,8 @@ unsigned long random_get_entropy_fallback(void)
 EXPORT_SYMBOL_GPL(random_get_entropy_fallback);
 
 /**
- * do_adjtimex() - Accessor function to NTP __do_adjtimex function
+ * do_adjtimex - accessor to the NTP adjustment implementation
+ * @txc: requested clock adjustment parameters
  */
 int do_adjtimex(struct __kernel_timex *txc)
 {
@@ -2485,7 +2486,9 @@ int do_adjtimex(struct __kernel_timex *txc)
 
 #ifdef CONFIG_NTP_PPS
 /**
- * hardpps() - Accessor function to NTP __hardpps function
+ * hardpps - accessor for the NTP pulse-per-second correction
+ * @phase_ts: pulse timestamp in the adjusted time domain
+ * @raw_ts: pulse timestamp in the raw time domain
  */
 void hardpps(const struct timespec64 *phase_ts, const struct timespec64 *raw_ts)
 {

@@ -95,7 +95,8 @@ static ssize_t gt91xx_config_read_proc(struct file *, char __user *, size_t, lof
 static ssize_t gt91xx_config_write_proc(struct file *, const char __user *, size_t, loff_t *);
 
 //static struct proc_dir_entry *gt91xx_config_proc = NULL;
-static const struct file_operations config_proc_ops = {
+/* The legacy factory procfs endpoint is disabled in this driver. */
+static const struct file_operations config_proc_ops __maybe_unused = {
     .owner = THIS_MODULE,
     .read = gt91xx_config_read_proc,
     .write = gt91xx_config_write_proc,
@@ -584,12 +585,14 @@ static void goodix_ts_work_func(struct work_struct *work)
     u8  touch_num = 0;
     u8  finger = 0;
     static u16 pre_touch = 0;
-    static u8 pre_key = 0;
+#if (GTP_HAVE_TOUCH_KEY || GTP_PEN_HAVE_BUTTON)
+    static u8 pre_key;
+    u8 key_value;
+#endif
 #if GTP_WITH_PEN
     u8 pen_active = 0;
     static u8 pre_pen = 0;
 #endif
-    u8  key_value = 0;
     u8* coor_data = NULL;
     s32 input_x = 0;
     s32 input_y = 0;
@@ -875,8 +878,8 @@ static void goodix_ts_work_func(struct work_struct *work)
         }
     #endif
     }
-#endif
     pre_key = key_value;
+#endif
 
     GTP_DEBUG("pre_touch:%02x, finger:%02x.", pre_touch, finger);
 
@@ -2257,8 +2260,10 @@ static s32 gtp_bak_ref_proc(struct goodix_ts_data *ts, u8 mode)
     s32 i = 0;
     s32 j = 0;
     u16 ref_sum = 0;
-    u16 learn_cnt = 0;
-    u16 chksum = 0;
+#if DEBUG_SWITCH
+    u16 learn_cnt;
+    u16 chksum;
+#endif
     s32 ref_seg_len = 0;
     s32 ref_grps = 0;
     struct file *ref_filp = NULL;
@@ -2332,10 +2337,12 @@ static s32 gtp_bak_ref_proc(struct goodix_ts_data *ts, u8 mode)
             {
                 ref_sum += (p_bak_ref[i + j * ref_seg_len] << 8) + p_bak_ref[i+1 + j * ref_seg_len];
             }
+#if DEBUG_SWITCH
             learn_cnt = (p_bak_ref[j * ref_seg_len + ref_seg_len -4] << 8) + (p_bak_ref[j * ref_seg_len + ref_seg_len -3]);
             chksum = (p_bak_ref[j * ref_seg_len + ref_seg_len -2] << 8) + (p_bak_ref[j * ref_seg_len + ref_seg_len -1]);
             GTP_DEBUG("learn count = %d", learn_cnt);
             GTP_DEBUG("chksum = %d", chksum);
+#endif
             GTP_DEBUG("ref_sum = 0x%04X", ref_sum & 0xFFFF);
             // Sum(1~ref_seg_len) == 1
             if (1 != ref_sum)

@@ -59,6 +59,8 @@
 bool use_spi_crc = 1;
 module_param(use_spi_crc, bool, 0);
 
+const unsigned int mmc_init_freqs[] = { 400000, 300000, 200000, 100000 };
+
 static int mmc_schedule_delayed_work(struct delayed_work *work,
 				     unsigned long delay)
 {
@@ -2251,16 +2253,16 @@ void mmc_rescan(struct work_struct *work)
 		goto out;
 	}
 
-	for (i = 0; i < ARRAY_SIZE(freqs); i++) {
-		unsigned int freq = freqs[i];
+	for (i = 0; i < ARRAY_SIZE(mmc_init_freqs); i++) {
+		unsigned int freq = mmc_init_freqs[i];
 		if (freq > host->f_max) {
-			if (i + 1 < ARRAY_SIZE(freqs))
+			if (i + 1 < ARRAY_SIZE(mmc_init_freqs))
 				continue;
 			freq = host->f_max;
 		}
 		if (!mmc_rescan_try_freq(host, max(freq, host->f_min)))
 			break;
-		if (freqs[i] <= host->f_min)
+		if (mmc_init_freqs[i] <= host->f_min)
 			break;
 	}
 
@@ -2278,7 +2280,7 @@ void mmc_rescan(struct work_struct *work)
 
 void mmc_start_host(struct mmc_host *host)
 {
-	host->f_init = max(min(freqs[0], host->f_max), host->f_min);
+	host->f_init = max(min(mmc_init_freqs[0], host->f_max), host->f_min);
 	host->rescan_disable = 0;
 
 	if (!(host->caps2 & MMC_CAP2_NO_PRESCAN_POWERUP)) {

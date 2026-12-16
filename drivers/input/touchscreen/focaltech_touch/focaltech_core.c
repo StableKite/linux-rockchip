@@ -1701,10 +1701,12 @@ static int fts_ts_resume(struct device *dev)
     return 0;
 }
 
+#if !defined(CONFIG_FB) && defined(CONFIG_PM)
 static const struct dev_pm_ops focaltech_ts_pm_ops = {
 	.suspend = fts_ts_suspend,
 	.resume = fts_ts_resume,
 };
+#endif
 
 /*****************************************************************************
 * I2C Driver

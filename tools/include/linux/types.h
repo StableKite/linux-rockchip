@@ -13,6 +13,12 @@
 #include <asm/types.h>
 #include <asm/posix_types.h>
 
+/* Shared guard: tools and tools/uapi headers may be included together. */
+#if defined(__SIZEOF_INT128__) && !defined(__TOOLS_U128_TYPE_DEFINED)
+#define __TOOLS_U128_TYPE_DEFINED
+typedef unsigned __int128 __u128;
+#endif
+
 struct page;
 struct kmem_cache;
 

@@ -128,6 +128,17 @@ extern const struct iw_handler_def wl_iw_handler_def;
 extern int wl_iw_ioctl(struct net_device *dev, struct ifreq *rq, int cmd);
 extern int wl_iw_get_wireless_stats(struct net_device *dev, struct iw_statistics *wstats);
 int wl_iw_send_priv_event(struct net_device *dev, char *flag);
+int wl_iw_parse_data_tlv(char **list_str, void *dst, int dst_size, const char token,
+	int input_size, int *bytes_left);
+int wl_iw_parse_channel_list_tlv(char **list_str, uint16 *channel_list, int channel_num,
+	int *bytes_left);
+int wl_iw_parse_ssid_list(char **list_str, wlc_ssid_t *ssid, int idx, int max);
+int wl_iw_parse_channel_list(char **list_str, uint16 *channel_list, int channel_num);
+#ifdef WL_ESCAN
+int wl_iw_handle_scanresults_ies(char **event_p, char *end, struct iw_request_info *info,
+	wl_bss_info_v109_t *bi);
+#endif
+
 int wl_iw_attach(struct net_device *dev);
 void wl_iw_detach(struct net_device *dev);
 s32 wl_iw_autochannel(struct net_device *dev, char* command, int total_len);

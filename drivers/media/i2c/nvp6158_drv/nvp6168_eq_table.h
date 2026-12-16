@@ -348,24 +348,6 @@ static nvp6158_video_equalizer_distance_table_s nvp6168_equalizer_distance_fmtde
 	},
 	[ TVI_4M_15P ] = {
 		{
-			.hsync_stage[0] = 0x36D233,
-			.hsync_stage[1] = 0x34188C,
-			.hsync_stage[2] = 0x31059E,
-			.hsync_stage[3] = 0x2E6C01,
-			.hsync_stage[4] = 0x2C188B,
-			.hsync_stage[5] = 0x2A870F,
-		},
-		{
-			.agc_stage[0]   = 0x00,
-			.agc_stage[1]   = 0x00,
-			.agc_stage[2]   = 0x00,
-			.agc_stage[3]   = 0x00,
-			.agc_stage[4]   = 0x00,
-			.agc_stage[5]   = 0x00,
-		}
-	},
-	[ TVI_4M_15P ] = {
-		{
 			.hsync_stage[0] = 0x35DE4D,
 			.hsync_stage[1] = 0x331214,
 			.hsync_stage[2] = 0x2FDCA5,

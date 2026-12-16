@@ -25,7 +25,7 @@
 
 		i2c8_max96745_1_backlight: backlight@1 {
 			compatible = "pwm-backlight";
-			reg = <0>;
+			reg = <1>;
 			pwms = <&pwm1 0 1000000 0>;
 			brightness-levels = <0 4 8 16 32 64 128 255>;
 			default-brightness-level = <6>;
@@ -33,7 +33,7 @@
 
 		i2c8_max96745_2_backlight: backlight@2 {
 			compatible = "pwm-backlight";
-			reg = <0>;
+			reg = <2>;
 			pwms = <&pwm7 0 1000000 0>;
 			brightness-levels = <0 4 8 16 32 64 128 255>;
 			default-brightness-level = <6>;

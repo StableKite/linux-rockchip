@@ -30,6 +30,8 @@
 };
 
 &dsi1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	status = "disabled";
 	power-supply = <&vcc_mipi>;
 
@@ -39,11 +41,7 @@
 		status = "disabled";
 
 		ports {			
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 
 				panel_in_dsi1: endpoint {
 					remote-endpoint = <&dsi1_out_panel>;
@@ -58,11 +56,7 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			dsi1_out_panel: endpoint@0 {
-				reg = <0>;
+			dsi1_out_panel: endpoint {
 				remote-endpoint = <&panel_in_dsi1>;
 			};
 		};

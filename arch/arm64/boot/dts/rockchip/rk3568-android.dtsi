@@ -60,12 +60,13 @@
 };
 
 &reserved_memory {
-	linux,cma {
+	linux,cma@10000000 {
 		compatible = "shared-dma-pool";
 		inactive;
 		reusable;
 		reg = <0x0 0x10000000 0x0 0x00800000>;
 		linux,cma-default;
+		linux,cma-legacy-name = "linux,cma";
 	};
 
 	ramoops: ramoops@110000 {

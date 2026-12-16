@@ -5,6 +5,7 @@
 
 #include <linux/clk.h>
 #include <linux/mm.h>
+#include <linux/of_address.h>
 #include <linux/platform_device.h>
 #include <linux/pm_domain.h>
 #include <linux/pm_runtime.h>
@@ -170,8 +171,44 @@ static void panthor_device_free_page(struct drm_device *ddev, void *data)
 	__free_page(data);
 }
 
+/* The boot-time Panthor profile shares the disabled vendor GPU's aperture. */
+static int panthor_device_map_shared_gpu_reg(struct panthor_device *ptdev)
+{
+	struct device *dev = ptdev->base.dev;
+	struct device_node *owner;
+	struct resource res;
+	int ret;
+
+	if (!of_device_is_compatible(dev->of_node, "rockchip,rk3588-mali") ||
+	    platform_get_resource(to_platform_device(dev), IORESOURCE_MEM, 0))
+		return -EINVAL;
+
+	owner = of_parse_phandle(dev->of_node, "rockchip,shared-gpu-reg", 0);
+	if (!owner)
+		return -EINVAL;
+
+	if (!of_device_is_compatible(owner, "arm,mali-valhall"))
+		ret = -EINVAL;
+	else if (of_device_is_available(owner))
+		ret = -EBUSY;
+	else
+		ret = of_address_to_resource(owner, 0, &res);
+	of_node_put(owner);
+	if (ret)
+		return ret;
+
+	ptdev->iomem = devm_ioremap_resource(dev, &res);
+	if (IS_ERR(ptdev->iomem))
+		return PTR_ERR(ptdev->iomem);
+
+	ptdev->phys_addr = res.start;
+	return 0;
+}
+
 int panthor_device_init(struct panthor_device *ptdev)
 {
+	bool shared_reg = of_property_present(ptdev->base.dev->of_node,
+					      "rockchip,shared-gpu-reg");
 	u32 *dummy_page_virt;
 	struct resource *res;
 	struct page *p;
@@ -220,6 +257,13 @@ int panthor_device_init(struct panthor_device *ptdev)
 	if (ret)
 		return ret;
 
+	if (shared_reg) {
+		ret = panthor_device_map_shared_gpu_reg(ptdev);
+		if (ret)
+			return dev_err_probe(ptdev->base.dev, ret,
+					     "failed to reserve shared GPU registers\n");
+	}
+
 	ret = panthor_clk_init(ptdev);
 	if (ret)
 		return ret;
@@ -228,12 +272,14 @@ int panthor_device_init(struct panthor_device *ptdev)
 	if (ret)
 		return ret;
 
-	ptdev->iomem = devm_platform_get_and_ioremap_resource(to_platform_device(ptdev->base.dev),
-							      0, &res);
-	if (IS_ERR(ptdev->iomem))
-		return PTR_ERR(ptdev->iomem);
+	if (!shared_reg) {
+		ptdev->iomem = devm_platform_get_and_ioremap_resource(
+			to_platform_device(ptdev->base.dev), 0, &res);
+		if (IS_ERR(ptdev->iomem))
+			return PTR_ERR(ptdev->iomem);
 
-	ptdev->phys_addr = res->start;
+		ptdev->phys_addr = res->start;
+	}
 
 	ret = devm_pm_runtime_enable(ptdev->base.dev);
 	if (ret)

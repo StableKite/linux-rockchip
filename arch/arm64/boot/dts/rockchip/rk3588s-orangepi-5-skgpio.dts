@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/* OPTIONAL opi5 GPIO metadata-only DTB variant. No default DTS edits. */
+#include "rk3588s-orangepi-5.dts"
+#include "rk3588s-orangepi-5-stablekite-gpio-mux.dtsi"

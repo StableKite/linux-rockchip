@@ -1036,7 +1036,10 @@ static s32 gt1x_wakeup_sleep(void)
 }
 
 /**
- * gt1x_send_cmd - seng cmd
+ * gt1x_send_cmd - send a command to the controller.
+ * @cmd: command byte.
+ * @data: command argument.
+ *
  * must write data & checksum first
  * byte    content
  * 0       cmd
@@ -1139,8 +1142,10 @@ s32 gt1x_request_event_handler(void)
 /**
  * gt1x_touch_event_handler - handle touch event
  * (pen event, key event, finger touch envent)
- * @data:
- * Return    <0: failed, 0: succeed
+ * @data: initial touch report bytes.
+ * @dev: touch input device.
+ * @pen_dev: pen input device.
+ * Return: 0 on success or a negative error code.
  */
 s32 gt1x_touch_event_handler(u8 *data, struct input_dev *dev, struct input_dev *pen_dev)
 {
@@ -1437,7 +1442,7 @@ void gt1x_pen_up(s32 id)
 }
 #endif
 
-/**
+/*
  * Proximity Module
  */
 #if GTP_PROXIMITY
@@ -1743,7 +1748,7 @@ static void gt1x_ps_deinit(void)
 
 #endif /*GTP_PROXIMITY */
 
-/**
+/*
  *			ESD Protect Module
  */
 #if GTP_ESD_PROTECT
@@ -1831,7 +1836,7 @@ static void gt1x_esd_check_func(struct work_struct *work)
 }
 #endif
 
-/**
+/*
  *              Smart Cover Module
  */
 #if GTP_SMART_COVER
@@ -2017,7 +2022,7 @@ static void gt1x_smart_cover_deinit(void)
 }
 #endif
 
-/**
+/*
  * Charger Detect & Switch Module
  */
 #if GTP_CHARGER_SWITCH
@@ -2129,9 +2134,7 @@ void gt1x_charger_switch(s32 on)
 
 /**
  * gt1x_charger_config - check and update charging status configuration
- * @dir_update
- * 	 0: check before send charging status configuration
- *  	 1: directly send charging status configuration
+ * @dir_update: send the configuration even when charging status is unchanged.
  *
  */
 void gt1x_charger_config(s32 dir_update)

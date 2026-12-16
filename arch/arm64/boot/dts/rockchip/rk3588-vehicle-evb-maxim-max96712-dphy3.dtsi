@@ -6,7 +6,7 @@
 #include <dt-bindings/display/media-bus-format.h>
 
 / {
-	max96712_dphy3_osc0: max96712-dphy3-oscillator@0 {
+	max96712_dphy3_osc0: max96712-dphy3-oscillator {
 		compatible = "fixed-clock";
 		#clock-cells = <1>;
 		clock-frequency = <25000000>;

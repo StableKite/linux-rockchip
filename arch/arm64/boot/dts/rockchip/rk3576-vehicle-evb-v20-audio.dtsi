@@ -6,13 +6,13 @@
 
 / {
 
-	dummy_codec0: dummy-codec@0 {
+	dummy_codec0: dummy-codec-0 {
 		status = "okay";
 		compatible = "rockchip,dummy-codec";
 		#sound-dai-cells = <0>;
 	};
 
-	dummy_codec1: dummy-codec@1 {
+	dummy_codec1: dummy-codec-1 {
 		status = "okay";
 		compatible = "rockchip,dummy-codec";
 		#sound-dai-cells = <0>;

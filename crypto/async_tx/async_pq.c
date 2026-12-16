@@ -11,10 +11,7 @@
 #include <linux/async_tx.h>
 #include <linux/gfp.h>
 
-/**
- * pq_scribble_page - space to hold throwaway P or Q buffer for
- * synchronous gen_syndrome
- */
+/* Scratch space for synchronous P/Q generation. */
 static struct page *pq_scribble_page;
 
 /* the struct page *blocks[] parameter passed to async_gen_syndrome()
@@ -30,6 +27,12 @@ static struct page *pq_scribble_page;
 
 /**
  * do_async_gen_syndrome - asynchronously calculate P and/or Q
+ * @chan: DMA channel for the syndrome operation
+ * @scfs: syndrome coefficients for the source blocks
+ * @disks: number of RAID data and parity blocks
+ * @unmap: DMA mapping information for blocks and destinations
+ * @dma_flags: DMA engine preparation flags
+ * @submit: asynchronous transaction controls
  */
 static __async_inline struct dma_async_tx_descriptor *
 do_async_gen_syndrome(struct dma_chan *chan,
@@ -102,6 +105,11 @@ do_async_gen_syndrome(struct dma_chan *chan,
 
 /**
  * do_sync_gen_syndrome - synchronously calculate a raid6 syndrome
+ * @blocks: source and destination block array
+ * @offsets: byte offsets within each block
+ * @disks: total data and parity block count
+ * @len: number of bytes to process
+ * @submit: transaction controls for synchronous fallback
  */
 static void
 do_sync_gen_syndrome(struct page **blocks, unsigned int *offsets, int disks,
@@ -281,7 +289,7 @@ pq_val_chan(struct async_submit_ctl *submit, struct page **blocks, int disks, si
 /**
  * async_syndrome_val - asynchronously validate a raid6 syndrome
  * @blocks: source blocks from idx 0..disks-3, P @ disks-2 and Q @ disks-1
- * @offset: common offset into each block (src and dest) to start transaction
+ * @offsets: byte offsets for the source and destination blocks
  * @disks: number of blocks (including missing P or Q, see below)
  * @len: length of operation in bytes
  * @pqres: on val failure SUM_CHECK_P_RESULT and/or SUM_CHECK_Q_RESULT are set

@@ -58,10 +58,7 @@
 &rkcif_dvp {
 	status = "okay";
 	ports {
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		port@0 {
+		port {
 			#address-cells = <1>;
 			#size-cells = <0>;
 			/* Parallel bus endpoint */

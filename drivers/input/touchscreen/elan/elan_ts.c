@@ -1390,7 +1390,6 @@ static ssize_t elan_iap_read(struct file *filp, char *buff, size_t count, loff_t
 {
 	char *tmp;
 	int ret;
-	long rc;
 	struct elan_ts_data *ts = (struct elan_ts_data *)filp->private_data;
 	struct i2c_client *client = ts->client;
 
@@ -1414,9 +1413,8 @@ static ssize_t elan_iap_read(struct file *filp, char *buff, size_t count, loff_t
 		dev_err(&client->dev, "[elan error]elan elan_i2c_recv fail, ret=%d \n", ret);
 	}
 
-	if (ret == count){
-		rc = copy_to_user(buff, tmp, count);
-	}
+	if (ret == count && copy_to_user(buff, tmp, count))
+		ret = -EFAULT;
    
 	if (ts->user_handle_irq == 1) {
 		ts->int_val = 1;

@@ -62,6 +62,7 @@ static struct workqueue_struct *device_link_wq;
  * __fwnode_link_add - Create a link between two fwnode_handles.
  * @con: Consumer end of the link.
  * @sup: Supplier end of the link.
+ * @flags: Firmware link flags to set, including on an existing link.
  *
  * Create a fwnode link between fwnode handles @con and @sup. The fwnode link
  * represents the detail that the firmware lists @sup fwnode as supplying a
@@ -72,8 +73,8 @@ static struct workqueue_struct *device_link_wq;
  * driver core will automatically delete the fwnode link between @con and @sup
  * after doing that.
  *
- * Attempts to create duplicate links between the same pair of fwnode handles
- * are ignored and there is no reference counting.
+ * Repeated requests for the same pair of fwnode handles merge the flags
+ * into the existing link. Links are not reference counted.
  */
 static int __fwnode_link_add(struct fwnode_handle *con,
 			     struct fwnode_handle *sup, u8 flags)
@@ -1915,17 +1916,17 @@ static bool fwnode_ancestor_init_without_drv(struct fwnode_handle *fwnode)
 
 /**
  * __fw_devlink_relax_cycles - Relax and mark dependency cycles.
- * @con: Potential consumer device.
+ * @con_handle: Potential consumer's fwnode.
  * @sup_handle: Potential supplier's fwnode.
  *
  * Needs to be called with fwnode_lock and device link lock held.
  *
  * Check if @sup_handle or any of its ancestors or suppliers direct/indirectly
- * depend on @con. This function can detect multiple cyles between @sup_handle
- * and @con. When such dependency cycles are found, convert all device links
- * created solely by fw_devlink into SYNC_STATE_ONLY device links. Also, mark
- * all fwnode links in the cycle with FWLINK_FLAG_CYCLE so that when they are
- * converted into a device link in the future, they are created as
+ * depend on @con_handle. This function can detect multiple cycles between
+ * @sup_handle and @con_handle. When it finds a cycle, it converts device links
+ * in that cycle created solely by fw_devlink into SYNC_STATE_ONLY device links.
+ * It also marks all fwnode links in the cycle with FWLINK_FLAG_CYCLE so
+ * they are later converted into
  * SYNC_STATE_ONLY device links. This is the equivalent of doing
  * fw_devlink=permissive just between the devices in the cycle. We need to do
  * this because, at this point, fw_devlink can't tell which of these

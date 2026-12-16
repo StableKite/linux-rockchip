@@ -6676,6 +6676,9 @@ void __sched schedule_idle(void)
 }
 
 #if defined(CONFIG_CONTEXT_TRACKING_USER) && !defined(CONFIG_HAVE_CONTEXT_TRACKING_USER_OFFSTACK)
+/* Entry point for architecture exception return assembly. */
+asmlinkage void schedule_user(void);
+
 asmlinkage __visible void __sched schedule_user(void)
 {
 	/*

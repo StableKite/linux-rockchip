@@ -35,8 +35,15 @@
 		VOP_REG_VER_MASK(off, _mask, s, false, \
 				 _major, _begin_minor, _end_minor)
 
+#if IS_ENABLED(CONFIG_CPU_RK3572) || IS_ENABLED(CONFIG_CPU_RK3576) || \
+    IS_ENABLED(CONFIG_CPU_RV1126B)
 static const struct vop_mcu_bypass_cfg rk3576_lit_mcu_bypass_cfg;
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_PX30) || IS_ENABLED(CONFIG_CPU_RK3036) || \
+    IS_ENABLED(CONFIG_CPU_RK30XX) || IS_ENABLED(CONFIG_CPU_RK312X) || \
+    IS_ENABLED(CONFIG_CPU_RK3308) || IS_ENABLED(CONFIG_CPU_RV1126) || \
+    IS_ENABLED(CONFIG_CPU_RV1126B)
 static const uint32_t formats_win_full[] = {
 	DRM_FORMAT_XRGB8888,
 	DRM_FORMAT_ARGB8888,
@@ -53,7 +60,10 @@ static const uint32_t formats_win_full[] = {
 	DRM_FORMAT_NV24,
 	DRM_FORMAT_NV42,
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK322X) || IS_ENABLED(CONFIG_CPU_RK3288) || \
+    IS_ENABLED(CONFIG_CPU_RK3328) || IS_ENABLED(CONFIG_CPU_RK3368)
 static const uint32_t formats_win_full_10bit[] = {
 	DRM_FORMAT_XRGB8888,
 	DRM_FORMAT_ARGB8888,
@@ -73,7 +83,9 @@ static const uint32_t formats_win_full_10bit[] = {
 	DRM_FORMAT_NV20, /* yuv422_10bit linear mode, 2 plane, no padding */
 	DRM_FORMAT_NV30, /* yuv444_10bit linear mode, 2 plane, no padding */
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3399)
 static const uint32_t formats_win_full_10bit_yuyv[] = {
 	DRM_FORMAT_XRGB8888,
 	DRM_FORMAT_ARGB8888,
@@ -97,7 +109,14 @@ static const uint32_t formats_win_full_10bit_yuyv[] = {
 	DRM_FORMAT_YUYV, /* yuv422_8bit[YUYV] linear mode or non-Linear mode */
 	DRM_FORMAT_UYVY, /* yuv422_8bit[UYVY] linear mode or non-Linear mode */
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_PX30) || IS_ENABLED(CONFIG_CPU_RK3036) || \
+    IS_ENABLED(CONFIG_CPU_RK30XX) || IS_ENABLED(CONFIG_CPU_RK312X) || \
+    IS_ENABLED(CONFIG_CPU_RK3288) || IS_ENABLED(CONFIG_CPU_RK3308) || \
+    IS_ENABLED(CONFIG_CPU_RK3368) || IS_ENABLED(CONFIG_CPU_RK3399) || \
+    IS_ENABLED(CONFIG_CPU_RK3506) || IS_ENABLED(CONFIG_CPU_RV1106) || \
+    IS_ENABLED(CONFIG_CPU_RV1126) || IS_ENABLED(CONFIG_CPU_RV1126B)
 static const uint32_t formats_win_lite[] = {
 	DRM_FORMAT_XRGB8888,
 	DRM_FORMAT_ARGB8888,
@@ -108,14 +127,18 @@ static const uint32_t formats_win_lite[] = {
 	DRM_FORMAT_RGB565,
 	DRM_FORMAT_BGR565,
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3572) || IS_ENABLED(CONFIG_CPU_RK3576)
 static const uint32_t formats_win_ebc[] = {
 	DRM_FORMAT_XRGB8888,
 	DRM_FORMAT_ARGB8888,
 	DRM_FORMAT_RGB888,
 	DRM_FORMAT_RGB565,
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_PX30) || IS_ENABLED(CONFIG_CPU_RK3399)
 static const uint64_t format_modifiers[] = {
 	DRM_FORMAT_MOD_LINEAR,
 	DRM_FORMAT_MOD_INVALID,
@@ -159,14 +182,20 @@ static const uint64_t format_modifiers_afbc[] = {
 	DRM_FORMAT_MOD_LINEAR,
 	DRM_FORMAT_MOD_INVALID,
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RV1126B)
 static const u32 formats_wb[] = {
 	DRM_FORMAT_RGB888,
 	DRM_FORMAT_ARGB8888,
 	DRM_FORMAT_RGB565,
 	DRM_FORMAT_NV12,
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK322X) || IS_ENABLED(CONFIG_CPU_RK3288) || \
+    IS_ENABLED(CONFIG_CPU_RK3328) || IS_ENABLED(CONFIG_CPU_RK3368) || \
+    IS_ENABLED(CONFIG_CPU_RK3399)
 static const struct vop_scl_extension rk3288_win_full_scl_ext = {
 	.cbcr_vsd_mode = VOP_REG(RK3288_WIN0_CTRL1, 0x1, 31),
 	.cbcr_vsu_mode = VOP_REG(RK3288_WIN0_CTRL1, 0x1, 30),
@@ -198,7 +227,10 @@ static const struct vop_scl_regs rk3288_win_full_scl = {
 	.scale_cbcr_x = VOP_REG(RK3288_WIN0_SCL_FACTOR_CBR, 0xffff, 0x0),
 	.scale_cbcr_y = VOP_REG(RK3288_WIN0_SCL_FACTOR_CBR, 0xffff, 16),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK322X) || IS_ENABLED(CONFIG_CPU_RK3288) || \
+    IS_ENABLED(CONFIG_CPU_RK3328) || IS_ENABLED(CONFIG_CPU_RK3368)
 static const struct vop_win_phy rk3288_win01_data = {
 	.scl = &rk3288_win_full_scl,
 	.data_formats = formats_win_full_10bit,
@@ -222,7 +254,9 @@ static const struct vop_win_phy rk3288_win01_data = {
 	.dst_alpha_ctl = VOP_REG(RK3288_WIN0_DST_ALPHA_CTRL, 0xffffffff, 0),
 	.channel = VOP_REG_VER(RK3288_WIN0_CTRL2, 0xff, 0, 3, 8, 8),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3288)
 static const struct vop_win_phy rk3288_win23_data = {
 	.data_formats = formats_win_lite,
 	.nformats = ARRAY_SIZE(formats_win_lite),
@@ -268,7 +302,10 @@ static const struct vop_win_phy *rk3288_area_data[] = {
 	&rk3288_area2_data,
 	&rk3288_area3_data
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK322X) || IS_ENABLED(CONFIG_CPU_RK3288) || \
+    IS_ENABLED(CONFIG_CPU_RK3368) || IS_ENABLED(CONFIG_CPU_RK3399)
 static const struct vop_ctrl rk3288_ctrl_data = {
 	.version = VOP_REG(RK3288_VERSION_INFO, 0xffff, 16),
 	.standby = VOP_REG(RK3288_SYS_CTRL, 0x1, 22),
@@ -377,6 +414,7 @@ static const struct vop_ctrl rk3288_ctrl_data = {
 
 	.cfg_done = VOP_REG(RK3288_REG_CFG_DONE, 0x1, 0),
 };
+#endif
 
 /*
  * Note: rk3288 has a dedicated 'cursor' window, however, that window requires
@@ -384,6 +422,7 @@ static const struct vop_ctrl rk3288_ctrl_data = {
  * window 3 for the drm cursor.
  *
  */
+#if IS_ENABLED(CONFIG_CPU_RK3288)
 static const struct vop_win_data rk3288_vop_win_data[] = {
 	{ .base = 0x00, .phy = &rk3288_win01_data,
 	  .type = DRM_PLANE_TYPE_PRIMARY },
@@ -450,7 +489,10 @@ static const struct vop_data rk3288_vop_lit = {
 	.win = rk3288_vop_win_data,
 	.win_size = ARRAY_SIZE(rk3288_vop_win_data),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK322X) || IS_ENABLED(CONFIG_CPU_RK3328) || \
+    IS_ENABLED(CONFIG_CPU_RK3368) || IS_ENABLED(CONFIG_CPU_RK3399)
 static const int rk3368_vop_intrs[] = {
 	FS_INTR,
 	FS_NEW_INTR,
@@ -467,7 +509,9 @@ static const int rk3368_vop_intrs[] = {
 	FS_FIELD_INTR,
 	DSP_HOLD_VALID_INTR,
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3368)
 static const struct vop_intr rk3368_vop_intr = {
 	.intrs = rk3368_vop_intrs,
 	.nintrs = ARRAY_SIZE(rk3368_vop_intrs),
@@ -477,7 +521,9 @@ static const struct vop_intr rk3368_vop_intr = {
 	.enable = VOP_REG_MASK(RK3368_INTR_EN, 0x3fff, 0),
 	.clear = VOP_REG_MASK(RK3368_INTR_CLEAR, 0x3fff, 0),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3368) || IS_ENABLED(CONFIG_CPU_RK3399)
 static const struct vop_win_phy rk3368_win23_data = {
 	.data_formats = formats_win_lite,
 	.nformats = ARRAY_SIZE(formats_win_lite),
@@ -496,7 +542,11 @@ static const struct vop_win_phy rk3368_win23_data = {
 	.color_key = VOP_REG(RK3368_WIN2_COLOR_KEY, 0xffffff, 0),
 	.color_key_en = VOP_REG(RK3368_WIN2_COLOR_KEY, 0x1, 24),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_PX30) || IS_ENABLED(CONFIG_CPU_RK3368) || \
+    IS_ENABLED(CONFIG_CPU_RK3399) || IS_ENABLED(CONFIG_CPU_RV1126) || \
+    IS_ENABLED(CONFIG_CPU_RV1126B)
 static const struct vop_win_phy rk3368_area1_data = {
 	.enable = VOP_REG(RK3368_WIN2_CTRL0, 0x1, 8),
 	.format = VOP_REG(RK3368_WIN2_CTRL0, 0x3, 9),
@@ -532,7 +582,9 @@ static const struct vop_win_phy *rk3368_area_data[] = {
 	&rk3368_area2_data,
 	&rk3368_area3_data
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3368)
 static const struct vop_win_data rk3368_vop_win_data[] = {
 	{ .base = 0x00, .phy = &rk3288_win01_data,
 	  .type = DRM_PLANE_TYPE_PRIMARY },
@@ -560,7 +612,10 @@ static const struct vop_data rk3368_vop = {
 	.win = rk3368_vop_win_data,
 	.win_size = ARRAY_SIZE(rk3368_vop_win_data),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK322X) || IS_ENABLED(CONFIG_CPU_RK3368) || \
+    IS_ENABLED(CONFIG_CPU_RK3399)
 static const struct vop_intr rk3366_vop_intr = {
 	.intrs = rk3368_vop_intrs,
 	.nintrs = ARRAY_SIZE(rk3368_vop_intrs),
@@ -570,7 +625,9 @@ static const struct vop_intr rk3366_vop_intr = {
 	.enable = VOP_REG_MASK(RK3366_INTR_EN0, 0xffff, 0),
 	.clear = VOP_REG_MASK(RK3366_INTR_CLEAR0, 0xffff, 0),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3368)
 static const struct vop_grf_ctrl rk3368_vop_grf_ctrl = {
 	.grf_dclk_inv = VOP_REG(RK3368_GRF_SOC_CON6, 0x1, 5),
 };
@@ -588,7 +645,9 @@ static const struct vop_data rk3366_vop = {
 	.win = rk3368_vop_win_data,
 	.win_size = ARRAY_SIZE(rk3368_vop_win_data),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3399)
 static const uint32_t vop_csc_y2r_bt601[] = {
 	0x00000400, 0x0400059c, 0xfd25fea0, 0x07170400,
 	0x00000000, 0xfff4cab4, 0x00087932, 0xfff1d4f2,
@@ -778,7 +837,9 @@ static const struct vop_data rk3399_vop_lit = {
 	.win = rk3399_vop_lit_win_data,
 	.win_size = ARRAY_SIZE(rk3399_vop_lit_win_data),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK322X)
 static const struct vop_win_data rk322x_vop_win_data[] = {
 	{ .base = 0x00, .phy = &rk3288_win01_data,
 	  .type = DRM_PLANE_TYPE_PRIMARY },
@@ -798,7 +859,9 @@ static const struct vop_data rk3228_vop = {
 	.win = rk322x_vop_win_data,
 	.win_size = ARRAY_SIZE(rk322x_vop_win_data),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3328)
 static const u32 sdr2hdr_bt1886eotf_yn_for_hlg_hdr[65] = {
 	0,
 	1,	7,	17,	35,
@@ -1198,19 +1261,25 @@ static const struct vop_data rk3328_vop = {
 	.win = rk3328_vop_win_data,
 	.win_size = ARRAY_SIZE(rk3328_vop_win_data),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3036) || IS_ENABLED(CONFIG_CPU_RK312X)
 static const struct vop_scl_regs rk3036_win0_scl = {
 	.scale_yrgb_x = VOP_REG(RK3036_WIN0_SCL_FACTOR_YRGB, 0xffff, 0x0),
 	.scale_yrgb_y = VOP_REG(RK3036_WIN0_SCL_FACTOR_YRGB, 0xffff, 16),
 	.scale_cbcr_x = VOP_REG(RK3036_WIN0_SCL_FACTOR_CBR, 0xffff, 0x0),
 	.scale_cbcr_y = VOP_REG(RK3036_WIN0_SCL_FACTOR_CBR, 0xffff, 16),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3036)
 static const struct vop_scl_regs rk3036_win1_scl = {
 	.scale_yrgb_x = VOP_REG(RK3036_WIN1_SCL_FACTOR_YRGB, 0xffff, 0x0),
 	.scale_yrgb_y = VOP_REG(RK3036_WIN1_SCL_FACTOR_YRGB, 0xffff, 16),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3036) || IS_ENABLED(CONFIG_CPU_RK312X)
 static const struct vop_win_phy rk3036_win0_data = {
 	.scl = &rk3036_win0_scl,
 	.data_formats = formats_win_full,
@@ -1229,7 +1298,9 @@ static const struct vop_win_phy rk3036_win0_data = {
 	.alpha_en = VOP_REG(RK3036_ALPHA_CTRL, 0x1, 0),
 	.alpha_pre_mul = VOP_REG(RK3036_DSP_CTRL0, 0x1, 29),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3036)
 static const struct vop_win_phy rk3036_win1_data = {
 	.scl = &rk3036_win1_scl,
 	.data_formats = formats_win_lite,
@@ -1252,7 +1323,9 @@ static const struct vop_win_data rk3036_vop_win_data[] = {
 	{ .base = 0x00, .phy = &rk3036_win1_data,
 	  .type = DRM_PLANE_TYPE_OVERLAY },
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3036) || IS_ENABLED(CONFIG_CPU_RK312X)
 static const int rk3036_vop_intrs[] = {
 	DSP_HOLD_VALID_INTR,
 	FS_INTR,
@@ -1305,7 +1378,9 @@ static const struct vop_ctrl rk3036_ctrl_data = {
 	.vact_st_end_f1 = VOP_REG(RK3036_DSP_VACT_ST_END_F1, 0x1fff1fff, 0),
 	.cfg_done = VOP_REG(RK3036_REG_CFG_DONE, 0x1, 0),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3036)
 static const struct vop_data rk3036_vop = {
 	.soc_id = 0x3036,
 	.vop_id = 0,
@@ -1317,7 +1392,9 @@ static const struct vop_data rk3036_vop = {
 	.win = rk3036_vop_win_data,
 	.win_size = ARRAY_SIZE(rk3036_vop_win_data),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK30XX)
 static const struct vop_scl_regs rk3066_win_scl = {
 	.scale_yrgb_x = VOP_REG(RK3066_WIN0_SCL_FACTOR_YRGB, 0xffff, 0x0),
 	.scale_yrgb_y = VOP_REG(RK3066_WIN0_SCL_FACTOR_YRGB, 0xffff, 16),
@@ -1425,7 +1502,11 @@ static const struct vop_data rk3066_vop = {
 	.win = rk3066_vop_win_data,
 	.win_size = ARRAY_SIZE(rk3066_vop_win_data),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_PX30) || IS_ENABLED(CONFIG_CPU_RK3506) || \
+    IS_ENABLED(CONFIG_CPU_RV1106) || IS_ENABLED(CONFIG_CPU_RV1126) || \
+    IS_ENABLED(CONFIG_CPU_RV1126B)
 static const int rk3366_vop_lit_intrs[] = {
 	FS_INTR,
 	FS_NEW_INTR,
@@ -1440,7 +1521,10 @@ static const int rk3366_vop_lit_intrs[] = {
 	WIN2_EMPTY_INTR,
 	POST_BUF_EMPTY_INTR
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_PX30) || IS_ENABLED(CONFIG_CPU_RK3308) || \
+    IS_ENABLED(CONFIG_CPU_RV1126) || IS_ENABLED(CONFIG_CPU_RV1126B)
 static const struct vop_scl_regs rk3366_lit_win_scl = {
 	.scale_yrgb_x = VOP_REG(RK3366_LIT_WIN0_SCL_FACTOR_YRGB, 0xffff, 0x0),
 	.scale_yrgb_y = VOP_REG(RK3366_LIT_WIN0_SCL_FACTOR_YRGB, 0xffff, 16),
@@ -1474,7 +1558,10 @@ static const struct vop_win_phy rk3366_lit_win0_data = {
 	.color_key_en = VOP_REG(RK3366_LIT_WIN0_COLOR_KEY, 0x1, 24),
 	.channel = VOP_REG(RK3366_LIT_WIN0_CTRL0, 0xff, 12),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_PX30) || IS_ENABLED(CONFIG_CPU_RK3308) || \
+    IS_ENABLED(CONFIG_CPU_RV1106)
 static const struct vop_win_phy rk3366_lit_win1_data = {
 	.data_formats = formats_win_lite,
 	.nformats = ARRAY_SIZE(formats_win_lite),
@@ -1496,14 +1583,20 @@ static const struct vop_win_phy rk3366_lit_win1_data = {
 	.color_key_en = VOP_REG(RK3366_LIT_WIN1_COLOR_KEY, 0x1, 24),
 	.channel = VOP_REG(RK3366_LIT_WIN1_CTRL1, 0xf, 8),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3308)
 static const struct vop_win_data rk3366_vop_lit_win_data[] = {
 	{ .base = 0x00, .phy = &rk3366_lit_win0_data,
 	  .type = DRM_PLANE_TYPE_PRIMARY },
 	{ .base = 0x00, .phy = &rk3366_lit_win1_data,
 	  .type = DRM_PLANE_TYPE_CURSOR },
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_PX30) || IS_ENABLED(CONFIG_CPU_RK3506) || \
+    IS_ENABLED(CONFIG_CPU_RV1106) || IS_ENABLED(CONFIG_CPU_RV1126) || \
+    IS_ENABLED(CONFIG_CPU_RV1126B)
 static const struct vop_intr rk3366_lit_intr = {
 	.intrs = rk3366_vop_lit_intrs,
 	.nintrs = ARRAY_SIZE(rk3366_vop_lit_intrs),
@@ -1513,7 +1606,9 @@ static const struct vop_intr rk3366_lit_intr = {
 	.enable = VOP_REG_MASK(RK3366_LIT_INTR_EN, 0xffff, 0),
 	.clear = VOP_REG_MASK(RK3366_LIT_INTR_CLEAR, 0xffff, 0),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK312X)
 static const struct vop_win_phy rk3126_win1_data = {
 	.data_formats = formats_win_lite,
 	.nformats = ARRAY_SIZE(formats_win_lite),
@@ -1547,12 +1642,14 @@ static const struct vop_data rk3126_vop = {
 	.win = rk3126_vop_win_data,
 	.win_size = ARRAY_SIZE(rk3126_vop_win_data),
 };
+#endif
 
 /* PX30 VOPB win2 is same with RK3368,
  * but RK3368 win2 register offset is 0xb0 and px30 is 0x190,
  * so we set the PX30 VOPB win2 base = 0x190 - 0xb0 = 0xe0
  */
 
+#if IS_ENABLED(CONFIG_CPU_PX30)
 static const struct vop_ctrl px30_ctrl_data = {
 	.standby = VOP_REG(RK3366_LIT_SYS_CTRL2, 0x1, 1),
 	.axi_outstanding_max_num = VOP_REG(RK3366_LIT_SYS_CTRL1, 0x1f, 16),
@@ -1638,7 +1735,10 @@ static const struct vop_ctrl px30_ctrl_data = {
 	.edpi_ctrl_mode = VOP_REG(RK3366_LIT_SYS_CTRL2, 0x1, 10),
 	.edpi_te_en = VOP_REG(RK3366_LIT_SYS_CTRL2, 0x1, 9),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_PX30) || IS_ENABLED(CONFIG_CPU_RV1126) || \
+    IS_ENABLED(CONFIG_CPU_RV1126B)
 static const struct vop_win_phy px30_win23_data = {
 	.data_formats = formats_win_lite,
 	.nformats = ARRAY_SIZE(formats_win_lite),
@@ -1660,7 +1760,9 @@ static const struct vop_win_phy px30_win23_data = {
 	.color_key = VOP_REG(RK3368_WIN2_COLOR_KEY, 0xffffff, 0),
 	.color_key_en = VOP_REG(RK3368_WIN2_COLOR_KEY, 0x1, 24),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_PX30)
 static const struct vop_win_data px30_vop_big_win_data[] = {
 	{ .base = 0x00, .phy = &rk3366_lit_win0_data,
 	  .type = DRM_PLANE_TYPE_OVERLAY },
@@ -1710,7 +1812,9 @@ static const struct vop_data px30_vop_big = {
 	.win = px30_vop_big_win_data,
 	.win_size = ARRAY_SIZE(px30_vop_big_win_data),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3308)
 static const struct vop_ctrl rk3308_ctrl_data = {
 	.standby = VOP_REG(RK3366_LIT_SYS_CTRL2, 0x1, 1),
 	.axi_outstanding_max_num = VOP_REG(RK3366_LIT_SYS_CTRL1, 0x1f, 16),
@@ -1810,7 +1914,9 @@ static const struct vop_data rk3308_vop = {
 	.win = rk3366_vop_lit_win_data,
 	.win_size = ARRAY_SIZE(rk3366_vop_lit_win_data),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RV1126)
 static const struct vop_ctrl rv1126_ctrl_data = {
 	.standby = VOP_REG(RK3366_LIT_SYS_CTRL2, 0x1, 1),
 	.axi_outstanding_max_num = VOP_REG(RK3366_LIT_SYS_CTRL1, 0x1f, 16),
@@ -1891,7 +1997,9 @@ static const struct vop_ctrl rv1126_ctrl_data = {
 	.edpi_ctrl_mode = VOP_REG(RK3366_LIT_SYS_CTRL2, 0x1, 10),
 	.edpi_te_en = VOP_REG(RK3366_LIT_SYS_CTRL2, 0x1, 9),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RV1126) || IS_ENABLED(CONFIG_CPU_RV1126B)
 static const struct vop_win_data rv1126_vop_win_data[] = {
 	{ .base = 0x00, .phy = &rk3366_lit_win0_data,
 	  .type = DRM_PLANE_TYPE_OVERLAY },
@@ -1901,7 +2009,9 @@ static const struct vop_win_data rv1126_vop_win_data[] = {
 	  .area = rk3368_area_data,
 	  .area_size = ARRAY_SIZE(rk3368_area_data), },
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RV1126)
 static const struct vop_grf_ctrl rv1126_grf_ctrl = {
 	.grf_dclk_inv = VOP_REG(RV1126_GRF_IOFUNC_CON3, 0x1, 2),
 };
@@ -1918,7 +2028,9 @@ static const struct vop_data rv1126_vop = {
 	.win = rv1126_vop_win_data,
 	.win_size = ARRAY_SIZE(rv1126_vop_win_data),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RV1126B)
 static const struct vop_ctrl rv1126b_ctrl_data = {
 	.cfg_done = VOP_REG(RK3366_LIT_REG_CFG_DONE, 0x1, 0),
 	.dsp_background = VOP_REG(RK3366_LIT_DSP_BG, 0x00ffffff, 0),
@@ -2079,7 +2191,9 @@ static const struct vop_data rv1126b_vop = {
 	.win_size = ARRAY_SIZE(rv1126_vop_win_data),
 	.mcu_bypass_cfg = &rk3576_lit_mcu_bypass_cfg,
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RV1106)
 static const struct vop_ctrl rv1106_ctrl_data = {
 	.standby = VOP_REG(RK3366_LIT_SYS_CTRL2, 0x1, 1),
 	.axi_outstanding_max_num = VOP_REG(RK3366_LIT_SYS_CTRL1, 0x1f, 16),
@@ -2163,7 +2277,9 @@ static const struct vop_data rv1106_vop = {
 	.win = rv1106_vop_win_data,
 	.win_size = ARRAY_SIZE(rv1106_vop_win_data),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3506)
 static const struct vop_ctrl rk3506_ctrl_data = {
 	.cfg_done = VOP_REG(RK3366_LIT_REG_CFG_DONE, 0x1, 0),
 
@@ -2305,7 +2421,9 @@ static const struct vop_data rk3506_vop = {
 	.win_size = ARRAY_SIZE(rk3506_vop_win_data),
 	.mcu_bypass_cfg = &rk3506_mcu_bypass_cfg,
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3572) || IS_ENABLED(CONFIG_CPU_RK3576)
 static const struct vop_ctrl rk3576_lit_ctrl_data = {
 	.cfg_done = VOP_REG(EBC_CONFIG_DONE, 0x1, 0),
 
@@ -2362,7 +2480,9 @@ static const struct vop_ctrl rk3576_lit_ctrl_data = {
 
 	.dsp_background = VOP_REG(EBC_DSP_BG, 0xffffffff, 0),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3576)
 static const int rk3576_vop_lit_intrs[] = {
 	FS_INTR,
 	DMA_FINISH_INTR,
@@ -2421,7 +2541,10 @@ static const struct vop_grf_ctrl rk3576_lit_grf_ctrl = {
 	.grf_dclk_inv = VOP_REG(RK3576_VCCIO_IOC_MISC_CON8, 0x1, 9),
 	.grf_vopl_sel = VOP_REG(RK3576_VCCIO_IOC_MISC_CON8, 0x1, 11),
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3572) || IS_ENABLED(CONFIG_CPU_RK3576) || \
+    IS_ENABLED(CONFIG_CPU_RV1126B)
 static const struct vop_mcu_bypass_cfg rk3576_lit_mcu_bypass_cfg = {
 	.timing = {
 		.mcu_pix_total = 53,
@@ -2432,7 +2555,9 @@ static const struct vop_mcu_bypass_cfg rk3576_lit_mcu_bypass_cfg = {
 	},
 	.dclk_rate = 150000000,
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3576)
 static const struct vop_data rk3576_vop_lit = {
 	.soc_id = 0x3576,
 	.vop_id = 0,
@@ -2447,7 +2572,9 @@ static const struct vop_data rk3576_vop_lit = {
 	.win_size = ARRAY_SIZE(rk3576_lit_win_data),
 	.mcu_bypass_cfg = &rk3576_lit_mcu_bypass_cfg,
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3572)
 static const int rk3572_vop_lit_intrs[] = {
 	FS_INTR,
 	DMA_FINISH_INTR,
@@ -2530,6 +2657,7 @@ static const struct vop_data rk3572_vop_lit = {
 	.win_size = ARRAY_SIZE(rk3572_lit_win_data),
 	.mcu_bypass_cfg = &rk3576_lit_mcu_bypass_cfg,
 };
+#endif
 
 static const struct of_device_id vop_driver_dt_match[] = {
 #if IS_ENABLED(CONFIG_CPU_RK3036)

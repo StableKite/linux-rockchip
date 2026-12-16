@@ -229,18 +229,21 @@ void __put_user_ns(struct user_namespace *ns)
 EXPORT_SYMBOL(__put_user_ns);
 
 /**
- * idmap_key struct holds the information necessary to find an idmapping in a
- * sorted idmap array. It is passed to cmp_map_id() as first argument.
+ * struct idmap_key - Search key for an ordered ID mapping array
+ * @map_up: Search from the lower namespace towards the upper namespace.
+ * @id: First ID in the requested range.
+ * @count: Number of IDs in the range.
  */
 struct idmap_key {
-	bool map_up; /* true  -> id from kid; false -> kid from id */
-	u32 id; /* id to find */
-	u32 count; /* == 0 unless used with map_id_range_down() */
+	bool map_up;
+	u32 id;
+	u32 count;
 };
 
 /**
- * cmp_map_id - Function to be passed to bsearch() to find the requested
- * idmapping. Expects struct idmap_key to be passed via @k.
+ * cmp_map_id - Compare the requested ID range with a mapping extent.
+ * @k: Search key of type struct idmap_key.
+ * @e: Entry of type struct uid_gid_extent.
  */
 static int cmp_map_id(const void *k, const void *e)
 {
@@ -270,6 +273,10 @@ static int cmp_map_id(const void *k, const void *e)
 
 /**
  * map_id_range_down_max - Find idmap via binary search in ordered idmap array.
+ * @extents: Number of entries in the mapping array.
+ * @map: The UID or GID map to search.
+ * @id: First ID in the upper namespace.
+ * @count: Number of IDs in the range.
  * Can only be called if number of mappings exceeds UID_GID_MAP_MAX_BASE_EXTENTS.
  */
 static struct uid_gid_extent *
@@ -286,7 +293,11 @@ map_id_range_down_max(unsigned extents, struct uid_gid_map *map, u32 id, u32 cou
 }
 
 /**
- * map_id_range_down_base - Find idmap via binary search in static extent array.
+ * map_id_range_down_base - Search the inline array for an ID range.
+ * @extents: Number of entries in the mapping array.
+ * @map: The UID or GID map to search.
+ * @id: First ID in the upper namespace.
+ * @count: Number of IDs in the range.
  * Can only be called if number of mappings is equal or less than
  * UID_GID_MAP_MAX_BASE_EXTENTS.
  */
@@ -335,7 +346,10 @@ static u32 map_id_down(struct uid_gid_map *map, u32 id)
 }
 
 /**
- * map_id_up_base - Find idmap via binary search in static extent array.
+ * map_id_up_base - Search the inline array for a lower-namespace ID.
+ * @extents: Number of entries in the mapping array.
+ * @map: The UID or GID map to search.
+ * @id: ID in the lower namespace.
  * Can only be called if number of mappings is equal or less than
  * UID_GID_MAP_MAX_BASE_EXTENTS.
  */
@@ -357,6 +371,9 @@ map_id_up_base(unsigned extents, struct uid_gid_map *map, u32 id)
 
 /**
  * map_id_up_max - Find idmap via binary search in ordered idmap array.
+ * @extents: Number of entries in the mapping array.
+ * @map: The UID or GID map to search.
+ * @id: ID in the lower namespace.
  * Can only be called if number of mappings exceeds UID_GID_MAP_MAX_BASE_EXTENTS.
  */
 static struct uid_gid_extent *
@@ -769,6 +786,8 @@ static bool mappings_overlap(struct uid_gid_map *new_map,
 
 /**
  * insert_extent - Safely insert a new idmap extent into struct uid_gid_map.
+ * @map: Map to extend.
+ * @extent: Extent to insert.
  * Takes care to allocate a 4K block of memory if the number of mappings exceeds
  * UID_GID_MAP_MAX_BASE_EXTENTS.
  */
@@ -838,6 +857,7 @@ static int cmp_extents_reverse(const void *a, const void *b)
 
 /**
  * sort_idmaps - Sorts an array of idmap entries.
+ * @map: Map whose forward and reverse arrays are sorted.
  * Can only be called if number of mappings exceeds UID_GID_MAP_MAX_BASE_EXTENTS.
  */
 static int sort_idmaps(struct uid_gid_map *map)

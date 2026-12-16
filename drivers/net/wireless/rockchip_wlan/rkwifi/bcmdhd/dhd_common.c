@@ -265,13 +265,11 @@ extern void dhd_ind_scan_confirm(void *h, bool status);
 extern int dhd_iscan_in_progress(void *h);
 void dhd_iscan_lock(void);
 void dhd_iscan_unlock(void);
-extern int dhd_change_mtu(dhd_pub_t *dhd, int new_mtu, int ifidx);
 
 #ifndef BCMDBUS
 extern int dhd_socram_dump(struct dhd_bus *bus);
 #endif /* BCMDBUS */
 
-extern void dhd_set_packet_filter(dhd_pub_t *dhd);
 
 #ifdef DNGL_EVENT_SUPPORT
 static void dngl_host_event_process(dhd_pub_t *dhdp, bcm_dngl_event_t *event,
@@ -2016,7 +2014,7 @@ ioctl2str(uint32 ioctl)
 	return "";
 }
 
-/**
+/*
  * @param ioc          IO control struct, members are partially used by this function.
  * @param buf [inout]  Contains parameters to send to dongle, contains dongle response on return.
  * @param len          Maximum number of bytes that dongle is allowed to write into 'buf'.
@@ -2450,7 +2448,7 @@ int dhd_bus_console_in(dhd_pub_t *dhd, uchar *msg, uint msglen)
 #endif /* DHD_DEBUG && BCMDBUS  */
 
 #ifdef DHD_DEBUG
-int
+static int
 dhd_mem_debug(dhd_pub_t *dhd, uchar *msg, uint msglen)
 {
 	unsigned long int_arg = 0;
@@ -2567,7 +2565,7 @@ dhd_mw_list_delete(dhd_pub_t *dhd, dll_t *list_head)
 	}
 }
 #ifdef BCMPCIE
-int
+static int
 dhd_flow_ring_debug(dhd_pub_t *dhd, char *msg, uint msglen)
 {
 	flow_ring_table_t *flow_ring_table;
@@ -6033,7 +6031,7 @@ dngl_host_event_process(dhd_pub_t *dhdp, bcm_dngl_event_t *event,
  * is being integrated to Android, Linux etc.
  */
 #if !defined(NDIS)
-int
+static int
 wl_event_process_default(wl_event_msg_t *event, struct wl_evt_pport *evt_pport)
 {
 	return BCME_OK;
@@ -6703,11 +6701,10 @@ wl_pkt_filter_base_parse(char *name)
 void
 dhd_pktfilter_offload_set(dhd_pub_t * dhd, char *arg)
 {
-	const char			*str;
+	static const char		command[] = "pkt_filter_add";
 	wl_pkt_filter_t			pkt_filter;
 	wl_pkt_filter_t			*pkt_filterp;
 	int				buf_len;
-	int				str_len;
 	int				rc = -1;
 	uint32				mask_size;
 	uint32				pattern_size;
@@ -6753,13 +6750,10 @@ dhd_pktfilter_offload_set(dhd_pub_t * dhd, char *arg)
 		goto fail;
 	}
 
-	str = "pkt_filter_add";
-	str_len = strlen(str);
-	bcm_strncpy_s(buf, MAX_PKTFLT_BUF_SIZE, str, str_len);
-	buf[ str_len ] = '\0';
-	buf_len = str_len + 1;
+	memcpy(buf, command, sizeof(command));
+	buf_len = sizeof(command);
 
-	pkt_filterp = (wl_pkt_filter_t *) (buf + str_len + 1);
+	pkt_filterp = (wl_pkt_filter_t *)(buf + buf_len);
 
 	/* Parse packet filter id. */
 	pkt_filter.id = htod32(strtoul(argv[i], NULL, 0));
@@ -8380,7 +8374,7 @@ err:
 }
 #endif /* DHD_LINUX_STD_FW_API */
 
-int
+static int
 dhd_download_2_dongle(dhd_pub_t	*dhd, char *iovar, uint16 flag, uint16 dload_type,
 	unsigned char *dload_buf, int len)
 {
@@ -8685,7 +8679,7 @@ dhd_apply_default_txcap(dhd_pub_t  *dhd, char *path)
 	return 0;
 }
 
-int
+static int
 dhd_check_current_clm_data(dhd_pub_t *dhd)
 {
 	char iovbuf[WLC_IOCTL_SMLEN];
@@ -10732,7 +10726,7 @@ static event_ecounters_cfg_t event_ecounters_cfg_tbl[] = {
 };
 
 /* Accepts an argument to -s, -g or -f and creates an XTLV */
-int
+static int
 dhd_create_ecounters_params(dhd_pub_t *dhd, uint16 type, uint16 if_slice_idx,
 	uint16 stats_rep, uint8 **xtlv)
 {

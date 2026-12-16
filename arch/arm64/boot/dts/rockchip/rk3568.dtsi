@@ -183,9 +183,8 @@
 		};
 	};
 
-	gmac_uio0: uio@fe2a0000 {
+	gmac_uio0: gmac0-uio {
 		compatible = "rockchip,uio-gmac";
-		reg = <0x0 0xfe2a0000 0x0 0x10000>;
 		rockchip,ethernet = <&gmac0>;
 		status = "disabled";
 	};
@@ -389,11 +388,15 @@
 		status = "disabled";
 
 		ports {
+#ifdef RK3568_LVDS1_HAS_OUTPUT_PORT
 			#address-cells = <1>;
 			#size-cells = <0>;
 
 			port@0 {
 				reg = <0>;
+#else
+			port {
+#endif
 				#address-cells = <1>;
 				#size-cells = <0>;
 

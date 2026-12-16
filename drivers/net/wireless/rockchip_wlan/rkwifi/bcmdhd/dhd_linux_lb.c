@@ -601,7 +601,7 @@ void dhd_lb_stats_deinit(dhd_pub_t *dhdp)
 	return;
 }
 
-void dhd_lb_stats_dump_napi_latency(dhd_pub_t *dhdp,
+static void dhd_lb_stats_dump_napi_latency(dhd_pub_t *dhdp,
 	struct bcmstrbuf *strbuf, uint64 *napi_latency)
 {
 	uint32 i;
@@ -612,7 +612,7 @@ void dhd_lb_stats_dump_napi_latency(dhd_pub_t *dhdp,
 	}
 }
 
-void dhd_lb_stats_dump_histo(dhd_pub_t *dhdp,
+static void dhd_lb_stats_dump_histo(dhd_pub_t *dhdp,
 	struct bcmstrbuf *strbuf, uint32 **hist)
 {
 	int i, j;
@@ -656,7 +656,7 @@ void dhd_lb_stats_dump_histo(dhd_pub_t *dhdp,
 	return;
 }
 
-void dhd_lb_stats_dump_cpu_array(struct bcmstrbuf *strbuf, uint32 *p)
+static void dhd_lb_stats_dump_cpu_array(struct bcmstrbuf *strbuf, uint32 *p)
 {
 	int i, num_cpus = num_possible_cpus();
 
@@ -782,7 +782,7 @@ void dhd_lb_stats_dump(dhd_pub_t *dhdp, struct bcmstrbuf *strbuf)
 	bcm_bprintf(strbuf, "\n");
 }
 
-void dhd_lb_stats_update_napi_latency(uint64 *bin, uint32 latency)
+static void dhd_lb_stats_update_napi_latency(uint64 *bin, uint32 latency)
 {
 	uint64 *p;
 	uint32 bin_power;
@@ -813,7 +813,7 @@ void dhd_lb_stats_update_napi_latency(uint64 *bin, uint32 latency)
 
 }
 
-void dhd_lb_stats_update_histo(uint32 **bin, uint32 count, uint32 cpu)
+static void dhd_lb_stats_update_histo(uint32 **bin, uint32 count, uint32 cpu)
 {
 	uint32 bin_power;
 	uint32 *p;
@@ -1203,6 +1203,7 @@ void dhd_rx_napi_dispatcher_work(struct work_struct * work)
  * the packets enqueued into the rx_napi_queue and sendup.
  * The producer's rx packet queue is appended to the rx_napi_queue before
  * dispatching the rx_napi_struct.
+ * @dhdp: driver state.
  */
 void
 dhd_lb_rx_napi_dispatch(dhd_pub_t *dhdp)
@@ -1284,6 +1285,8 @@ dhd_lb_rx_napi_dispatch(dhd_pub_t *dhdp)
 
 /**
  * dhd_rx_emerge_enqueue - Enqueue the packet into the ememrgency queue for repost
+ * @dhdp: driver state.
+ * @pkt: packet queued for repost.
  */
 void
 dhd_rx_emerge_enqueue(dhd_pub_t *dhdp, void *pkt)
@@ -1294,6 +1297,7 @@ dhd_rx_emerge_enqueue(dhd_pub_t *dhdp, void *pkt)
 
 /**
  * dhd_rx_emerge_dequeue - Deueue the packet from the emergency queue for repost
+ * @dhdp: driver state.
  */
 void *
 dhd_rx_emerge_dequeue(dhd_pub_t *dhdp)
@@ -1304,6 +1308,9 @@ dhd_rx_emerge_dequeue(dhd_pub_t *dhdp)
 
 /**
  * dhd_lb_rx_pkt_enqueue - Enqueue the packet into the producer's queue
+ * @dhdp: driver state.
+ * @pkt: packet queued for receive processing.
+ * @ifidx: interface index.
  */
 void
 dhd_lb_rx_pkt_enqueue(dhd_pub_t *dhdp, void *pkt, int ifidx)
@@ -1368,7 +1375,7 @@ BCMFASTPATH(dhd_lb_sendpkt)(dhd_info_t *dhd, struct net_device *net,
 /*
  * Function that performs the TX processing on a given CPU
  */
-bool
+static bool
 dhd_lb_tx_process(dhd_info_t *dhd)
 {
 	struct sk_buff *skb;

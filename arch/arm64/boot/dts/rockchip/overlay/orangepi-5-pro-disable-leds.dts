@@ -8,11 +8,11 @@
 		__overlay__ {
 			status = "okay";
 
-			blue_led@1 {
+			led-blue {
 				linux,default-trigger = "none";
 			};
 
-			green_led@2 {
+			led-green {
 				linux,default-trigger = "none";
 			};
 		};

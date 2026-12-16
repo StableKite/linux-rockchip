@@ -178,8 +178,10 @@ void nilfs_btnode_delete(struct buffer_head *bh)
 }
 
 /**
- * nilfs_btnode_prepare_change_key
- *  prepare to move contents of the block for old key to one of new key.
+ * nilfs_btnode_prepare_change_key - prepare to move a block to a new key
+ * @btnc: address space containing the block
+ * @ctxt: key change and associated buffers
+ *
  *  the old buffer will not be removed, but might be reused for new buffer.
  *  it might return -ENOMEM because of memory allocation errors,
  *  and might return -EIO because of disk read errors.
@@ -244,8 +246,9 @@ retry:
 }
 
 /**
- * nilfs_btnode_commit_change_key
- *  commit the change_key operation prepared by prepare_change_key().
+ * nilfs_btnode_commit_change_key - commit a prepared key change
+ * @btnc: address space containing the block
+ * @ctxt: prepared key change and associated buffers
  */
 void nilfs_btnode_commit_change_key(struct address_space *btnc,
 				    struct nilfs_btnode_chkey_ctxt *ctxt)
@@ -284,8 +287,9 @@ void nilfs_btnode_commit_change_key(struct address_space *btnc,
 }
 
 /**
- * nilfs_btnode_abort_change_key
- *  abort the change_key operation prepared by prepare_change_key().
+ * nilfs_btnode_abort_change_key - abort a prepared key change
+ * @btnc: address space containing the block
+ * @ctxt: prepared key change and associated buffers
  */
 void nilfs_btnode_abort_change_key(struct address_space *btnc,
 				   struct nilfs_btnode_chkey_ctxt *ctxt)

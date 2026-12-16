@@ -19,6 +19,7 @@
 #include <linux/version.h>
 #include <linux/rk-camera-module.h>
 #include <media/media-entity.h>
+#include <media/rkcam-sensor-adapter.h>
 #include <media/v4l2-async.h>
 #include <media/v4l2-ctrls.h>
 #include <media/v4l2-subdev.h>

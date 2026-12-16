@@ -4,11 +4,13 @@
  *
  */
 
+#define RK356X_RGB_HAS_OUTPUT_PORT
+
 #include "rk3568-evb-rk628-ddr4-v10.dtsi"
 #include "rk3568-android.dtsi"
 
 / {
-	panel@0 {
+	panel {
 		compatible = "simple-panel";
 
 		disp_timings3: display-timings {

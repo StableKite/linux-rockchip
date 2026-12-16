@@ -1209,65 +1209,85 @@ static int csi2_notifier(struct csi2_dev *csi2)
 	return ret;
 }
 
+#ifdef CONFIG_CPU_RK1808
 static const struct csi2_match_data rk1808_csi2_match_data = {
 	.chip_id = CHIP_RK1808_CSI2,
 	.num_pads = CSI2_NUM_PADS,
 	.num_hw = 1,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3288
 static const struct csi2_match_data rk3288_csi2_match_data = {
 	.chip_id = CHIP_RK3288_CSI2,
 	.num_pads = CSI2_NUM_PADS_SINGLE_LINK,
 	.num_hw = 1,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const struct csi2_match_data rv1126_csi2_match_data = {
 	.chip_id = CHIP_RV1126_CSI2,
 	.num_pads = CSI2_NUM_PADS,
 	.num_hw = 1,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3568
 static const struct csi2_match_data rk3568_csi2_match_data = {
 	.chip_id = CHIP_RK3568_CSI2,
 	.num_pads = CSI2_NUM_PADS,
 	.num_hw = 1,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3588
 static const struct csi2_match_data rk3588_csi2_match_data = {
 	.chip_id = CHIP_RK3588_CSI2,
 	.num_pads = CSI2_NUM_PADS_MAX,
 	.num_hw = 6,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1106
 static const struct csi2_match_data rv1106_csi2_match_data = {
 	.chip_id = CHIP_RV1106_CSI2,
 	.num_pads = CSI2_NUM_PADS_MAX,
 	.num_hw = 2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3562
 static const struct csi2_match_data rk3562_csi2_match_data = {
 	.chip_id = CHIP_RK3562_CSI2,
 	.num_pads = CSI2_NUM_PADS_MAX,
 	.num_hw = 4,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3576
 static const struct csi2_match_data rk3576_csi2_match_data = {
 	.chip_id = CHIP_RK3576_CSI2,
 	.num_pads = CSI2_NUM_PADS_MAX,
 	.num_hw = 5,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1103B
 static const struct csi2_match_data rv1103b_csi2_match_data = {
 	.chip_id = CHIP_RV1103B_CSI2,
 	.num_pads = CSI2_NUM_PADS_MAX,
 	.num_hw = 2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126B
 static const struct csi2_match_data rv1126b_csi2_match_data = {
 	.chip_id = CHIP_RV1126B_CSI2,
 	.num_pads = CSI2_NUM_PADS_MAX,
 	.num_hw = 4,
 };
+#endif
 
 static const struct of_device_id csi2_dt_ids[] = {
 #ifdef CONFIG_CPU_RK1808
@@ -1455,45 +1475,65 @@ void rkcif_csi2_plat_drv_exit(void)
 	platform_driver_unregister(&csi2_driver);
 }
 
+#ifdef CONFIG_CPU_RK1808
 static const struct csi2_hw_match_data rk1808_csi2_hw_match_data = {
 	.chip_id = CHIP_RK1808_CSI2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3288
 static const struct csi2_hw_match_data rk3288_csi2_hw_match_data = {
 	.chip_id = CHIP_RK3288_CSI2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const struct csi2_hw_match_data rv1126_csi2_hw_match_data = {
 	.chip_id = CHIP_RV1126_CSI2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3568
 static const struct csi2_hw_match_data rk3568_csi2_hw_match_data = {
 	.chip_id = CHIP_RK3568_CSI2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3588
 static const struct csi2_hw_match_data rk3588_csi2_hw_match_data = {
 	.chip_id = CHIP_RK3588_CSI2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1106
 static const struct csi2_hw_match_data rv1106_csi2_hw_match_data = {
 	.chip_id = CHIP_RV1106_CSI2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3562
 static const struct csi2_hw_match_data rk3562_csi2_hw_match_data = {
 	.chip_id = CHIP_RK3562_CSI2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3576
 static const struct csi2_hw_match_data rk3576_csi2_hw_match_data = {
 	.chip_id = CHIP_RK3576_CSI2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1103B
 static const struct csi2_hw_match_data rv1103b_csi2_hw_match_data = {
 	.chip_id = CHIP_RV1103B_CSI2,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126B
 static const struct csi2_hw_match_data rv1126b_csi2_hw_match_data = {
 	.chip_id = CHIP_RV1126B_CSI2,
 };
+#endif
 
 static const struct of_device_id csi2_hw_ids[] = {
 #ifdef CONFIG_CPU_RK1808

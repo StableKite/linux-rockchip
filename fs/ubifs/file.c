@@ -1368,6 +1368,8 @@ static inline int mctime_update_needed(const struct inode *inode,
 /**
  * ubifs_update_time - update time of inode.
  * @inode: inode to update
+ * @time: Updated timestamp
+ * @flags: Timestamp update flags
  *
  * This function updates time of the inode.
  */

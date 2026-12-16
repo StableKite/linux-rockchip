@@ -354,11 +354,13 @@ disable_clks:
 	return val;
 }
 
+#ifdef CONFIG_CPU_RV1106
 static void rv1106_core_pvtm_set_ring_sel(struct rockchip_pvtm *pvtm,
 					  unsigned int ring_sel)
 {
 	writel_relaxed(wr_mask_bit(ring_sel + 4, 0x2, 0x7), pvtm->base + pvtm->con);
 }
+#endif /* CONFIG_CPU_RV1106 */
 
 static void rv1126_pvtm_set_ring_sel(struct rockchip_pvtm *pvtm,
 				     unsigned int ring_sel)
@@ -506,11 +508,14 @@ static const struct rockchip_pvtm_data rk1808_npupvtm = {
 	},
 };
 
+#ifdef CONFIG_CPU_RK3288
 static const struct rockchip_pvtm_info rk3288_pvtm_infos[] = {
 	PVTM(0, "core", 1, 0, 1, 0x4, 1, 0x4),
 	PVTM(1, "gpu", 1, 8, 9, 0x8, 0, 0x8),
 };
+#endif /* CONFIG_CPU_RK3288 */
 
+#ifdef CONFIG_CPU_RK3288
 static const struct rockchip_pvtm_data rk3288_pvtm = {
 	.con = 0x368,
 	.sta = 0x374,
@@ -520,7 +525,9 @@ static const struct rockchip_pvtm_data rk3288_pvtm = {
 		.get_value = rockchip_pvtm_get_value,
 	},
 };
+#endif /* CONFIG_CPU_RK3288 */
 
+#ifdef CONFIG_CPU_RK3308
 static const struct rockchip_pvtm_data rk3308_pmupvtm = {
 	.con = 0x440,
 	.sta = 0x448,
@@ -530,6 +537,7 @@ static const struct rockchip_pvtm_data rk3308_pmupvtm = {
 		.get_value = rockchip_pvtm_get_value,
 	},
 };
+#endif /* CONFIG_CPU_RK3308 */
 
 static const struct rockchip_pvtm_info rk3399_pvtm_infos[] = {
 	PVTM(0, "core_l", 4, 0, 1, 0x4, 0, 0x4),
@@ -608,10 +616,13 @@ static const struct rockchip_pvtm_data rk3568_npupvtm = {
 	},
 };
 
+#ifdef CONFIG_CPU_RV1106
 static const struct rockchip_pvtm_info rv1106_corepvtm_infos[] = {
 	PVTM(0, "core", 2, 0, 1, 0x4, 0, 0x4),
 };
+#endif /* CONFIG_CPU_RV1106 */
 
+#ifdef CONFIG_CPU_RV1106
 static const struct rockchip_pvtm_data rv1106_corepvtm = {
 	.con = 0x4,
 	.sta = 0x80,
@@ -622,11 +633,15 @@ static const struct rockchip_pvtm_data rv1106_corepvtm = {
 		.set_ring_sel = rv1106_core_pvtm_set_ring_sel,
 	},
 };
+#endif /* CONFIG_CPU_RV1106 */
 
+#ifdef CONFIG_CPU_RV1106
 static const struct rockchip_pvtm_info rv1106_pmupvtm_infos[] = {
 	PVTM(1, "pmu", 1, 0, 1, 0x4, 0, 0x4),
 };
+#endif /* CONFIG_CPU_RV1106 */
 
+#ifdef CONFIG_CPU_RV1106
 static const struct rockchip_pvtm_data rv1106_pmupvtm = {
 	.con = 0x4,
 	.sta = 0x80,
@@ -636,11 +651,15 @@ static const struct rockchip_pvtm_data rv1106_pmupvtm = {
 		.get_value = rv1126_pvtm_get_value,
 	},
 };
+#endif /* CONFIG_CPU_RV1106 */
 
+#ifdef CONFIG_CPU_RV1126
 static const struct rockchip_pvtm_info rv1126_cpupvtm_infos[] = {
 	PVTM(0, "cpu", 7, 0, 1, 0x4, 0, 0x4),
 };
+#endif /* CONFIG_CPU_RV1126 */
 
+#ifdef CONFIG_CPU_RV1126
 static const struct rockchip_pvtm_data rv1126_cpupvtm = {
 	.con = 0x4,
 	.sta = 0x80,
@@ -651,11 +670,15 @@ static const struct rockchip_pvtm_data rv1126_cpupvtm = {
 		.set_ring_sel = rv1126_pvtm_set_ring_sel,
 	},
 };
+#endif /* CONFIG_CPU_RV1126 */
 
+#ifdef CONFIG_CPU_RV1126
 static const struct rockchip_pvtm_info rv1126_npupvtm_infos[] = {
 	PVTM(1, "npu", 7, 0, 1, 0x4, 0, 0x4),
 };
+#endif /* CONFIG_CPU_RV1126 */
 
+#ifdef CONFIG_CPU_RV1126
 static const struct rockchip_pvtm_data rv1126_npupvtm = {
 	.con = 0x4,
 	.sta = 0x80,
@@ -666,11 +689,15 @@ static const struct rockchip_pvtm_data rv1126_npupvtm = {
 		.set_ring_sel = rv1126_pvtm_set_ring_sel,
 	},
 };
+#endif /* CONFIG_CPU_RV1126 */
 
+#ifdef CONFIG_CPU_RV1126
 static const struct rockchip_pvtm_info rv1126_pmupvtm_infos[] = {
 	PVTM(2, "pmu", 1, 0, 1, 0x4, 0, 0x4),
 };
+#endif /* CONFIG_CPU_RV1126 */
 
+#ifdef CONFIG_CPU_RV1126
 static const struct rockchip_pvtm_data rv1126_pmupvtm = {
 	.con = 0x4,
 	.sta = 0x80,
@@ -680,6 +707,7 @@ static const struct rockchip_pvtm_data rv1126_pmupvtm = {
 		.get_value = rv1126_pvtm_get_value,
 	},
 };
+#endif /* CONFIG_CPU_RV1126 */
 
 static const struct of_device_id rockchip_pvtm_match[] = {
 #ifdef CONFIG_CPU_PX30

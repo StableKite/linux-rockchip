@@ -47,19 +47,19 @@
 
     gpio_leds: gpio-leds {
 		compatible = "gpio-leds";
-		led@1 {
+		led-1 {
 			gpios = <&gpio4 RK_PC2 GPIO_ACTIVE_HIGH>;
 			label = "blue"; // Blue LED
 			retain-state-suspended;
 		};
 
-		led@2 {
+		led-2 {
 			gpios = <&gpio4 RK_PC3 GPIO_ACTIVE_HIGH>;
 			label = "red"; // Red LED
 			retain-state-suspended;
 		};
 
-		led@3 {
+		led-3 {
 			gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
 			label = "green"; // Green LED
 			retain-state-suspended;
@@ -117,6 +117,8 @@
 	};
 
 	rk809_sound_micarray: rk809-sound-micarray {
+		#address-cells = <1>;
+		#size-cells = <0>;
 		status = "disabled";
 		compatible = "simple-audio-card";
 		simple-audio-card,format = "i2s";
@@ -124,6 +126,7 @@
 		simple-audio-card,mclk-fs = <256>;
 
 		simple-audio-card,dai-link@0 {
+			reg = <0>;
 			format = "i2s";
 			cpu {
 				sound-dai = <&i2s1_8ch>;
@@ -133,6 +136,7 @@
 			};
 		};
 		simple-audio-card,dai-link@1 {
+			reg = <1>;
 			format = "i2s";
 			cpu {
 				sound-dai = <&i2s1_8ch>;

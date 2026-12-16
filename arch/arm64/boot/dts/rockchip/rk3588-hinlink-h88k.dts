@@ -41,11 +41,14 @@
 	};
 
 	es8388-sound {
+		#address-cells = <1>;
+		#size-cells = <0>;
 		compatible = "simple-audio-card";
 		simple-audio-card,format = "i2s";
 		simple-audio-card,mclk-fs = <256>;
 		simple-audio-card,name = "rockchip-es8316";
 		simple-audio-card,dai-link@0 {
+			reg = <0>;
 			format = "i2s";
 			cpu {
 				sound-dai = <&i2s0_8ch>;
@@ -188,11 +191,12 @@
 		#size-cells = <2>;
 		ranges;
 
-		cma {
+		cma@10000000 {
 			compatible = "shared-dma-pool";
 			reusable;
 			reg = <0x0 (256 * 0x100000) 0x0 (256 * 0x100000)>;
 			linux,cma-default;
+			linux,cma-legacy-name = "cma";
 		};
 	};
 
@@ -552,12 +556,8 @@
 		vbus-supply = <&vcc5v0_usb_otg>;
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				usbc0_role_sw: endpoint@0 {
+			port {
+				usbc0_role_sw: endpoint {
 					remote-endpoint = <&dwc3_0_role_switch>;
 				};
 			};
@@ -1051,10 +1051,7 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-		dwc3_0_role_switch: endpoint@0 {
-			reg = <0>;
+		dwc3_0_role_switch: endpoint {
 			remote-endpoint = <&usbc0_role_sw>;
 		};
 	};

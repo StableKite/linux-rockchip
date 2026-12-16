@@ -877,12 +877,8 @@
 		status = "okay";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				usbc0_role_sw: endpoint@0 {
+			port {
+				usbc0_role_sw: endpoint {
 					remote-endpoint = <&dwc3_0_role_switch>;
 				};
 			};
@@ -900,15 +896,9 @@
 			source-pdos =
 				<PDO_FIXED(5000, 1500, PDO_FIXED_USB_COMM)>;
 
-			ports {
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				port@0 {
-					reg = <0>;
-					usbc0_orien_sw: endpoint {
-						remote-endpoint = <&tcphy0_orientation_switch>;
-					};
+			port {
+				usbc0_orien_sw: endpoint {
+					remote-endpoint = <&tcphy0_orientation_switch>;
 				};
 			};
 		};
@@ -963,11 +953,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			dphy_tx1rx1_out: endpoint@0 {
-				reg = <0>;
+			dphy_tx1rx1_out: endpoint {
 				remote-endpoint = <&isp1_mipi_in>;
 			};
 		};
@@ -1001,11 +988,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			dphy_rx0_out: endpoint@0 {
-				reg = <0>;
+			dphy_rx0_out: endpoint {
 				remote-endpoint = <&isp0_mipi_in>;
 			};
 		};
@@ -1039,11 +1023,7 @@
 	assigned-clock-rates = <594000000>, <594000000>, <37125000>;
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		isp0_mipi_in: endpoint@0 {
-			reg = <0>;
+		isp0_mipi_in: endpoint {
 			remote-endpoint = <&dphy_rx0_out>;
 		};
 	};
@@ -1053,11 +1033,7 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		isp1_mipi_in: endpoint@0 {
-			reg = <0>;
+		isp1_mipi_in: endpoint {
 			remote-endpoint = <&dphy_tx1rx1_out>;
 		};
 	};
@@ -1115,10 +1091,7 @@
 	status = "okay";
 	orientation-switch;
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-		tcphy0_orientation_switch: endpoint@0 {
-			reg = <0>;
+		tcphy0_orientation_switch: endpoint {
 			remote-endpoint = <&usbc0_orien_sw>;
 		};
 	};
@@ -1193,10 +1166,7 @@
 	status = "okay";
 	usb-role-switch;
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-		dwc3_0_role_switch: endpoint@0 {
-			reg = <0>;
+		dwc3_0_role_switch: endpoint {
 			remote-endpoint = <&usbc0_role_sw>;
 		};
 	};

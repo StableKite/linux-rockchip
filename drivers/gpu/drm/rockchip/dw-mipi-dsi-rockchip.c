@@ -1681,6 +1681,7 @@ static const struct dev_pm_ops dw_mipi_dsi_rockchip_pm_ops = {
 			   dw_mipi_dsi_runtime_resume, NULL)
 };
 
+#if IS_ENABLED(CONFIG_CPU_PX30)
 static const struct rockchip_dw_dsi_chip_data px30_chip_data[] = {
 	{
 		.reg = 0xff450000,
@@ -1700,7 +1701,9 @@ static const struct rockchip_dw_dsi_chip_data px30_chip_data[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK312X)
 static const struct rockchip_dw_dsi_chip_data rk3128_chip_data[] = {
 	{
 		.reg = 0x10110000,
@@ -1715,7 +1718,9 @@ static const struct rockchip_dw_dsi_chip_data rk3128_chip_data[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3288)
 static const struct rockchip_dw_dsi_chip_data rk3288_chip_data[] = {
 	{
 		.reg = 0xff960000,
@@ -1739,6 +1744,7 @@ static const struct rockchip_dw_dsi_chip_data rk3288_chip_data[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif
 
 static int rk3399_dphy_tx1rx1_init(struct phy *phy)
 {
@@ -1809,6 +1815,7 @@ static int rk3399_dphy_tx1rx1_power_off(struct phy *phy)
 	return 0;
 }
 
+#if IS_ENABLED(CONFIG_CPU_RK3399)
 static const struct rockchip_dw_dsi_chip_data rk3399_chip_data[] = {
 	{
 		.reg = 0xff960000,
@@ -1863,7 +1870,9 @@ static const struct rockchip_dw_dsi_chip_data rk3399_chip_data[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3506)
 static const struct rockchip_dw_dsi_chip_data rk3506_chip_data[] = {
 	{
 		.reg = 0xff640000,
@@ -1882,7 +1891,9 @@ static const struct rockchip_dw_dsi_chip_data rk3506_chip_data[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3562)
 static const struct rockchip_dw_dsi_chip_data rk3562_chip_data[] = {
 	{
 		.reg = 0xffb10000,
@@ -1898,7 +1909,9 @@ static const struct rockchip_dw_dsi_chip_data rk3562_chip_data[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RK3568)
 static const struct rockchip_dw_dsi_chip_data rk3568_chip_data[] = {
 	{
 		.reg = 0xfe060000,
@@ -1926,7 +1939,9 @@ static const struct rockchip_dw_dsi_chip_data rk3568_chip_data[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RV1126)
 static const struct rockchip_dw_dsi_chip_data rv1126_chip_data[] = {
 	{
 		.reg = 0xffb30000,
@@ -1942,7 +1957,9 @@ static const struct rockchip_dw_dsi_chip_data rv1126_chip_data[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif
 
+#if IS_ENABLED(CONFIG_CPU_RV1126B)
 static const struct rockchip_dw_dsi_chip_data rv1126b_chip_data[] = {
 	{
 		.reg = 0x22120000,
@@ -1958,6 +1975,7 @@ static const struct rockchip_dw_dsi_chip_data rv1126b_chip_data[] = {
 	},
 	{ /* sentinel */ }
 };
+#endif
 
 static const struct of_device_id dw_mipi_dsi_rockchip_dt_ids[] = {
 #if IS_ENABLED(CONFIG_CPU_PX30)

@@ -347,7 +347,7 @@ enum kbase_user_buf_state {
  */
 struct kbase_mem_phy_alloc {
 	struct kref kref;
-	atomic64_t gpu_mappings;
+	atomic_t gpu_mappings;
 	atomic_t kernel_mappings;
 	size_t nents;
 	struct tagged_addr *pages;
@@ -446,6 +446,7 @@ enum kbase_page_status {
 /**
  * struct kbase_page_metadata - Metadata for each page in kbase
  *
+ * @kbdev:         Pointer to kbase device.
  * @dma_addr:      DMA address mapped to page.
  * @migrate_lock:  A spinlock to protect the private metadata.
  * @data:          Member in union valid based on @status.
@@ -465,12 +466,9 @@ struct kbase_page_metadata {
 
 	union {
 		struct {
+			struct kbase_mem_pool *pool;
 			/* Pool could be terminated after page is isolated and therefore
 			 * won't be able to get reference to kbase device.
-			 */
-			struct kbase_mem_pool *pool;
-			/**
-			 * @data.mem_pool.kbdev: Pointer to kbase device.
 			 */
 			struct kbase_device *kbdev;
 		} mem_pool;
@@ -483,28 +481,7 @@ struct kbase_page_metadata {
 		struct {
 			struct kbase_mmu_table *mmut;
 			/* GPU virtual page frame number info is in GPU_PAGE_SIZE units */
-			u64 pgd_vpfn_level[GPU_PAGES_PER_CPU_PAGE];
-#if GPU_PAGES_PER_CPU_PAGE > 1
-			/**
-			 * @data.pt_mapped.pgd_link: Link to the &kbase_mmu_table.pgd_pages_list
-			 */
-			struct list_head pgd_link;
-			/**
-			 * @data.pt_mapped.pgd_page: Back pointer to the PGD page that
-			 *                           the metadata is associated with
-			 */
-			struct page *pgd_page;
-			/**
-			 * @allocated_sub_pages: Bitmap representing the allocation status
-			 *                       of sub pages in the @pgd_page
-			 */
-			DECLARE_BITMAP(allocated_sub_pages, GPU_PAGES_PER_CPU_PAGE);
-			/**
-			 * @data.pt_mapped.num_allocated_sub_pages: The number of allocated
-			 *                                          sub pages in @pgd_page
-			 */
-			s8 num_allocated_sub_pages;
-#endif
+			u64 pgd_vpfn_level;
 		} pt_mapped;
 		struct {
 			struct kbase_device *kbdev;
@@ -533,7 +510,6 @@ enum kbase_jit_report_flags { KBASE_JIT_REPORT_ON_ALLOC_OR_FREE = (1u << 0) };
 /**
  * kbase_set_phy_alloc_page_status - Set the page migration status of the underlying
  *                                   physical allocation.
- * @kctx:   Pointer to Kbase context.
  * @alloc:  the physical allocation containing the pages whose metadata is going
  *          to be modified
  * @status: the status the pages should end up in
@@ -542,7 +518,7 @@ enum kbase_jit_report_flags { KBASE_JIT_REPORT_ON_ALLOC_OR_FREE = (1u << 0) };
  * proper states are set. Instead, it is only used when we change the allocation
  * to NOT_MOVABLE or from NOT_MOVABLE to ALLOCATED_MAPPED
  */
-void kbase_set_phy_alloc_page_status(struct kbase_context *kctx, struct kbase_mem_phy_alloc *alloc,
+void kbase_set_phy_alloc_page_status(struct kbase_mem_phy_alloc *alloc,
 				     enum kbase_page_status status);
 
 static inline void kbase_mem_phy_alloc_gpu_mapped(struct kbase_mem_phy_alloc *alloc)
@@ -550,7 +526,7 @@ static inline void kbase_mem_phy_alloc_gpu_mapped(struct kbase_mem_phy_alloc *al
 	KBASE_DEBUG_ASSERT(alloc);
 	/* we only track mappings of NATIVE buffers */
 	if (alloc->type == KBASE_MEM_TYPE_NATIVE)
-		atomic64_inc(&alloc->gpu_mappings);
+		atomic_inc(&alloc->gpu_mappings);
 }
 
 static inline void kbase_mem_phy_alloc_gpu_unmapped(struct kbase_mem_phy_alloc *alloc)
@@ -558,7 +534,7 @@ static inline void kbase_mem_phy_alloc_gpu_unmapped(struct kbase_mem_phy_alloc *
 	KBASE_DEBUG_ASSERT(alloc);
 	/* we only track mappings of NATIVE buffers */
 	if (alloc->type == KBASE_MEM_TYPE_NATIVE)
-		if (atomic64_dec_return(&alloc->gpu_mappings) < 0) {
+		if (atomic_dec_return(&alloc->gpu_mappings) < 0) {
 			pr_err("Mismatched %s:\n", __func__);
 			dump_stack();
 		}
@@ -613,6 +589,11 @@ int kbase_mem_init(struct kbase_device *kbdev);
 void kbase_mem_halt(struct kbase_device *kbdev);
 void kbase_mem_term(struct kbase_device *kbdev);
 
+static inline unsigned int kbase_mem_phy_alloc_ref_read(struct kbase_mem_phy_alloc *alloc)
+{
+	return kref_read(&alloc->kref);
+}
+
 static inline struct kbase_mem_phy_alloc *kbase_mem_phy_alloc_get(struct kbase_mem_phy_alloc *alloc)
 {
 	kref_get(&alloc->kref);
@@ -639,6 +620,9 @@ static inline struct kbase_mem_phy_alloc *kbase_mem_phy_alloc_put(struct kbase_m
  * @nr_pages:        The size of the region in pages.
  * @initial_commit:  Initial commit, for aligning the start address and
  *                   correctly growing KBASE_REG_TILER_ALIGN_TOP regions.
+ * @threshold_pages: If non-zero and the amount of memory committed to a region
+ *                   that can grow on page fault exceeds this number of pages
+ *                   then the driver switches to incremental rendering.
  * @flags:           Flags
  * @extension:    Number of pages allocated on page fault.
  * @cpu_alloc: The physical memory we mmap to the CPU when mapping this region.
@@ -675,6 +659,7 @@ struct kbase_va_region {
 	void *user_data;
 	size_t nr_pages;
 	size_t initial_commit;
+	size_t threshold_pages;
 	unsigned long flags;
 	size_t extension;
 	struct kbase_mem_phy_alloc *cpu_alloc;
@@ -860,7 +845,6 @@ static inline struct tagged_addr *kbase_get_gpu_phy_pages(struct kbase_va_region
 	KBASE_DEBUG_ASSERT(reg->cpu_alloc);
 	KBASE_DEBUG_ASSERT(reg->gpu_alloc);
 	KBASE_DEBUG_ASSERT(reg->cpu_alloc->nents == reg->gpu_alloc->nents);
-	KBASE_DEBUG_ASSERT(reg->gpu_alloc->pages);
 
 	return reg->gpu_alloc->pages;
 }
@@ -927,15 +911,13 @@ static inline struct kbase_mem_phy_alloc *kbase_alloc_create(struct kbase_contex
 		alloc->properties |= KBASE_MEM_PHY_ALLOC_LARGE;
 
 	kref_init(&alloc->kref);
-	atomic64_set(&alloc->gpu_mappings, 0);
+	atomic_set(&alloc->gpu_mappings, 0);
 	atomic_set(&alloc->kernel_mappings, 0);
 	alloc->nents = 0;
-	if (type != KBASE_MEM_TYPE_ALIAS) {
-		alloc->pages = (void *)(alloc + 1);
-		/* fill pages with invalid address value */
-		for (i = 0; i < nr_pages; i++)
-			alloc->pages[i] = as_tagged(KBASE_INVALID_PHYSICAL_ADDRESS);
-	}
+	alloc->pages = (void *)(alloc + 1);
+	/* fill pages with invalid address value */
+	for (i = 0; i < nr_pages; i++)
+		alloc->pages[i] = as_tagged(KBASE_INVALID_PHYSICAL_ADDRESS);
 	INIT_LIST_HEAD(&alloc->mappings);
 	alloc->type = type;
 	alloc->group_id = group_id;
@@ -1306,13 +1288,14 @@ void kbase_mem_pool_mark_dying(struct kbase_mem_pool *pool);
 /**
  * kbase_mem_alloc_page - Allocate a new page for a device
  * @pool:  Memory pool to allocate a page from
+ * @alloc_from_kthread:  Flag indicating that the current thread is a kernel thread.
  *
  * Most uses should use kbase_mem_pool_alloc to allocate a page. However that
  * function can fail in the event the pool is empty.
  *
  * Return: A new page or NULL if no memory
  */
-struct page *kbase_mem_alloc_page(struct kbase_mem_pool *pool);
+struct page *kbase_mem_alloc_page(struct kbase_mem_pool *pool, const bool alloc_from_kthread);
 
 /**
  * kbase_mem_pool_free_page - Free a page from a memory pool.
@@ -2260,6 +2243,17 @@ int kbase_user_buf_from_empty_to_gpu_mapped(struct kbase_context *kctx,
 					    struct kbase_va_region *reg);
 
 /**
+ * kbase_user_buf_from_pinned_to_empty - Transition user buffer from "pinned" to "empty".
+ * @kctx: kbase context.
+ * @reg:  The region associated with the imported user buffer.
+ *
+ * This function transitions a user buffer from the "pinned" state, in which physical pages
+ * have been acquired and pinned but no mappings are present, to the "empty" state, in which
+ * physical pages have been unpinned.
+ */
+void kbase_user_buf_from_pinned_to_empty(struct kbase_context *kctx, struct kbase_va_region *reg);
+
+/**
  * kbase_user_buf_from_pinned_to_gpu_mapped - Transition user buffer from "pinned" to "GPU mapped".
  * @kctx: kbase context.
  * @reg:  The region associated with the imported user buffer.
@@ -2289,6 +2283,18 @@ int kbase_user_buf_from_pinned_to_gpu_mapped(struct kbase_context *kctx,
  */
 void kbase_user_buf_from_dma_mapped_to_pinned(struct kbase_context *kctx,
 					      struct kbase_va_region *reg);
+
+/**
+ * kbase_user_buf_from_dma_mapped_to_empty - Transition user buffer from "DMA mapped" to "empty".
+ * @kctx: kbase context.
+ * @reg:  The region associated with the imported user buffer.
+ *
+ * This function transitions a user buffer from the "DMA mapped" state, in which physical pages
+ * have been acquired and pinned and DMA mappings have been obtained, to the "empty" state,
+ * in which DMA mappings have been released and physical pages have been unpinned.
+ */
+void kbase_user_buf_from_dma_mapped_to_empty(struct kbase_context *kctx,
+					     struct kbase_va_region *reg);
 
 /**
  * kbase_user_buf_from_dma_mapped_to_gpu_mapped - Transition user buffer from "DMA mapped" to "GPU mapped".
@@ -2324,6 +2330,22 @@ int kbase_user_buf_from_dma_mapped_to_gpu_mapped(struct kbase_context *kctx,
  */
 void kbase_user_buf_from_gpu_mapped_to_pinned(struct kbase_context *kctx,
 					      struct kbase_va_region *reg);
+
+/**
+ * kbase_user_buf_from_gpu_mapped_to_empty - Transition user buffer from "GPU mapped" to "empty".
+ * @kctx: kbase context.
+ * @reg:  The region associated with the imported user buffer.
+ *
+ * This function transitions a user buffer from the "GPU mapped" state, in which physical pages
+ * have been acquired and pinned, DMA mappings have been obtained, and GPU mappings have been
+ * created, to the "empty" state, in which all mappings have been torn down and physical pages
+ * have been unpinned.
+ *
+ * However, the function does not update the counter of GPU mappings in usage, because different
+ * policies may be applied in different points of the driver.
+ */
+void kbase_user_buf_from_gpu_mapped_to_empty(struct kbase_context *kctx,
+					     struct kbase_va_region *reg);
 
 /**
  * kbase_sticky_resource_init - Initialize sticky resource management.

@@ -64,14 +64,14 @@
 		pinctrl-names = "default";
 		pinctrl-0 =<&leds_gpio>;
 
-		led@1 {
+		led-status {
 			gpios = <&gpio3 RK_PC4 GPIO_ACTIVE_HIGH>;
 			linux,default-trigger = "battery-full";
 			label = "battery_full";
 			retain-state-suspended;
 		};
 
-		led@2 {
+		led-2 {
 			gpios = <&gpio3 RK_PC5 GPIO_ACTIVE_HIGH>;
 			linux,default-trigger = "battery-charging";
 			label = "battery_charging";

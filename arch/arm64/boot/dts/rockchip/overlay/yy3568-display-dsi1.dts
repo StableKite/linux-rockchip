@@ -109,12 +109,28 @@
 		        ];
 
 
-		        ports {
-			        #address-cells = <1>;
-			        #size-cells = <0>;
+		        display-timings {
+			        native-mode = <&yy3568_dsi1_timing>;
 
-			        port@0 {
-				        reg = <0>;
+			        yy3568_dsi1_timing: timing0 {
+				        clock-frequency = <65000000>; //DCLK
+				        hactive = <1024>;             //hactive
+				        vactive = <600>;              //vactive
+				        hfront-porch = <160>;         //hfp
+				        hback-porch = <160>;          //hbp
+				        hsync-len = <10>;             //hsa
+				        vfront-porch = <12>;          //vfp
+				        vsync-len = <1>;              //vsa
+				        vback-porch = <23>;           //vbp
+				        hsync-active = <0>;           //hync 极性控制 置 1 反转极性
+				        vsync-active = <0>;           //vsync 极性控制 置 1 反转极性
+				        de-active = <1>;              //DEN 极性控制
+				        pixelclk-active = <0>;        //dclk 极性控制
+			        };
+		        };
+
+		        ports {
+			        port {
 				        panel_in_dsi1: endpoint {
 					        remote-endpoint = <&dsi1_out_panel>;
 				        };
@@ -182,34 +198,6 @@
         __overlay__ {
 			status = "okay";
             connect = <&vp1_out_dsi1>;
-		};
-    };
-
-    fragment@7 {
-        target = <&dsi1_timing0>;
-
-        __overlay__ {
-			clock-frequency = <65000000>; //DCLK
-	        hactive = <1024>;             //hactive
-	        vactive = <600>;              //vactive
-	        hfront-porch = <160>;         //hfp
-	        hback-porch = <160>;          //hbp
-	        hsync-len = <10>;             //hsa
-	        vfront-porch = <12>;          //vfp
-	        vsync-len = <1>;              //vsa
-	        vback-porch = <23>;           //vbp
-	        hsync-active = <0>;           //hync 极性控制 置 1 反转极性
-	        vsync-active = <0>;           //vsync 极性控制 置 1 反转极性
-	        de-active = <1>;              //DEN 极性控制
-	        pixelclk-active = <0>;        //dclk 极性控制
-		};
-    };
-
-    fragment@8 {
-        target = <&disp_timings1>;
-
-        __overlay__ {
-			native-mode = <&dsi1_timing0>;
 		};
     };
 

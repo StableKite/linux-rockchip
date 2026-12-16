@@ -1,0 +1,82 @@
+/dts-v1/;
+/plugin/;
+
+/* Apply individually to the Orange Pi 5 camera topology. */
+
+#include <dt-bindings/clock/rk3588-cru.h>
+#include <dt-bindings/power/rk3588-power.h>
+
+/ {
+	compatible = "rockchip,rk3588s-orangepi-5", "rockchip,rk3588";
+};
+
+&csi2_dphy0_hw {
+	status = "okay";
+};
+
+&csi2_dphy0 {
+	status = "okay";
+};
+
+&mipi2_csi2 {
+	status = "okay";
+};
+
+&rkcif_mipi_lvds2 {
+	status = "okay";
+};
+
+&rkcif_mipi_lvds2_sditf {
+	status = "okay";
+};
+
+&rkisp0_vir1 {
+	status = "okay";
+};
+
+&ov13855_1 {
+	status = "disabled";
+};
+
+&dw9714_p2 {
+	status = "disabled";
+};
+
+&ov13855_out2 {
+	/* Disconnect the inactive OV13855 path. */
+	remote-endpoint = <0>;
+};
+
+&mipi_in_ucam1 {
+	data-lanes = <1 2>;
+	remote-endpoint = <&imx415_out>;
+};
+
+&i2c7 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	imx415_sensor: camera@1a {
+		compatible = "sony,imx415";
+		reg = <0x1a>;
+		rockchip,camera-module-name = "WaveShare-IMX415";
+		rockchip,camera-module-lens-name = "default";
+		rockchip,camera-module-index = <0>;
+		rockchip,camera-module-facing = "back";
+		reset-gpios = <&gpio3 20 1>;
+		power-gpios = <&gpio3 22 1>;
+		clocks = <&cru CLK_MIPI_CAMARAOUT_M3>;
+		clock-names = "xvclk";
+		pinctrl-names = "default";
+		pinctrl-0 = <&mipim0_camera3_clk>;
+		status = "okay";
+
+		port {
+			imx415_out: endpoint {
+				remote-endpoint = <&mipi_in_ucam1>;
+				data-lanes = <1 2>;
+			};
+		};
+	};
+};

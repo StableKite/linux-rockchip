@@ -110,7 +110,6 @@ void nvp6158_motion_onoff_set(motion_mode *motion_set)
 void nvp6158_motion_pixel_all_onoff_set(motion_mode *motion_set)
 {
 	int ii=0;
-	unsigned char addr = 0;
 
 	//BANK2_MOTION
 	gpio_i2c_write(nvp6158_iic_addr[motion_set->devnum], 0xFF, 0x02);
@@ -151,7 +150,6 @@ void nvp6158_motion_pixel_all_onoff_set(motion_mode *motion_set)
 
 	for(ii=0; ii<24; ii++) {
 		gpio_i2c_write(nvp6158_iic_addr[motion_set->devnum], (0x40 +(0x18 *motion_set->ch)) + ii, motion_set->set_val);
-		addr = (0x40 +(0x18 *motion_set->ch)) + ii;
 	}
 }
 

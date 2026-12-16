@@ -103,11 +103,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidphy1_out: endpoint@0 {
-				reg = <0>;
+			csidphy1_out: endpoint {
 				remote-endpoint = <&mipi2_csi2_input>;
 			};
 		};
@@ -193,11 +190,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidphy5_out: endpoint@0 {
-				reg = <0>;
+			csidphy5_out: endpoint {
 				remote-endpoint = <&mipi5_csi2_input>;
 			};
 		};
@@ -379,11 +373,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi5_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi5_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in5>;
 			};
 		};
@@ -405,8 +396,6 @@
 };
 
 &rkcif_mipi_lvds_sditf {
-	#address-cells = <1>;
-	#size-cells = <0>;
 	status = "okay";
 	rockchip,combine-index = <0>;
 	ports {
@@ -425,10 +414,7 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
-			mipi_lvds_sditf: endpoint@0 {
-				reg = <0>;
+			mipi_lvds_sditf: endpoint {
 				remote-endpoint = <&isp0_vir0>;
 			};
 		};
@@ -436,8 +422,6 @@
 };
 
 &rkcif_mipi_lvds_sditf_vir1 {
-	#address-cells = <1>;
-	#size-cells = <0>;
 	status = "okay";
 	rockchip,combine-index = <1>;
 	ports {
@@ -456,10 +440,7 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
-			mipi_lvds_sditf_vir1: endpoint@0 {
-				reg = <0>;
+			mipi_lvds_sditf_vir1: endpoint {
 				remote-endpoint = <&isp0_vir3>;
 			};
 		};
@@ -487,8 +468,6 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 			mipi_lvds_sditf_vir2: endpoint {
 				remote-endpoint = <&isp1_vir3>;
 			};
@@ -654,11 +633,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp0_vir3: endpoint@0 {
-			reg = <0>;
+		isp0_vir3: endpoint {
 			remote-endpoint = <&mipi_lvds_sditf_vir1>;
 		};
 	};
@@ -718,11 +694,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp1_vir3: endpoint@0 {
-			reg = <0>;
+		isp1_vir3: endpoint {
 			remote-endpoint = <&mipi_lvds_sditf_vir2>;
 		};
 	};
@@ -1078,23 +1051,15 @@
 			#address-cells = <1>;
 			#size-cells = <0>;
 			port@0 {
-				#address-cells = <1>;
-				#size-cells = <0>;
-
 				reg = <0>;
-				rk1608_out0: endpoint@0 {
-					reg = <0>;
+				rk1608_out0: endpoint {
 					remote-endpoint = <&rk1608_dphy0_in>;
 				};
 			};
 
 			port@1 {
-				#address-cells = <1>;
-				#size-cells = <0>;
-
 				reg = <1>;
-				rk1608_in0: endpoint@0 {
-					reg = <0>;
+				rk1608_in0: endpoint {
 					remote-endpoint = <&preisp_dmy_out0>;
 				};
 			};

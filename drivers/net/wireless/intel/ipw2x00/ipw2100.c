@@ -1989,7 +1989,9 @@ static void isr_indicate_associated(struct ipw2100_priv *priv, u32 status)
 	char essid[IW_ESSID_MAX_SIZE];
 	u32 txrate;
 	u32 chan;
-	char *txratename;
+#ifdef CONFIG_IPW2100_DEBUG
+	const char *txratename;
+#endif
 	u8 bssid[ETH_ALEN];
 
 	/*
@@ -2033,6 +2035,7 @@ static void isr_indicate_associated(struct ipw2100_priv *priv, u32 status)
 	}
 	memcpy(priv->ieee->bssid, bssid, ETH_ALEN);
 
+#ifdef CONFIG_IPW2100_DEBUG
 	switch (txrate) {
 	case TX_RATE_1_MBIT:
 		txratename = "1Mbps";
@@ -2055,6 +2058,7 @@ static void isr_indicate_associated(struct ipw2100_priv *priv, u32 status)
 	IPW_DEBUG_INFO("%s: Associated with '%*pE' at %s, channel %d (BSSID=%pM)\n",
 		       priv->net_dev->name, essid_len, essid,
 		       txratename, chan, bssid);
+#endif
 
 	/* now we copy read ssid into dev */
 	if (!(priv->config & CFG_STATIC_ESSID)) {

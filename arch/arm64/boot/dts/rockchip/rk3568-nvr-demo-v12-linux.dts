@@ -6,6 +6,8 @@
 
 /dts-v1/;
 
+#define RK356X_RGB_HAS_OUTPUT_PORT
+
 #include "rk3568-nvr-demo-v12.dtsi"
 #include "rk3568-nvr-linux.dtsi"
 

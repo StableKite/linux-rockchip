@@ -1494,6 +1494,7 @@ static void xhci_unmap_urb_for_dma(struct usb_hcd *hcd, struct urb *urb)
 
 /**
  * xhci_get_endpoint_index - Used for passing endpoint bitmasks between the core and
+ * @desc: descriptor for the endpoint
  * HCDs.  Find the index for an endpoint given its descriptor.  Use the return
  * value to right shift 1 for the bitmask.
  *

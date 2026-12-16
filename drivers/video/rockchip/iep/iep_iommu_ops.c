@@ -1,4 +1,4 @@
-/**
+/*
  * Copyright (C) 2016 Fuzhou Rockchip Electronics Co., Ltd
  * author: Jung Zhao jung.zhao@rock-chips.com
  *         Randy Li, randy.li@rock-chips.com

@@ -867,7 +867,7 @@ static void raid_write_end_io(struct bio *bio)
 }
 
 /**
- * Get a sector pointer specified by its @stripe_nr and @sector_nr
+ * sector_in_rbio - find a sector by stripe and sector number
  *
  * @rbio:               The raid bio
  * @stripe_nr:          Stripe number, valid range [0, real_stripe)

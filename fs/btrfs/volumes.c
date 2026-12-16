@@ -531,15 +531,15 @@ error:
 }
 
 /**
- *  Search and remove all stale devices (which are not mounted).
- *  When both inputs are NULL, it will search and release all stale devices.
- *
- *  @devt:	Optional. When provided will it release all unmounted devices
+ * btrfs_free_stale_devices - remove unmounted stale devices
+ * @devt:	Optional. When provided will it release all unmounted devices
  *		matching this devt only.
- *  @skip_device:  Optional. Will skip this device when searching for the stale
+ * @skip_device:  Optional. Will skip this device when searching for the stale
  *		devices.
  *
- *  Return:	0 for success or if @devt is 0.
+ * When @devt is zero and @skip_device is NULL, all stale devices are removed.
+ *
+ * Return:	0 for success or if @devt is 0.
  *		-EBUSY if @devt is a mounted device.
  *		-ENOENT if @devt does not match any device in the list.
  */
@@ -2405,7 +2405,7 @@ void btrfs_destroy_dev_replace_tgtdev(struct btrfs_device *tgtdev)
 }
 
 /**
- * Populate args from device at path
+ * btrfs_get_dev_args_from_path - populate lookup arguments from a device path
  *
  * @fs_info:	the filesystem
  * @args:	the args to populate

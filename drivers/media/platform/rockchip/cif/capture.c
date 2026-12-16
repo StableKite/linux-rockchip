@@ -8022,8 +8022,10 @@ static inline u32 rkcif_scl_ctl(struct rkcif_stream *stream)
 }
 
 /**
- * rkcif_align_bits_per_pixel() - return the bit width of per pixel for stored
- * In raw or jpeg mode, data is stored by 16-bits,so need to align it.
+ * rkcif_align_bits_per_pixel - calculate the stored width of a pixel
+ * @stream: capture stream that supplies the hardware and packing mode
+ * @fmt: output pixel format
+ * @plane_index: plane whose storage width is requested
  */
 static u32 rkcif_align_bits_per_pixel(struct rkcif_stream *stream,
 				      const struct cif_output_fmt *fmt,
@@ -8119,9 +8121,9 @@ static u32 rkcif_align_bits_per_pixel(struct rkcif_stream *stream,
 }
 
 /**
- * rkcif_cal_raw_vir_line_ratio() - return ratio for virtual line width setting
- * In raw or jpeg mode, data is stored by 16-bits,
- * so need to align virtual line width.
+ * rkcif_cal_raw_vir_line_ratio - calculate the virtual line width multiplier
+ * @stream: capture stream used to calculate the stored pixel width
+ * @fmt: output pixel format
  */
 static u32 rkcif_cal_raw_vir_line_ratio(struct rkcif_stream *stream,
 					const struct cif_output_fmt *fmt)
@@ -16795,7 +16797,6 @@ void rkcif_irq_pingpong_v1(struct rkcif_device *cif_dev)
 	int tmp_csi_host_idx = 0;
 	struct rkcif_stream *last_stream = NULL;
 	struct rkcif_stream *buf_stream = NULL;
-	int next_effect_id;
 	bool is_id_change;
 
 	if (!cif_dev->active_sensor)
@@ -16968,7 +16969,7 @@ void rkcif_irq_pingpong_v1(struct rkcif_device *cif_dev)
 			}
 			if (cif_dev->channels[0].capture_info.mode == RKMODULE_ONE_CH_TO_MULTI_ISP &&
 			    cif_dev->channels[0].capture_info.one_to_multi.exp_mode == RKMODULE_ONE_TO_MULT_EXP_SINGLE) {
-				next_effect_id = rkcif_get_next_effect_stream_id(cif_dev, stream->frame_idx, &is_id_change);
+				rkcif_get_next_effect_stream_id(cif_dev, stream->frame_idx, &is_id_change);
 				//custom todo
 			}
 			if (stream->low_latency)

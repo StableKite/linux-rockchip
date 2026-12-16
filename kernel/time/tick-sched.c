@@ -637,6 +637,7 @@ bool tick_nohz_tick_stopped_cpu(int cpu)
 
 /**
  * tick_nohz_update_jiffies - update jiffies when idle was interrupted
+ * @now: timestamp recorded when idle was interrupted
  *
  * Called from interrupt entry when the CPU was idle
  *
@@ -1272,6 +1273,8 @@ ktime_t tick_nohz_get_sleep_length(ktime_t *delta_next)
 
 /**
  * tick_nohz_get_idle_calls_cpu - return the current idle calls counter value
+ * @cpu: CPU whose idle-call counter is queried
+ *
  * for a particular CPU.
  *
  * Called from the schedutil frequency scaling governor in scheduler context.

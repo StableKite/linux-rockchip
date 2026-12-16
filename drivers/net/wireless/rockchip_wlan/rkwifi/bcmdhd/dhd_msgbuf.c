@@ -1,4 +1,4 @@
-/**
+/*
  * @file definition of host message ring functionality
  * Provides type definitions and function prototypes used to link the
  * DHD OS, bus, and protocol modules.
@@ -84,7 +84,7 @@
 extern char dhd_version[];
 extern char fw_version[];
 
-/**
+/*
  * Host configures a soft doorbell for d2h rings, by specifying a 32bit host
  * address where a value must be written. Host may also interrupt coalescing
  * on this soft doorbell.
@@ -126,7 +126,7 @@ extern char fw_version[];
 #define DHD_IOCTL_REQ_PKTBUFSZ		2048
 #define MSGBUF_IOCTL_MAX_RQSTLEN	(DHD_IOCTL_REQ_PKTBUFSZ - H2DRING_CTRL_SUB_ITEMSIZE)
 
-/**
+/*
  * XXX: DMA_ALIGN_LEN use is overloaded:
  * - as align bits: in DMA_ALLOC_CONSISTENT 1 << 4
  * - in ensuring that a buffer's va is 4 Byte aligned
@@ -174,7 +174,7 @@ struct msgbuf_ring; /* ring context for common and flow rings */
 #ifdef DHD_HMAPTEST
 /* 5 * DMA_CONSISTENT_ALIGN as different tests use upto 4th page */
 #define HMAP_SANDBOX_BUFFER_LEN	(DMA_CONSISTENT_ALIGN * 5) /* for a 4k page this is 20K */
-/**
+/*
  * for D11 DMA HMAPTEST thes states are as follows
  * iovar sets ACTIVE state
  * next TXPOST / RXPOST sets POSTED state
@@ -194,7 +194,7 @@ struct msgbuf_ring; /* ring context for common and flow rings */
 #define D11_DMA_LOOPBACK	1
 #define BMC_DMA_LOOPBACK	2
 
-/**
+/*
  * PCIE D2H DMA Complete Sync Modes
  *
  * Firmware may interrupt the host, prior to the D2H Mem2Mem DMA completes into
@@ -225,7 +225,7 @@ struct msgbuf_ring; /* ring context for common and flow rings */
 #define PCIE_D2H_SYNC_DELAY         (100UL)	/* in terms of usecs */
 #endif /* PCIE_D2H_SYNC_RETRY_CNT_ONE */
 
-/**
+/*
  * Custom callback attached based upon D2H DMA Sync mode advertized by dongle.
  *
  * On success: return cmn_msg_hdr_t::msg_type
@@ -236,7 +236,7 @@ typedef uint8 (* d2h_sync_cb_t)(dhd_pub_t *dhd, struct msgbuf_ring *ring,
 
 void dhd_prot_debug_ring_info(dhd_pub_t *dhd);
 
-/**
+/*
  * Custom callback attached based upon D2H DMA Sync mode advertized by dongle.
  * For EDL messages.
  *
@@ -450,7 +450,7 @@ typedef struct dhd_hmaptest {
 	uint32	offset;
 } dhd_hmaptest_t;
 #endif /* DHD_HMAPTEST */
-/**
+/*
  * msgbuf_ring : This object manages the host side ring that includes a DMA-able
  * buffer, the WR and RD indices, ring parameters such as max number of items
  * an length of each items, and other miscellaneous runtime state.
@@ -1281,7 +1281,7 @@ dhd_prot_dump_ring_ptrs(void *prot_info)
 		ring->curr_rd, ring->rd, ring->wr));
 }
 
-/**
+/*
  * D2H DMA to completion callback handlers. Based on the mode advertised by the
  * dongle through the PCIE shared region, the appropriate callback will be
  * registered in the proto layer to be invoked prior to precessing any message
@@ -1303,7 +1303,7 @@ static int dhd_send_d2h_ringcreate(dhd_pub_t *dhd, msgbuf_ring_t *ring_to_create
 static int dhd_send_h2d_ringcreate(dhd_pub_t *dhd, msgbuf_ring_t *ring_to_create,
 	uint8 type, uint32 id);
 
-/**
+/*
  * dhd_prot_d2h_sync_livelock - when the host determines that a DMA transfer has
  * not completed, a livelock condition occurs. Host will avert this livelock by
  * dropping this message and moving to the next. This dropped message can lead
@@ -1359,7 +1359,7 @@ exit:
 	dhd->livelock_occured = TRUE;
 }
 
-/**
+/*
  * dhd_prot_d2h_sync_seqnum - Sync on a D2H DMA completion using the SEQNUM
  * mode. Sequence number is always in the last word of a message.
  */
@@ -1437,7 +1437,7 @@ dma_completed:
 	return msg->msg_type;
 }
 
-/**
+/*
  * dhd_prot_d2h_sync_xorcsum - Sync on a D2H DMA completion using the XORCSUM
  * mode. The xorcsum is placed in the last word of a message. Dongle will also
  * place a seqnum in the epoch field of the cmn_msg_hdr.
@@ -1525,7 +1525,7 @@ dma_completed:
 	return msg->msg_type;
 }
 
-/**
+/*
  * dhd_prot_d2h_sync_none - Dongle ensure that the DMA will complete and host
  * need to try to sync. This noop sync handler will be bound when the dongle
  * advertises that neither the SEQNUM nor XORCSUM mode of DMA sync is required.
@@ -1547,7 +1547,7 @@ BCMFASTPATH(dhd_prot_d2h_sync_none)(dhd_pub_t *dhd, msgbuf_ring_t *ring,
 }
 
 #ifdef EWP_EDL
-/**
+/*
  * dhd_prot_d2h_sync_edl - Sync on a D2H DMA completion by validating the cmn_msg_hdr_t
  * header values at both the beginning and end of the payload.
  * The cmn_msg_hdr_t is placed at the start and end of the payload
@@ -1693,7 +1693,7 @@ dma_completed:
 	return BCME_OK;
 }
 
-/**
+/*
  * dhd_prot_d2h_sync_edl_none - Dongle ensure that the DMA will complete and host
  * need to try to sync. This noop sync handler will be bound when the dongle
  * advertises that neither the SEQNUM nor XORCSUM mode of DMA sync is required.
@@ -1729,7 +1729,7 @@ dhd_wakeup_ioctl_event(dhd_pub_t *dhd, dhd_ioctl_recieved_status_t reason)
 	dhd_os_ioctl_resp_wake(dhd);
 }
 
-/**
+/*
  * dhd_prot_d2h_sync_init - Setup the host side DMA sync mode based on what
  * dongle advertizes.
  */
@@ -1770,7 +1770,7 @@ dhd_prot_d2h_sync_init(dhd_pub_t *dhd)
 	}
 }
 
-/**
+/*
  * dhd_prot_h2d_sync_init - Per H2D common ring, setup the msgbuf ring seqnum
  */
 static void
@@ -1802,7 +1802,7 @@ dhd_base_addr_htolpa(sh_addr_t *base_addr, dmaaddr_t pa)
 	base_addr->high_addr = htol32(PHYSADDRHI(pa));
 }
 
-/**
+/*
  * dhd_dma_buf_audit - Any audits on a DHD DMA Buffer.
  */
 static int
@@ -1827,7 +1827,7 @@ dhd_dma_buf_audit(dhd_pub_t *dhd, dhd_dma_buf_t *dma_buf)
 	return BCME_OK;
 }
 
-/**
+/*
  * dhd_dma_buf_alloc - Allocate a cache coherent DMA-able buffer.
  * returns BCME_OK=0 on success
  * returns non-zero negative error value on failure.
@@ -1869,7 +1869,7 @@ dhd_dma_buf_alloc(dhd_pub_t *dhd, dhd_dma_buf_t *dma_buf, uint32 buf_len)
 	return BCME_OK;
 }
 
-/**
+/*
  * dhd_dma_buf_reset - Reset a cache coherent DMA-able buffer.
  */
 static void
@@ -1893,7 +1893,7 @@ dhd_local_buf_reset(char *buf, uint32 len)
 	OSL_CACHE_FLUSH((void *)buf, len);
 }
 
-/**
+/*
  * dhd_dma_buf_free - Free a DMA-able buffer that was previously allocated using
  * dhd_dma_buf_alloc().
  */
@@ -1917,7 +1917,7 @@ dhd_dma_buf_free(dhd_pub_t *dhd, dhd_dma_buf_t *dma_buf)
 	memset(dma_buf, 0, sizeof(dhd_dma_buf_t));
 }
 
-/**
+/*
  * dhd_dma_buf_init - Initialize a dhd_dma_buf with speicifed values.
  * Do not use dhd_dma_buf_init to zero out a dhd_dma_buf_t object. Use memset 0.
  */
@@ -2480,7 +2480,7 @@ dhd_get_pktid_map_type(dhd_pub_t *dhd, dhd_pktid_map_t *pktid_map)
 	return pktid_map_type;
 }
 
-/**
+/*
 * __dhd_pktid_audit - Use the mwbmap to audit validity of a pktid.
 */
 static int
@@ -2633,7 +2633,7 @@ dhd_pktid_audit_ring_debug(dhd_pub_t *dhdp, dhd_pktid_map_t *map, uint32 pktid,
 
 #endif /* DHD_PKTID_AUDIT_ENABLED */
 
-/**
+/*
  * +---------------------------------------------------------------------------+
  * Packet to Packet Id mapper using a <numbered_key, locker> paradigm.
  *
@@ -2752,7 +2752,7 @@ error:
 	return (dhd_pktid_map_handle_t *)NULL;
 }
 
-/**
+/*
  * Retrieve all allocated keys and free all <numbered_key, locker>.
  * Freeing implies: unmapping the buffers and freeing the native packet
  * This could have been a callback registered with the pktid mapper.
@@ -2865,7 +2865,7 @@ dhd_pktid_map_reset_ioctl(dhd_pub_t *dhd, dhd_pktid_map_handle_t *handle)
 }
 #endif /* IOCTLRESP_USE_CONSTMEM */
 
-/**
+/*
  * Free the pktid map.
  */
 static void
@@ -2953,7 +2953,7 @@ BCMFASTPATH(dhd_pktid_map_avail_cnt)(dhd_pktid_map_handle_t *handle)
 	return avail;
 }
 
-/**
+/*
  * dhd_pktid_map_reserve - reserve a unique numbered key. Reserved locker is not
  * yet populated. Invoke the pktid save api to populate the packet parameters
  * into the locker. This function is not reentrant, and is the caller's
@@ -3068,7 +3068,7 @@ dhd_pktid_map_save(dhd_pub_t *dhd, dhd_pktid_map_handle_t *handle, void *pkt,
 	DHD_PKTID_UNLOCK(map->pktid_lock, flags);
 }
 
-/**
+/*
  * dhd_pktid_map_alloc - Allocate a unique numbered key and save the packet
  * contents into the corresponding locker. Return the numbered key.
  */
@@ -3088,7 +3088,7 @@ BCMFASTPATH(dhd_pktid_map_alloc)(dhd_pub_t *dhd, dhd_pktid_map_handle_t *handle,
 	return nkey;
 }
 
-/**
+/*
  * dhd_pktid_map_free - Given a numbered key, return the locker contents.
  * dhd_pktid_map_free() is not reentrant, and is the caller's responsibility.
  * Caller may not free a pktid value DHD_PKTID_INVALID or an arbitrary pktid
@@ -3563,7 +3563,7 @@ fail:
 	return BCME_NOMEM;
 }
 
-/**
+/*
  * The PCIE FD protocol layer is constructed in two phases:
  *    Phase 1. dhd_prot_attach()
  *    Phase 2. dhd_prot_init()
@@ -3797,7 +3797,7 @@ dhd_set_host_cap2(dhd_pub_t *dhd)
 }
 #endif /* DHD_PCIE_PTM */
 
-void
+static void
 dhd_set_host_cap(dhd_pub_t *dhd)
 {
 	uint32 data = 0;
@@ -4095,7 +4095,7 @@ dhd_prot_clearcounts(dhd_pub_t *dhd)
 	prot->tx_h2d_db_cnt = 0;
 }
 
-void
+static void
 dhd_prot_update_rings_size(dhd_prot_t *prot)
 {
 	uint16 max_items;
@@ -4118,7 +4118,7 @@ dhd_prot_update_rings_size(dhd_prot_t *prot)
 
 }
 
-/**
+/*
  * dhd_prot_init - second stage of dhd_prot_attach. Now that the dongle has
  * completed it's initialization of the pcie_shared structure, we may now fetch
  * the dongle advertized features and adjust the protocol layer accordingly.
@@ -4440,7 +4440,7 @@ dhd_prot_init(dhd_pub_t *dhd)
 	return BCME_OK;
 } /* dhd_prot_init */
 
-/**
+/*
  * dhd_prot_detach - PCIE FD protocol layer destructor.
  * Unlink, frees allocated protocol memory (including dhd_prot)
  */
@@ -4544,7 +4544,7 @@ void dhd_prot_detach(dhd_pub_t *dhd)
 	}
 } /* dhd_prot_detach */
 
-/**
+/*
  * dhd_prot_reset - Reset the protocol layer without freeing any objects.
  * This may be invoked to soft reboot the dongle, without having to
  * detach and attach the entire protocol layer.
@@ -4703,7 +4703,7 @@ extern void dhd_rx_emerge_enqueue(dhd_pub_t *dhdp, void *pkt);
 extern void * dhd_rx_emerge_dequeue(dhd_pub_t *dhdp);
 
 #if defined(DHD_LB_RXP)
-/**
+/*
  * dhd_lb_dispatch_rx_process - load balance by dispatch Rx processing work
  * to other CPU cores
  */
@@ -5046,7 +5046,7 @@ dhd_prot_detach_edl_rings(dhd_pub_t *dhd)
 }
 #endif	/* EWP_EDL */
 
-/**
+/*
  * Initialize protocol: sync w/dongle state.
  * Sets dongle media info (iswl, drv_version, mac address).
  */
@@ -5304,7 +5304,7 @@ BCMFASTPATH(dhd_prot_packet_free)(dhd_pub_t *dhd, void *pkt, uint8 pkttype, bool
 	}
 }
 
-/**
+/*
  * dhd_prot_packet_get should be called only for items having pktid_ctrl_map handle
  * and all the bottom most functions like dhd_pktid_map_free hold separate DHD_PKTID_LOCK
  * to ensure thread safety, so no need to hold any locks for this function
@@ -6868,7 +6868,7 @@ BCMFASTPATH(dhd_prot_process_msgbuf_rxcpl)(dhd_pub_t *dhd, int ringtype, uint32 
 
 }
 
-/**
+/*
  * Hands transmit packets (with a caller provided flow_id) over to dongle territory (the flow ring)
  */
 bool
@@ -7101,7 +7101,7 @@ BCMFASTPATH(dhd_prot_process_ctrlbuf)(dhd_pub_t *dhd, uint32 *ctrlcpl_items)
 	return more;
 }
 
-/**
+/*
  * Consume messages out of the D2H ring. Ensure that the message's DMA to host
  * memory has completed, before invoking the message handler via a table lookup
  * of the cmn_msg_hdr::msg_type.
@@ -7287,7 +7287,7 @@ dhd_prot_genstatus_process(dhd_pub_t *dhd, void *msg)
 	return;
 }
 
-/**
+/*
  * Called on MSG_TYPE_IOCTLPTR_REQ_ACK ('ioctl ack') message received from dongle, meaning that the
  * dongle received the ioctl message in dongle memory.
  */
@@ -7873,7 +7873,7 @@ dhd_prot_hdrlen(dhd_pub_t *dhd, void *PKTBUF)
 
 #define PKTBUF pktbuf
 
-/**
+/*
  * Called when a tx ethernet packet has been dequeued from a flow queue, and has to be inserted in
  * the corresponding flow ring.
  */
@@ -8995,7 +8995,7 @@ void dmaxfer_free_dmaaddr(dhd_pub_t *dhd, dhd_dmaxfer_t *dmaxfer)
 }
 
 /** test / loopback */
-int
+static int
 dhd_prepare_schedule_dmaxfer_free(dhd_pub_t *dhdp)
 {
 	dhd_prot_t *prot = dhdp->prot;
@@ -9502,7 +9502,7 @@ dhd_msgbuf_iovar_timeout_dump(dhd_pub_t *dhd)
 }
 
 extern void dhd_validate_pcie_link_cbp_wlbp(dhd_bus_t *bus);
-/**
+/*
  * Waits for IOCTL completion message from the dongle, copies this into caller
  * provided parameter 'buf'.
  */
@@ -10104,7 +10104,7 @@ dhd_post_dummy_msg(dhd_pub_t *dhd)
 	return 0;
 }
 
-/**
+/*
  * If exactly_nitems is true, this function will allocate space for nitems or fail
  * If exactly_nitems is false, this function will allocate space for nitems or less
  */
@@ -10157,7 +10157,7 @@ BCMFASTPATH(dhd_prot_alloc_ring_space)(dhd_pub_t *dhd, msgbuf_ring_t *ring,
 	return ret_buf;
 }
 
-/**
+/*
  * Non inline ioct request.
  * Form a ioctl request first as per ioctptr_reqst_hdr_t header in the circular buffer
  * Form a separate request buffer where a 4 byte cmn header is added in the front
@@ -10295,7 +10295,7 @@ dhd_fillup_ioct_reqst(dhd_pub_t *dhd, uint16 len, uint cmd, void* buf, int ifidx
 	return 0;
 } /* dhd_fillup_ioct_reqst */
 
-/**
+/*
  * dhd_prot_ring_attach - Initialize the msgbuf_ring object and attach a
  * DMA-able buffer to it. The ring is NOT tagged as inited until all the ring
  * information is posted to the dongle.
@@ -10443,7 +10443,7 @@ dhd_prot_ring_attach(dhd_pub_t *dhd, msgbuf_ring_t *ring, const char *name,
 	return BCME_OK;
 } /* dhd_prot_ring_attach */
 
-/**
+/*
  * dhd_prot_ring_init - Post the common ring information to dongle.
  *
  * Used only for common rings.
@@ -10477,7 +10477,7 @@ dhd_prot_ring_init(dhd_pub_t *dhd, msgbuf_ring_t *ring)
 
 } /* dhd_prot_ring_init */
 
-/**
+/*
  * dhd_prot_ring_reset - bzero a ring's DMA-ble buffer and cache flush
  * Reset WR and RD indices to 0.
  */
@@ -10494,7 +10494,7 @@ dhd_prot_ring_reset(dhd_pub_t *dhd, msgbuf_ring_t *ring)
 	ring->create_pending = FALSE;
 }
 
-/**
+/*
  * dhd_prot_ring_detach - Detach the DMA-able buffer and any other objects
  * hanging off the msgbuf_ring.
  */
@@ -10555,7 +10555,7 @@ dhd_get_max_flow_rings(dhd_pub_t *dhd)
 		return (dhd->bus->max_tx_flowrings - BCMPCIE_H2D_COMMON_MSGRINGS);
 }
 
-/**
+/*
  * dhd_prot_flowrings_pool_attach - Initialize a pool of flowring msgbuf_ring_t.
  *
  * Allocate a pool of msgbuf_ring along with DMA-able buffers for flowrings.
@@ -10643,7 +10643,7 @@ fail:
 
 } /* dhd_prot_flowrings_pool_attach */
 
-/**
+/*
  * dhd_prot_flowrings_pool_reset - Reset all msgbuf_ring_t objects in the pool.
  * Invokes dhd_prot_ring_reset to perform the actual reset.
  *
@@ -10679,7 +10679,7 @@ dhd_prot_flowrings_pool_reset(dhd_pub_t *dhd)
 	/* Flowring pool state must be as-if dhd_prot_flowrings_pool_attach */
 }
 
-/**
+/*
  * dhd_prot_flowrings_pool_detach - Free pool of msgbuf_ring along with
  * DMA-able buffers for flowrings.
  * dhd_prot_ring_detach is invoked to free the DMA-able buffer and perform any
@@ -10711,7 +10711,7 @@ dhd_prot_flowrings_pool_detach(dhd_pub_t *dhd)
 
 } /* dhd_prot_flowrings_pool_detach */
 
-/**
+/*
  * dhd_prot_flowrings_pool_fetch - Fetch a preallocated and initialized
  * msgbuf_ring from the flowring pool, and assign it.
  *
@@ -10747,7 +10747,7 @@ dhd_prot_flowrings_pool_fetch(dhd_pub_t *dhd, uint16 flowid)
 	return ring;
 }
 
-/**
+/*
  * dhd_prot_flowrings_pool_release - release a previously fetched flowring's
  * msgbuf_ring back to the flow_ring pool.
  */
@@ -10917,7 +10917,7 @@ dhd_prot_aggregate_db_ring_door_bell(dhd_pub_t *dhd, uint16 flowid, bool ring_db
 
 #endif /* AGG_H2D_DB */
 
-/**
+/*
  * dhd_prot_ring_write_complete - Host updates the new WR index on producing
  * new messages in a H2D ring. The messages are flushed from cache prior to
  * posting the new WR index. The new WR index will be updated in the DMA index
@@ -10992,7 +10992,7 @@ BCMFASTPATH(dhd_prot_ring_doorbell)(dhd_pub_t *dhd, uint32 value)
 	DHD_BUS_LP_STATE_UNLOCK(dhd->bus->bus_lp_state_lock, flags_bus);
 }
 
-/**
+/*
  * dhd_prot_ring_write_complete_mbdata - will be called from dhd_prot_h2d_mbdata_send_ctrlmsg,
  * which will hold DHD_BUS_LP_STATE_LOCK to update WR pointer, Ring DB and also update
  * bus_low_power_state to indicate D3_INFORM sent in the same BUS_LP_STATE_LOCK.
@@ -11015,7 +11015,7 @@ BCMFASTPATH(dhd_prot_ring_write_complete_mbdata)(dhd_pub_t *dhd, msgbuf_ring_t *
 	DHD_BUS_LP_STATE_UNLOCK(dhd->bus->bus_lp_state_lock, flags_bus);
 }
 
-/**
+/*
  * dhd_prot_upd_read_idx - Host updates the new RD index on consuming messages
  * from a D2H ring. The new RD index will be updated in the DMA Index array or
  * directly in dongle's ring state memory.
@@ -11235,7 +11235,7 @@ err:
 	return ret;
 }
 
-/**
+/*
  * dhd_prot_dma_indx_set - set a new WR or RD index in the DMA index array.
  * Dongle will DMA the entire array (if DMA_INDX feature is enabled).
  * See dhd_prot_dma_indx_init()
@@ -11294,7 +11294,7 @@ dhd_prot_dma_indx_set(dhd_pub_t *dhd, uint16 new_index, uint8 type, uint16 ringi
 
 } /* dhd_prot_dma_indx_set */
 
-/**
+/*
  * dhd_prot_dma_indx_get - Fetch a WR or RD index from the dongle DMA-ed index
  * array.
  * Dongle DMAes an entire array to host memory (if the feature is enabled).
@@ -11474,7 +11474,7 @@ ret_no_mem:
 }
 #endif /* DHD_DMA_INDICES_SEQNUM */
 
-/**
+/*
  * An array of DMA read/write indices, containing information about host rings, can be maintained
  * either in host memory or in device memory, dependent on preprocessor options. This function is,
  * dependent on these options, called during driver initialization. It reserves and initializes
@@ -11570,7 +11570,7 @@ ret_no_mem:
 
 } /* dhd_prot_dma_indx_init */
 
-/**
+/*
  * Called on checking for 'completion' messages from the dongle. Returns next host buffer to read
  * from, or NULL if there are no more messages to read. If 'bound' is non-zero, limits
  * the no. of items read to bound
@@ -11705,7 +11705,7 @@ dhd_prot_get_read_addr(dhd_pub_t *dhd, msgbuf_ring_t *ring, uint32 *available_le
 
 } /* dhd_prot_get_read_addr */
 
-/**
+/*
  * dhd_prot_h2d_mbdata_send_ctrlmsg is a non-atomic function,
  * make sure the callers always hold appropriate locks.
  */
@@ -12327,7 +12327,7 @@ dhd_prot_flow_ring_flush_response_process(dhd_pub_t *dhd, void *msg)
 		flow_flush_resp->cmplt.status);
 }
 
-/**
+/*
  * Request dongle to configure soft doorbells for D2H rings. Host populated soft
  * doorbell information is transferred to dongle via the d2h ring config control
  * message.

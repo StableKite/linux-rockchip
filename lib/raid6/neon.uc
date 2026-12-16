@@ -53,6 +53,7 @@ static inline unative_t PMUL(unative_t v, unative_t u)
 	return (unative_t)vmulq_p8((poly8x16_t)v, (poly8x16_t)u);
 }
 
+void raid6_neon$#_gen_syndrome_real(int disks, unsigned long bytes, void **ptrs);
 void raid6_neon$#_gen_syndrome_real(int disks, unsigned long bytes, void **ptrs)
 {
 	uint8_t **dptr = (uint8_t **)ptrs;
@@ -83,6 +84,8 @@ void raid6_neon$#_gen_syndrome_real(int disks, unsigned long bytes, void **ptrs)
 	}
 }
 
+void raid6_neon$#_xor_syndrome_real(int disks, int start, int stop,
+				    unsigned long bytes, void **ptrs);
 void raid6_neon$#_xor_syndrome_real(int disks, int start, int stop,
 				    unsigned long bytes, void **ptrs)
 {

@@ -161,8 +161,8 @@ int gt1x_auto_update_proc(void *data);
 int gt1x_hold_ss51_dsp(void);
 void gt1x_leave_update_mode(void);
 
-/**
- * @return: return 0 if success, otherwise return a negative number
+/*
+ * Return 0 on success, otherwise a negative number
  *          which contains the error code.
  */
 #if 0 //close for GKI
@@ -651,8 +651,10 @@ int gt1x_check_firmware(void)
 #endif
 
 /**
- * @return: return a pointer pointed at the content of firmware
- *          if success, otherwise return NULL.
+ * gt1x_get_fw_data - obtain a range of firmware data.
+ * @offset: offset into the firmware image.
+ * @length: number of bytes requested.
+ * Return: a pointer to the data or NULL on error.
  */
 u8 *gt1x_get_fw_data(u32 offset, int length)
 {
@@ -1101,7 +1103,6 @@ int gt1x_check_subsystem_in_flash(struct fw_subsystem_info *subsystem)
 	u32 length = subsystem->length;
 	int ret;
 	int check_state = 0;
-	int retry = 5;
 	u8 *fw;
 
 	GTP_INFO("Subsystem: %d", subsystem->type);
@@ -1129,7 +1130,6 @@ int gt1x_check_subsystem_in_flash(struct fw_subsystem_info *subsystem)
 
 		length -= block_len;
 		checked_len += block_len;
-		retry = 5;
 	}
 	if (check_state) {
 		GTP_ERROR("Subsystem in flash is broken!");

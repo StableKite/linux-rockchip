@@ -470,7 +470,7 @@
 		compatible = "rockchip,rk3399-dwc3";
 		#address-cells = <2>;
 		#size-cells = <2>;
-		ranges;
+		ranges = <0x0 0xfe800000 0x0 0xfe800000 0x0 0x100000>;
 		clocks = <&cru SCLK_USB3OTG0_REF>, <&cru SCLK_USB3OTG0_SUSPEND>,
 			 <&cru ACLK_USB3OTG0>, <&cru ACLK_USB3_RKSOC_AXI_PERF>,
 			 <&cru ACLK_USB3>, <&cru ACLK_USB3_GRF>;
@@ -510,7 +510,7 @@
 		compatible = "rockchip,rk3399-dwc3";
 		#address-cells = <2>;
 		#size-cells = <2>;
-		ranges;
+		ranges = <0x0 0xfe900000 0x0 0xfe900000 0x0 0x100000>;
 		clocks = <&cru SCLK_USB3OTG1_REF>, <&cru SCLK_USB3OTG1_SUSPEND>,
 			 <&cru ACLK_USB3OTG1>, <&cru ACLK_USB3_RKSOC_AXI_PERF>,
 			 <&cru ACLK_USB3>, <&cru ACLK_USB3_GRF>;
@@ -1404,9 +1404,9 @@
 		status = "disabled";
 	};
 
-	vepu: vepu@ff650000 {
+	vepu: vepu {
 		compatible = "rockchip,vpu-encoder-v2";
-		reg = <0x0 0xff650000 0x0 0x400>;
+		rockchip,shared-registers = <&vpu>;
 		interrupts = <GIC_SPI 114 IRQ_TYPE_LEVEL_HIGH 0>;
 		interrupt-names = "irq_enc";
 		clocks = <&cru ACLK_VCODEC>, <&cru HCLK_VCODEC>;
@@ -1461,9 +1461,9 @@
 		status = "disabled";
 	};
 
-	rkvdec: rkvdec@ff660000 {
+	rkvdec: rkvdec {
 		compatible = "rockchip,rkv-decoder-rk3399";
-		reg = <0x0 0xff660000 0x0 0x400>;
+		rockchip,shared-registers = <&vdec>;
 		interrupts = <GIC_SPI 116 IRQ_TYPE_LEVEL_HIGH 0>;
 		interrupt-names = "irq_dec";
 		clocks = <&cru ACLK_VDU>, <&cru HCLK_VDU>,
@@ -2232,16 +2232,18 @@
 		resets = <&cru SRST_P_MIPI_DSI0>;
 		reset-names = "apb";
 		rockchip,grf = <&grf>;
-		#address-cells = <1>;
-		#size-cells = <0>;
 		status = "disabled";
 
 		ports {
+#ifdef RK3399_DSI0_HAS_OUTPUT_PORT
 			#address-cells = <1>;
 			#size-cells = <0>;
 
 			port@0 {
 				reg = <0>;
+#else
+			port {
+#endif
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -2268,17 +2270,19 @@
 		resets = <&cru SRST_P_MIPI_DSI1>;
 		reset-names = "apb";
 		rockchip,grf = <&grf>;
-		#address-cells = <1>;
-		#size-cells = <0>;
 		#phy-cells = <0>;
 		status = "disabled";
 
 		ports {
+#ifdef RK3399_DSI1_HAS_OUTPUT_PORT
 			#address-cells = <1>;
 			#size-cells = <0>;
 
 			port@0 {
 				reg = <0>;
+#else
+			port {
+#endif
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -2295,9 +2299,9 @@
 		};
 	};
 
-	mipi_dphy_tx1rx1: mipi-dphy-tx1rx1@ff968000 {
+	mipi_dphy_tx1rx1: mipi-dphy-tx1rx1 {
 		compatible = "rockchip,rk3399-mipi-dphy";
-		reg = <0x0 0xff968000 0x0 0x8000>;
+		rockchip,dsi-controller = <&dsi1>;
 		clocks = <&cru SCLK_MIPIDPHY_REF>,
 			 <&cru SCLK_DPHY_TX1RX1_CFG>,
 			 <&cru PCLK_VIO_GRF>,
@@ -2324,10 +2328,14 @@
 		status = "disabled";
 
 		ports {
+#ifdef RK3399_EDP_SINGLE_INPUT
+			edp_in: port {
+#else
 			#address-cells = <1>;
 			#size-cells = <0>;
 			edp_in: port@0 {
 				reg = <0>;
+#endif
 				#address-cells = <1>;
 				#size-cells = <0>;
 

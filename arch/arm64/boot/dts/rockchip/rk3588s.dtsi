@@ -48,12 +48,12 @@
 		i2c6 = &i2c6;
 		i2c7 = &i2c7;
 		i2c8 = &i2c8;
-		rkcif_mipi_lvds0= &rkcif_mipi_lvds;
-		rkcif_mipi_lvds1= &rkcif_mipi_lvds1;
-		rkcif_mipi_lvds2= &rkcif_mipi_lvds2;
-		rkcif_mipi_lvds3= &rkcif_mipi_lvds3;
-		rkcif_mipi_lvds4= &rkcif_mipi_lvds4;
-		rkcif_mipi_lvds5= &rkcif_mipi_lvds5;
+		rkcif-mipi-lvds0= &rkcif_mipi_lvds;
+		rkcif-mipi-lvds1= &rkcif_mipi_lvds1;
+		rkcif-mipi-lvds2= &rkcif_mipi_lvds2;
+		rkcif-mipi-lvds3= &rkcif_mipi_lvds3;
+		rkcif-mipi-lvds4= &rkcif_mipi_lvds4;
+		rkcif-mipi-lvds5= &rkcif_mipi_lvds5;
 		rkvdec0 = &rkvdec0;
 		rkvdec1 = &rkvdec1;
 		rkvenc0 = &rkvenc0;
@@ -82,67 +82,157 @@
 		hdcp1 = &hdcp1;
 	};
 
+	spll: spll {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <702000000>;
+		clock-output-names = "spll";
+	};
+
+	xin32k: xin32k {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <32768>;
+		clock-output-names = "xin32k";
+	};
+
+	xin24m: xin24m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <24000000>;
+		clock-output-names = "xin24m";
+	};
+
 	clocks {
 		compatible = "simple-bus";
 		#address-cells = <2>;
 		#size-cells = <2>;
 		ranges;
 
-		spll: spll {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <702000000>;
-			clock-output-names = "spll";
+		clock-register@fd7c08ec {
+			compatible = "rockchip,rk3588-clock-gate-register", "simple-mfd";
+			reg = <0 0xfd7c08ec 0 0x4>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			hclk_vo1: clock@9 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <9>;
+				clock-output-names = "hclk_vo1";
+				clock-names = "link";
+				clocks = <&cru HCLK_VO1USB_TOP_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
+
+			aclk_hdcp1_pre: clock@6 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <6>;
+				clock-output-names = "aclk_hdcp1_pre";
+				clock-names = "link";
+				clocks = <&cru ACLK_VO1USB_TOP_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
+
+			pclk_vo1_grf: clock@c {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <12>;
+				clock-output-names = "pclk_vo1_grf";
+				clocks = <&hclk_vo1>;
+				clock-names = "link";
+				#clock-cells = <0>;
+			};
 		};
 
-		xin32k: xin32k {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <32768>;
-			clock-output-names = "xin32k";
+		clock-register@fd7c08b0 {
+			compatible = "rockchip,rk3588-clock-gate-register", "simple-mfd";
+			reg = <0 0xfd7c08b0 0 0x4>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			aclk_vdpu_low_pre: clock@5 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <5>;
+				clock-output-names = "aclk_vdpu_low_pre";
+				clock-names = "link";
+				clocks = <&cru ACLK_VDPU_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
+
+			aclk_jpeg_decoder_pre: clock@7 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <7>;
+				clock-output-names = "aclk_jpeg_decoder_pre";
+				clock-names = "link";
+				clocks = <&cru ACLK_VDPU_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
 		};
 
-		xin24m: xin24m {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <24000000>;
-			clock-output-names = "xin24m";
+		clock-register@fd7c08dc {
+			compatible = "rockchip,rk3588-clock-gate-register", "simple-mfd";
+			reg = <0 0xfd7c08dc 0 0x4>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			hclk_vo0: clock@5 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <5>;
+				clock-output-names = "hclk_vo0";
+				clock-names = "link";
+				clocks = <&cru HCLK_VOP_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
+
+			aclk_hdcp0_pre: clock@9 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <9>;
+				clock-output-names = "aclk_hdcp0_pre";
+				clock-names = "link";
+				clocks = <&cru ACLK_VOP_LOW_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
+
+			pclk_vo0_grf: clock@a {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <10>;
+				clock-output-names = "pclk_vo0_grf";
+				clocks = <&hclk_vo0>;
+				clock-names = "link";
+				#clock-cells = <0>;
+			};
 		};
 
-		hclk_vo1: hclk_vo1@fd7c08ec {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08ec 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru HCLK_VO1USB_TOP_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
-		};
+		clock-register@fd7c08a8 {
+			compatible = "rockchip,rk3588-clock-gate-register", "simple-mfd";
+			reg = <0 0xfd7c08a8 0 0x4>;
+			#address-cells = <1>;
+			#size-cells = <0>;
 
-		aclk_vdpu_low_pre: aclk_vdpu_low_pre@fd7c08b0 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08b0 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru ACLK_VDPU_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
-		};
+			hclk_usb: clock@3 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <3>;
+				clock-output-names = "hclk_usb";
+				clock-names = "link";
+				clocks = <&cru HCLK_VO1USB_TOP_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
 
-		hclk_vo0: hclk_vo0@fd7c08dc {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08dc 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru HCLK_VOP_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
-		};
-
-		hclk_usb: hclk_usb@fd7c08a8 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08a8 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru HCLK_VO1USB_TOP_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
+			aclk_usb: clock@2 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <2>;
+				clock-output-names = "aclk_usb";
+				clock-names = "link";
+				clocks = <&cru ACLK_VO1USB_TOP_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
 		};
 
 		hclk_nvm: hclk_nvm@fd7c087c {
@@ -154,130 +244,139 @@
 			#clock-cells = <0>;
 		};
 
-		aclk_usb: aclk_usb@fd7c08a8 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08a8 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru ACLK_VO1USB_TOP_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
+		clock-register@fd7c0868 {
+			compatible = "rockchip,rk3588-clock-gate-register", "simple-mfd";
+			reg = <0 0xfd7c0868 0 0x4>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			hclk_isp1_pre: clock@8 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <8>;
+				clock-output-names = "hclk_isp1_pre";
+				clock-names = "link";
+				clocks = <&cru HCLK_VI_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
+
+			aclk_isp1_pre: clock@6 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <6>;
+				clock-output-names = "aclk_isp1_pre";
+				clock-names = "link";
+				clocks = <&cru ACLK_VI_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
 		};
 
-		hclk_isp1_pre: hclk_isp1_pre@fd7c0868 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c0868 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru HCLK_VI_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
+		clock-register@fd7c08a0 {
+			compatible = "rockchip,rk3588-clock-gate-register", "simple-mfd";
+			reg = <0 0xfd7c08a0 0 0x4>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			aclk_rkvdec0_pre: clock@6 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <6>;
+				clock-output-names = "aclk_rkvdec0_pre";
+				clock-names = "link";
+				clocks = <&cru ACLK_VDPU_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
+
+			hclk_rkvdec0_pre: clock@5 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <5>;
+				clock-output-names = "hclk_rkvdec0_pre";
+				clock-names = "link";
+				clocks = <&cru HCLK_VDPU_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
 		};
 
-		aclk_isp1_pre: aclk_isp1_pre@fd7c0868 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c0868 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru ACLK_VI_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
+		clock-register@fd7c08a4 {
+			compatible = "rockchip,rk3588-clock-gate-register", "simple-mfd";
+			reg = <0 0xfd7c08a4 0 0x4>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			aclk_rkvdec1_pre: clock@5 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <5>;
+				clock-output-names = "aclk_rkvdec1_pre";
+				clock-names = "link";
+				clocks = <&cru ACLK_VDPU_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
+
+			hclk_rkvdec1_pre: clock@4 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <4>;
+				clock-output-names = "hclk_rkvdec1_pre";
+				clock-names = "link";
+				clocks = <&cru HCLK_VDPU_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
 		};
 
-		aclk_rkvdec0_pre: aclk_rkvdec0_pre@fd7c08a0 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08a0 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru ACLK_VDPU_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
+		clock-register@fd7c08c0 {
+			compatible = "rockchip,rk3588-clock-gate-register", "simple-mfd";
+			reg = <0 0xfd7c08c0 0 0x4>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			aclk_rkvenc1_pre: clock@3 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <3>;
+				clock-output-names = "aclk_rkvenc1_pre";
+				clock-names = "link";
+				clocks = <&cru ACLK_RKVENC0>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
+
+			hclk_rkvenc1_pre: clock@2 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <2>;
+				clock-output-names = "hclk_rkvenc1_pre";
+				clock-names = "link";
+				clocks = <&cru HCLK_RKVENC0>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
 		};
 
-		hclk_rkvdec0_pre: hclk_rkvdec0_pre@fd7c08a0 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08a0 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru HCLK_VDPU_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
-		};
+		clock-register@fd7c0910 {
+			compatible = "rockchip,rk3588-clock-gate-register", "simple-mfd";
+			reg = <0 0xfd7c0910 0 0x4>;
+			#address-cells = <1>;
+			#size-cells = <0>;
 
-		aclk_rkvdec1_pre: aclk_rkvdec1_pre@fd7c08a4 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08a4 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru ACLK_VDPU_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
-		};
+			pclk_av1_pre: clock@4 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <4>;
+				clock-output-names = "pclk_av1_pre";
+				clock-names = "link";
+				clocks = <&cru HCLK_VDPU_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
 
-		hclk_rkvdec1_pre: hclk_rkvdec1_pre@fd7c08a4 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08a4 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru HCLK_VDPU_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
-		};
-
-		aclk_jpeg_decoder_pre: aclk_jpeg_decoder_pre@fd7c08b0 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08b0 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru ACLK_VDPU_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
-		};
-
-		aclk_rkvenc1_pre: aclk_rkvenc1_pre@fd7c08c0 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08c0 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru ACLK_RKVENC0>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
-		};
-
-		hclk_rkvenc1_pre: hclk_rkvenc1_pre@fd7c08c0 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08c0 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru HCLK_RKVENC0>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
-		};
-
-		aclk_hdcp0_pre: aclk_hdcp0_pre@fd7c08dc {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08dc 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru ACLK_VOP_LOW_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
-		};
-
-		aclk_hdcp1_pre: aclk_hdcp1_pre@fd7c08ec {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c08ec 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru ACLK_VO1USB_TOP_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
-		};
-
-		pclk_av1_pre: pclk_av1_pre@fd7c0910 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c0910 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru HCLK_VDPU_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
-		};
-
-		aclk_av1_pre: aclk_av1_pre@fd7c0910 {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0 0xfd7c0910 0 0x10>;
-			clock-names = "link";
-			clocks = <&cru ACLK_VDPU_ROOT>;
-			#power-domain-cells = <1>;
-			#clock-cells = <0>;
+			aclk_av1_pre: clock@1 {
+				compatible = "rockchip,rk3588-clock-gate-link-bit";
+				reg = <1>;
+				clock-output-names = "aclk_av1_pre";
+				clock-names = "link";
+				clocks = <&cru ACLK_VDPU_ROOT>;
+				#power-domain-cells = <1>;
+				#clock-cells = <0>;
+			};
 		};
 
 		hclk_sdio_pre: hclk_sdio_pre@fd7c092c {
@@ -289,69 +388,50 @@
 			#clock-cells = <0>;
 		};
 
-		pclk_vo0_grf: pclk_vo0_grf@fd7c08dc {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0x0 0xfd7c08dc 0x0 0x4>;
-			clocks = <&hclk_vo0>;
-			clock-names = "link";
-			#clock-cells = <0>;
-		};
-
-		pclk_vo1_grf: pclk_vo1_grf@fd7c08ec {
-			compatible = "rockchip,rk3588-clock-gate-link";
-			reg = <0x0 0xfd7c08ec 0x0 0x4>;
-			clocks = <&hclk_vo1>;
-			clock-names = "link";
-			#clock-cells = <0>;
-		};
-
-		mclkin_i2s0: mclkin-i2s0 {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "i2s0_mclkin";
-		};
-
-		mclkin_i2s1: mclkin-i2s1 {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "i2s1_mclkin";
-		};
-
-		mclkin_i2s2: mclkin-i2s2 {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "i2s2_mclkin";
-		};
-
-		mclkin_i2s3: mclkin-i2s3 {
-			compatible = "fixed-clock";
-			#clock-cells = <0>;
-			clock-frequency = <0>;
-			clock-output-names = "i2s3_mclkin";
-		};
-
-		mclkout_i2s0: mclkout-i2s0@fd58c318 {
-			compatible = "rockchip,clk-out";
+		clock-register@fd58c318 {
+			compatible = "rockchip,clk-out-register", "simple-mfd";
 			reg = <0 0xfd58c318 0 0x4>;
-			clocks = <&cru I2S0_8CH_MCLKOUT>;
-			#clock-cells = <0>;
-			clock-output-names = "i2s0_mclkout_to_io";
-			power-domains = <&power RK3588_PD_AUDIO>;
-			rockchip,bit-shift = <0>;
-			rockchip,bit-set-to-disable;
-		};
+			#address-cells = <1>;
+			#size-cells = <0>;
 
-		mclkout_i2s1: mclkout-i2s1@fd58c318 {
-			compatible = "rockchip,clk-out";
-			reg = <0 0xfd58c318 0 0x4>;
-			clocks = <&cru I2S1_8CH_MCLKOUT>;
-			#clock-cells = <0>;
-			clock-output-names = "i2s1_mclkout_to_io";
-			rockchip,bit-shift = <1>;
-			rockchip,bit-set-to-disable;
+			mclkout_i2s0: clock@0 {
+				compatible = "rockchip,clk-out-bit";
+				reg = <0>;
+				clocks = <&cru I2S0_8CH_MCLKOUT>;
+				#clock-cells = <0>;
+				clock-output-names = "i2s0_mclkout_to_io";
+				power-domains = <&power RK3588_PD_AUDIO>;
+				rockchip,bit-set-to-disable;
+			};
+
+			mclkout_i2s1: clock@1 {
+				compatible = "rockchip,clk-out-bit";
+				reg = <1>;
+				clocks = <&cru I2S1_8CH_MCLKOUT>;
+				#clock-cells = <0>;
+				clock-output-names = "i2s1_mclkout_to_io";
+				rockchip,bit-set-to-disable;
+			};
+
+			mclkout_i2s2: clock@2 {
+				compatible = "rockchip,clk-out-bit";
+				reg = <2>;
+				clocks = <&cru I2S2_2CH_MCLKOUT>;
+				#clock-cells = <0>;
+				clock-output-names = "i2s2_mclkout_to_io";
+				power-domains = <&power RK3588_PD_AUDIO>;
+				rockchip,bit-set-to-disable;
+			};
+
+			mclkout_i2s3: clock@7 {
+				compatible = "rockchip,clk-out-bit";
+				reg = <7>;
+				clocks = <&cru I2S3_2CH_MCLKOUT>;
+				#clock-cells = <0>;
+				clock-output-names = "i2s3_mclkout_to_io";
+				power-domains = <&power RK3588_PD_AUDIO>;
+				rockchip,bit-set-to-disable;
+			};
 		};
 
 		mclkout_i2s1m1: mclkout-i2s1@fd58a000 {
@@ -363,27 +443,34 @@
 			rockchip,bit-shift = <6>;
 		};
 
-		mclkout_i2s2: mclkout-i2s2@fd58c318 {
-			compatible = "rockchip,clk-out";
-			reg = <0 0xfd58c318 0 0x4>;
-			clocks = <&cru I2S2_2CH_MCLKOUT>;
-			#clock-cells = <0>;
-			clock-output-names = "i2s2_mclkout_to_io";
-			power-domains = <&power RK3588_PD_AUDIO>;
-			rockchip,bit-shift = <2>;
-			rockchip,bit-set-to-disable;
-		};
+	};
 
-		mclkout_i2s3: mclkout-i2s3@fd58c318 {
-			compatible = "rockchip,clk-out";
-			reg = <0 0xfd58c318 0 0x4>;
-			clocks = <&cru I2S3_2CH_MCLKOUT>;
-			#clock-cells = <0>;
-			clock-output-names = "i2s3_mclkout_to_io";
-			power-domains = <&power RK3588_PD_AUDIO>;
-			rockchip,bit-shift = <7>;
-			rockchip,bit-set-to-disable;
-		};
+	mclkin_i2s0: mclkin-i2s0 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "i2s0_mclkin";
+	};
+
+	mclkin_i2s1: mclkin-i2s1 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "i2s1_mclkin";
+	};
+
+	mclkin_i2s2: mclkin-i2s2 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "i2s2_mclkin";
+	};
+
+	mclkin_i2s3: mclkin-i2s3 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <0>;
+		clock-output-names = "i2s3_mclkin";
 	};
 
 	cpus {
@@ -423,6 +510,7 @@
 			};
 		};
 
+#ifndef RK3588_CPU_SWAP
 		cpu_l0: cpu@0 {
 			device_type = "cpu";
 			compatible = "arm,cortex-a55";
@@ -496,6 +584,8 @@
 			d-cache-sets = <128>;
 			next-level-cache = <&l2_cache_l3>;
 		};
+
+#endif
 
 		cpu_b0: cpu@400 {
 			device_type = "cpu";
@@ -2974,9 +3064,9 @@
 		status = "disabled";
 	};
 
-	gpu_panthor: gpu-panthor@fb000000 {
+	gpu_panthor: gpu-panthor {
 		compatible = "rockchip,rk3588-mali", "arm,mali-valhall-csf";
-		reg = <0x0 0xfb000000 0x0 0x200000>;
+		rockchip,shared-gpu-reg = <&gpu>;
 		#cooling-cells = <2>;
 		assigned-clocks = <&cru CLK_GPU>, <&scmi_clk SCMI_CLK_GPU>;
 		assigned-clock-rates = <198000000>, <200000000>;
@@ -3566,11 +3656,15 @@
 			status = "disabled";
 
 			ports {
+#ifdef ROCKCHIP_RGB_HAS_OUTPUT_PORT
 				#address-cells = <1>;
 				#size-cells = <0>;
 
 				port@0 {
 					reg = <0>;
+#else
+				port {
+#endif
 					#address-cells = <1>;
 					#size-cells = <0>;
 
@@ -5852,8 +5946,6 @@
 		phys = <&mipidcphy0>;
 		phy-names = "dcphy";
 		rockchip,grf = <&vop_grf>;
-		#address-cells = <1>;
-		#size-cells = <0>;
 		status = "disabled";
 
 		ports {
@@ -5877,6 +5969,11 @@
 					status = "disabled";
 				};
 			};
+
+			/* Board DTS or overlay connects the output. */
+			port@1 {
+				reg = <1>;
+			};
 		};
 	};
 
@@ -5892,8 +5989,6 @@
 		phys = <&mipidcphy1>;
 		phy-names = "dcphy";
 		rockchip,grf = <&vop_grf>;
-		#address-cells = <1>;
-		#size-cells = <0>;
 		status = "disabled";
 
 		ports {
@@ -5916,6 +6011,11 @@
 					remote-endpoint = <&vp3_out_dsi1>;
 					status = "disabled";
 				};
+			};
+
+			/* Board DTS or overlay connects the output. */
+			port@1 {
+				reg = <1>;
 			};
 		};
 	};
@@ -6050,11 +6150,7 @@
 		status = "disabled";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			hdmi0_in: port@0 {
-				reg = <0>;
+			hdmi0_in: port {
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -6800,9 +6896,8 @@
 		};
 	};
 
-	gmac_uio1: uio@fe1c0000 {
+	gmac_uio1: gmac1-uio {
 		compatible = "rockchip,uio-gmac";
-		reg = <0x0 0xfe1c0000 0x0 0x10000>;
 		rockchip,ethernet = <&gmac1>;
 		status = "disabled";
 	};
@@ -7853,7 +7948,7 @@
 			reg = <0x05 0x1>;
 			bits = <0 1>;
 		};
-		package_serial_number_low: package-serial-number-low@6 {
+		package_serial_number_low: package-serial-number-low@6,5 {
 			reg = <0x06 0x1>;
 			bits = <5 3>;
 		};

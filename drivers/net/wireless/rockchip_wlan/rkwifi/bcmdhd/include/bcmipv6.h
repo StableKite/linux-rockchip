@@ -146,13 +146,6 @@ BWL_PRE_PACKED_STRUCT struct ipv6_frag {
 /* This marks the end of a packed structure section. */
 #include <packed_section_end.h>
 
-static const struct ipv6_addr all_node_ipv6_maddr = {
-									{ 0xff, 0x2, 0, 0,
-									0, 0, 0, 0,
-									0, 0, 0, 0,
-									0, 0, 0, 1
-									}};
-
 #define IPV6_ISMULTI(a) (a[0] == 0xff)
 
 #define IPV6_MCAST_TO_ETHER_MCAST(ipv6, ether) \

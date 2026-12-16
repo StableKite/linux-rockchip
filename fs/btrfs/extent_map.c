@@ -393,7 +393,7 @@ static void extent_map_device_clear_bits(struct extent_map *em, unsigned bits)
 }
 
 /**
- * Add new extent map to the extent tree
+ * add_extent_mapping - add an extent map to the extent tree
  *
  * @tree:	tree to insert new map in
  * @em:		map to insert
@@ -615,7 +615,7 @@ static noinline int merge_extent_mapping(struct extent_map_tree *em_tree,
 }
 
 /**
- * Add extent mapping into em_tree
+ * btrfs_add_extent_mapping - add or resolve a potentially overlapping extent mapping
  *
  * @fs_info:  the filesystem
  * @em_tree:  extent tree into which we want to insert the extent mapping

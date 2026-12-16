@@ -14,7 +14,9 @@
 #include <dt-bindings/pwm/pwm.h>
 #include <dt-bindings/sensor-dev.h>
 #include <dt-bindings/usb/pd.h>
+#define RK3576_EDP_SINGLE_INPUT
 #include "rk3576.dtsi"
+#undef RK3576_EDP_SINGLE_INPUT
 #include "rk3576-android.dtsi"
 #include "rk3576-ebook.dtsi"
 
@@ -116,7 +118,7 @@
 		pinctrl-names = "default";
 		pinctrl-0 =<&leds_gpio>;
 
-		led@1 {
+		led-status {
 			gpios = <&gpio2 RK_PC1 GPIO_ACTIVE_HIGH>;
 			linux,default-trigger = "cw221X-bat-full";
 			label = "battery_full";
@@ -124,7 +126,7 @@
 			default-state = "on";
 		};
 
-		led@2 {
+		led-2 {
 			gpios = <&gpio2 RK_PC2 GPIO_ACTIVE_HIGH>;
 			linux,default-trigger = "cw221X-bat-charging";
 			label = "battery_charging";

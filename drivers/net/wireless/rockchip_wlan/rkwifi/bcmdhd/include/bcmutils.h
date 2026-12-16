@@ -339,9 +339,9 @@ extern uint get_slicespecific_var_name(osl_t *osh, char *vars_table_accessor,
 #if defined(BCMNVRAMR) || defined(BCMNVRAMW)
 extern uint getgpiopin(char *vars, char *pin_name, uint def_pin);
 #endif /* BCMNVRAMR || BCMNVRAMW */
-#ifdef BCMDBG
+#if defined(BCMDBG) || defined(DHD_DEBUG)
 extern void prpkt(const char *msg, osl_t *osh, void *p0);
-#endif /* BCMDBG */
+#endif
 #ifdef BCMPERFSTATS
 extern void bcm_perf_enable(void);
 extern void bcmstats(char *fmt);
@@ -931,6 +931,9 @@ extern void bcm_bprhex(struct bcmstrbuf *b, const char *msg, bool newline,
 /* print the buffer in hex string format with the most significant byte first */
 extern void bcm_bprhex_msb(struct bcmstrbuf *b, const char *msg, bool newline,
 	const uint8 *buf, uint len);
+#ifdef __KERNEL__
+__printf(2, 3)
+#endif
 extern int bcm_bprintf(struct bcmstrbuf *b, const char *fmt, ...);
 
 extern void bcm_inc_bytes(uchar *num, int num_bytes, uint8 amount);

@@ -7487,7 +7487,7 @@ void btrfs_record_snapshot_destroy(struct btrfs_trans_handle *trans,
 }
 
 /**
- * Update the log after adding a new name for an inode.
+ * btrfs_log_new_name - update the log after adding an inode name
  *
  * @trans:              Transaction handle.
  * @old_dentry:         The dentry associated with the old name and the old

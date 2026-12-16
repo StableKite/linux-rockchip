@@ -17989,6 +17989,9 @@ static int vop3_get_esmart_scale_engine_by_lb_mode(struct vop2 *vop2, int phy_id
 }
 
 /**
+ * vop3_init_esmart_scale_engine - Assign scale engines at initialization
+ * @vop2: display controller state
+ *
  * RK3528/RK3562/RK3576 platforms require configuring the scale engine number
  * for each esmart window during driver initialization. The configuration
  * follows these rules:
@@ -19301,7 +19304,6 @@ static void vop2_plane_mask_assign(struct vop2 *vop2, struct device_node *vop_ou
 	const struct vop2_vp_plane_mask *plane_mask;
 	struct device_node *child;
 	int active_vp_num = 0;
-	int vp_id;
 	int splice_vp_id = -1;
 	int i = 0;
 
@@ -19332,6 +19334,8 @@ static void vop2_plane_mask_assign(struct vop2 *vop2, struct device_node *vop_ou
 
 	i = 0;
 	for_each_child_of_node(vop_out_node, child) {
+		int vp_id = 0;
+
 		of_property_read_u32(child, "reg", &vp_id);
 
 		if (vp_id == splice_vp_id)
@@ -19906,6 +19910,8 @@ static int vop2_bind(struct device *dev, struct device *master, void *data)
 			ret = of_clk_set_defaults(child, false);
 			if (ret) {
 				DRM_DEV_ERROR(dev, "Failed to set clock defaults %d\n", ret);
+				of_node_put(child);
+				of_node_put(vop_out_node);
 				return ret;
 			}
 
@@ -19955,6 +19961,8 @@ static int vop2_bind(struct device *dev, struct device *master, void *data)
 				     vop2->vps[i].primary_plane_phy_id);
 			kfree(plane_mask_string);
 		}
+
+		of_node_put(vop_out_node);
 	}
 
 	of_property_read_u8(dev->of_node, "rockchip,sync-vp-mask", &vop2->sync_vp_mask);

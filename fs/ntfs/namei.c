@@ -260,7 +260,7 @@ err_out:
 }
 
 /**
- * Inode operations for directories.
+ * DOC: NTFS directory inode operations
  */
 const struct inode_operations ntfs_dir_inode_ops = {
 	.lookup	= ntfs_lookup,	/* VFS: Lookup directory. */
@@ -365,7 +365,7 @@ static struct dentry *ntfs_fh_to_parent(struct super_block *sb, struct fid *fid,
 }
 
 /**
- * Export operations allowing NFS exporting of mounted NTFS partitions.
+ * DOC: NTFS export operations
  *
  * We use the default ->encode_fh() for now.  Note that they
  * use 32 bits to store the inode number which is an unsigned long so on 64-bit

@@ -249,6 +249,19 @@ struct rk3x_i2c_soc_data {
  * @i2c_restart_nb: make sure the i2c transfer to be finished
  * @system_restarting: true if system is restarting
  * @tb_cl: client for rockchip thunder boot service
+ * @dma_addr_rx: physical address of the controller's receive FIFO
+ * @dma_addr_tx: physical address of the controller's transmit FIFO
+ * @dma_rx: receive DMA channel
+ * @dma_tx: transmit DMA channel
+ * @sg: scatterlist for the active DMA transfer
+ * @dma_direction: mapping direction for the active DMA transfer
+ * @autostop_supported: whether hardware can issue STOP automatically
+ * @reset: functional controller reset
+ * @reset_apb: APB interface reset
+ * @dma_buf: DMA-safe buffer for the current I2C message
+ * @suspended: whether the I2C controller is suspended
+ * @xfer_mode: FIFO or DMA transfer mode
+ * @stop_after_dma: whether the DMA transfer completed successfully
  */
 struct rk3x_i2c {
 	struct i2c_adapter adap;
@@ -684,6 +697,7 @@ static void rk3x_i2c_start_fifo(struct rk3x_i2c *i2c)
 /**
  * rk3x_i2c_start - Generate a START condition, which triggers a REG_INT_START interrupt.
  * @i2c: target controller data
+ * @polling: whether the transfer polls the controller for completion
  */
 static void rk3x_i2c_start(struct rk3x_i2c *i2c, bool polling)
 {
@@ -778,6 +792,7 @@ static void rk3x_i2c_prepare_read(struct rk3x_i2c *i2c)
 /**
  * rk3x_i2c_fill_transmit_buf - Fill the transmit buffer with data from i2c->msg
  * @i2c: target controller data
+ * @sendend: whether to start transmission by writing the byte count
  */
 static int rk3x_i2c_fill_transmit_buf(struct rk3x_i2c *i2c, bool sendend)
 {

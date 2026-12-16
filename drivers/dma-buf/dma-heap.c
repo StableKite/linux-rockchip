@@ -28,9 +28,11 @@
  * struct dma_heap - represents a dmabuf heap in the system
  * @name:		used for debugging/device-node name
  * @ops:		ops struct for this heap
- * @heap_devt		heap device node
- * @list		list head connecting to list of heaps
- * @heap_cdev		heap char device
+ * @priv:		heap driver's private data
+ * @heap_devt:		heap device number
+ * @list:		entry in the list of registered heaps
+ * @heap_cdev:		heap character device
+ * @heap_dev:		heap device created in the dma_heap class
  *
  * Represents a heap of memory from which buffers can be made.
  */

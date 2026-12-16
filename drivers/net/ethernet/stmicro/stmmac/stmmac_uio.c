@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
-/**
+/*
  * Copyright 2023 Rockchip Electronics Co., Ltd.
  */
 
@@ -54,8 +54,7 @@ static int buf_sz = DEFAULT_BUFSIZE;
 #define STMMAC_RX_COPYBREAK	256
 
 /**
- * rockchip_gmac_uio_pdev_info
- * local information for uio module driver
+ * struct rockchip_gmac_uio_pdev_info - Rockchip GMAC UIO device state
  *
  * @dev:      device pointer
  * @ndev:     network device pointer
@@ -898,9 +897,10 @@ static int uio_release(struct net_device *dev)
 }
 
 /**
- * rockchip_gmac_uio_probe() platform driver probe routine
- * - register uio devices filled with memory maps retrieved
- * from device tree
+ * rockchip_gmac_uio_probe - Register a Rockchip GMAC UIO device
+ * @pdev: UIO platform device
+ *
+ * Return: 0 on success or a negative error code.
  */
 static int rockchip_gmac_uio_probe(struct platform_device *pdev)
 {
@@ -910,7 +910,7 @@ static int rockchip_gmac_uio_probe(struct platform_device *pdev)
 	struct net_device *netdev;
 	struct stmmac_priv *priv;
 	struct uio_info *uio;
-	struct resource *res;
+	struct resource mac_res, *res;
 	int err = 0;
 
 	pdev_info = devm_kzalloc(dev, sizeof(struct rockchip_gmac_uio_pdev_info),
@@ -924,15 +924,26 @@ static int rockchip_gmac_uio_probe(struct platform_device *pdev)
 	if (!mac_node)
 		return -ENODEV;
 
-	if (of_device_is_available(mac_node)) {
-		netdev = of_find_net_device_by_node(mac_node);
-		of_node_put(mac_node);
-		if (!netdev)
-			return -ENODEV;
-	} else {
+	if (!of_device_is_available(mac_node)) {
 		of_node_put(mac_node);
 		return -EINVAL;
 	}
+
+	/* Use the MAC's window for a logical UIO node. Keep legacy reg support. */
+	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+	if (!res) {
+		err = of_address_to_resource(mac_node, 0, &mac_res);
+		if (err) {
+			of_node_put(mac_node);
+			return err;
+		}
+		res = &mac_res;
+	}
+
+	netdev = of_find_net_device_by_node(mac_node);
+	of_node_put(mac_node);
+	if (!netdev)
+		return -EPROBE_DEFER;
 
 	pdev_info->ndev = netdev;
 	rtnl_lock();
@@ -953,10 +964,6 @@ static int rockchip_gmac_uio_probe(struct platform_device *pdev)
 		 netdev->name);
 	uio->name = pdev_info->name;
 	uio->version = DRIVER_VERSION;
-
-	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-	if (!res)
-		return -ENODEV;
 
 	uio->mem[0].name = "eth_regs";
 	uio->mem[0].addr = res->start & PAGE_MASK;
@@ -996,8 +1003,10 @@ static int rockchip_gmac_uio_probe(struct platform_device *pdev)
 }
 
 /**
- * rockchip_gmac_uio_remove() - ROCKCHIP ETH UIO platform driver release
- * routine - unregister uio devices
+ * rockchip_gmac_uio_remove - Unregister a Rockchip GMAC UIO device
+ * @pdev: UIO platform device
+ *
+ * Return: 0 on success or a negative error code.
  */
 static int rockchip_gmac_uio_remove(struct platform_device *pdev)
 {

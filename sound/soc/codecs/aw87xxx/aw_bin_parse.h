@@ -71,6 +71,16 @@ struct aw_bin {
 	struct bin_container info; /* Obtained bin file data that needs to be parsed */
 };
 
+/* Shared binary-header parser interfaces. */
+int aw_check_sum(struct aw_bin *bin, int bin_num);
+int aw_check_data_version(struct aw_bin *bin, int bin_num);
+int aw_check_register_num_v1(struct aw_bin *bin, int bin_num);
+int aw_check_dsp_reg_num_v1(struct aw_bin *bin, int bin_num);
+int aw_check_soc_app_num_v1(struct aw_bin *bin, int bin_num);
+void aw_get_single_bin_header_1_0_0(struct aw_bin *bin);
+int aw_parse_each_of_multi_bins_1_0_0(unsigned int bin_num,
+			int bin_serial_num, struct aw_bin *bin);
+int aw_get_multi_bin_header_1_0_0(struct aw_bin *bin);
 extern int aw_parsing_bin_file(struct aw_bin *bin);
 int aw_parse_bin_header_1_0_0(struct aw_bin *bin);
 #endif

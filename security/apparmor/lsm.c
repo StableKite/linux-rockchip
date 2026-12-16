@@ -737,7 +737,7 @@ static void apparmor_bprm_committing_creds(struct linux_binprm *bprm)
 }
 
 /**
- * apparmor_bprm_committed_cred - do cleanup after new creds committed
+ * apparmor_bprm_committed_creds - do cleanup after new creds committed
  * @bprm: binprm for the exec  (NOT NULL)
  */
 static void apparmor_bprm_committed_creds(struct linux_binprm *bprm)
@@ -804,6 +804,9 @@ static int apparmor_task_kill(struct task_struct *target, struct kernel_siginfo 
 
 /**
  * apparmor_sk_alloc_security - allocate and attach the sk_security field
+ * @sk: socket receiving the security context
+ * @family: address family of the socket
+ * @flags: memory allocation flags
  */
 static int apparmor_sk_alloc_security(struct sock *sk, int family, gfp_t flags)
 {
@@ -820,6 +823,7 @@ static int apparmor_sk_alloc_security(struct sock *sk, int family, gfp_t flags)
 
 /**
  * apparmor_sk_free_security - free the sk_security field
+ * @sk: socket whose security context is freed
  */
 static void apparmor_sk_free_security(struct sock *sk)
 {
@@ -833,6 +837,8 @@ static void apparmor_sk_free_security(struct sock *sk)
 
 /**
  * apparmor_sk_clone_security - clone the sk_security field
+ * @sk: source socket
+ * @newsk: destination socket
  */
 static void apparmor_sk_clone_security(const struct sock *sk,
 				       struct sock *newsk)
@@ -851,6 +857,10 @@ static void apparmor_sk_clone_security(const struct sock *sk,
 
 /**
  * apparmor_socket_create - check perms before creating a new socket
+ * @family: address family
+ * @type: socket type
+ * @protocol: protocol number
+ * @kern: whether the socket is created by the kernel
  */
 static int apparmor_socket_create(int family, int type, int protocol, int kern)
 {
@@ -872,6 +882,11 @@ static int apparmor_socket_create(int family, int type, int protocol, int kern)
 
 /**
  * apparmor_socket_post_create - setup the per-socket security struct
+ * @sock: newly created socket
+ * @family: address family
+ * @type: socket type
+ * @protocol: protocol number
+ * @kern: whether created by the kernel
  *
  * Note:
  * -   kernel sockets currently labeled unconfined but we may want to
@@ -903,6 +918,9 @@ static int apparmor_socket_post_create(struct socket *sock, int family,
 
 /**
  * apparmor_socket_bind - check perms before bind addr to socket
+ * @sock: socket being bound
+ * @address: address to bind
+ * @addrlen: length of address
  */
 static int apparmor_socket_bind(struct socket *sock,
 				struct sockaddr *address, int addrlen)
@@ -919,6 +937,9 @@ static int apparmor_socket_bind(struct socket *sock,
 
 /**
  * apparmor_socket_connect - check perms before connecting @sock to @address
+ * @sock: socket being connected
+ * @address: peer address
+ * @addrlen: length of peer address
  */
 static int apparmor_socket_connect(struct socket *sock,
 				   struct sockaddr *address, int addrlen)
@@ -935,6 +956,8 @@ static int apparmor_socket_connect(struct socket *sock,
 
 /**
  * apparmor_socket_listen - check perms before allowing listen
+ * @sock: listening socket
+ * @backlog: requested listen backlog
  */
 static int apparmor_socket_listen(struct socket *sock, int backlog)
 {
@@ -949,6 +972,8 @@ static int apparmor_socket_listen(struct socket *sock, int backlog)
 
 /**
  * apparmor_socket_accept - check perms before accepting a new connection.
+ * @sock: listening socket
+ * @newsock: accepted socket
  *
  * Note: while @newsock is created and has some information, the accept
  *       has not been done.
@@ -980,6 +1005,9 @@ static int aa_sock_msg_perm(const char *op, u32 request, struct socket *sock,
 
 /**
  * apparmor_socket_sendmsg - check perms before sending msg to another socket
+ * @sock: sending socket
+ * @msg: message to send
+ * @size: message length
  */
 static int apparmor_socket_sendmsg(struct socket *sock,
 				   struct msghdr *msg, int size)
@@ -989,6 +1017,10 @@ static int apparmor_socket_sendmsg(struct socket *sock,
 
 /**
  * apparmor_socket_recvmsg - check perms before receiving a message
+ * @sock: receiving socket
+ * @msg: message destination
+ * @size: message length
+ * @flags: receive flags
  */
 static int apparmor_socket_recvmsg(struct socket *sock,
 				   struct msghdr *msg, int size, int flags)
@@ -1010,6 +1042,7 @@ static int aa_sock_perm(const char *op, u32 request, struct socket *sock)
 
 /**
  * apparmor_socket_getsockname - check perms before getting the local address
+ * @sock: socket whose local address is queried
  */
 static int apparmor_socket_getsockname(struct socket *sock)
 {
@@ -1018,6 +1051,7 @@ static int apparmor_socket_getsockname(struct socket *sock)
 
 /**
  * apparmor_socket_getpeername - check perms before getting remote address
+ * @sock: socket whose peer address is queried
  */
 static int apparmor_socket_getpeername(struct socket *sock)
 {
@@ -1039,6 +1073,9 @@ static int aa_sock_opt_perm(const char *op, u32 request, struct socket *sock,
 
 /**
  * apparmor_socket_getsockopt - check perms before getting socket options
+ * @sock: socket to query
+ * @level: protocol option level
+ * @optname: option name
  */
 static int apparmor_socket_getsockopt(struct socket *sock, int level,
 				      int optname)
@@ -1049,6 +1086,9 @@ static int apparmor_socket_getsockopt(struct socket *sock, int level,
 
 /**
  * apparmor_socket_setsockopt - check perms before setting socket options
+ * @sock: socket to configure
+ * @level: protocol option level
+ * @optname: option name
  */
 static int apparmor_socket_setsockopt(struct socket *sock, int level,
 				      int optname)
@@ -1059,6 +1099,8 @@ static int apparmor_socket_setsockopt(struct socket *sock, int level,
 
 /**
  * apparmor_socket_shutdown - check perms before shutting down @sock conn
+ * @sock: socket being shut down
+ * @how: shutdown mode
  */
 static int apparmor_socket_shutdown(struct socket *sock, int how)
 {
@@ -1068,6 +1110,8 @@ static int apparmor_socket_shutdown(struct socket *sock, int how)
 #ifdef CONFIG_NETWORK_SECMARK
 /**
  * apparmor_socket_sock_rcv_skb - check perms before associating skb to sk
+ * @sk: receiving socket
+ * @skb: incoming packet buffer
  *
  * Note: can not sleep may be called with locks held
  *
@@ -1106,6 +1150,10 @@ static struct aa_label *sk_peer_label(struct sock *sk)
 
 /**
  * apparmor_socket_getpeersec_stream - get security context of peer
+ * @sock: socket whose peer label is queried
+ * @optval: userspace output buffer
+ * @optlen: userspace buffer length
+ * @len: maximum output size
  *
  * Note: for tcp only valid if using ipsec or cipso on lan
  */

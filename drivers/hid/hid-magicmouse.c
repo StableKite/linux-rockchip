@@ -113,8 +113,11 @@ MODULE_PARM_DESC(report_undeciphered, "Report undeciphered multi-touch state fie
 
 /**
  * struct magicmouse_sc - Tracks Magic Mouse-specific data.
+ * @hdev: underlying HID device
+ * @work: delayed work for device setup
+ * @battery_timer: timer for scheduled battery updates
  * @input: Input device through which we report events.
- * @quirks: Currently unused.
+ * @quirks: model-specific behavior flags.
  * @ntouches: Number of touches in most recent touch report.
  * @scroll_accel: Number of consecutive scroll motions.
  * @scroll_jiffies: Time of last scroll motion.

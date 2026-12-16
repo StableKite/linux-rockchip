@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/**
+/*
  * runlist.c - NTFS runlist handling code.  Part of the Linux-NTFS project.
  *
  * Copyright (c) 2001-2007 Anton Altaparmakov
@@ -14,6 +14,10 @@
 
 /**
  * ntfs_rl_mm - runlist memmove
+ * @base: runlist containing both ranges
+ * @dst: destination element index
+ * @src: source element index
+ * @size: number of elements to move
  *
  * It is up to the caller to serialize access to the runlist @base.
  */
@@ -26,6 +30,11 @@ static inline void ntfs_rl_mm(runlist_element *base, int dst, int src,
 
 /**
  * ntfs_rl_mc - runlist memory copy
+ * @dstbase: destination runlist
+ * @dst: destination element index
+ * @srcbase: source runlist
+ * @src: source element index
+ * @size: number of elements to copy
  *
  * It is up to the caller to serialize access to the runlists @dstbase and
  * @srcbase.

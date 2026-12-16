@@ -165,7 +165,6 @@ static int sensor_report_value(struct i2c_client *client)
 	short x, y, z;
 	struct sensor_axis axis;
 	u8 buffer[6] = {0};
-	char value = 0;
 
 	if (sensor->ops->read_len < 6) {
 		dev_err(&client->dev, "%s: length is error, len = %d\n",
@@ -200,7 +199,7 @@ static int sensor_report_value(struct i2c_client *client)
 	mutex_unlock(&(sensor->data_mutex));
 
 	if ((sensor->pdata->irq_enable) && (sensor->ops->int_status_reg >= 0))
-		value = sensor_read_reg(client, sensor->ops->int_status_reg);
+		sensor_read_reg(client, sensor->ops->int_status_reg);
 
 	return ret;
 }

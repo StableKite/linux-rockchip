@@ -107,7 +107,7 @@ static bool force_seci_clk = 0;
 #define XTAL_FREQ_59970KHZ		59970
 #define WCI2_UART_RX_BUF_SIZE	64
 
-/**
+/*
  * A set of PMU registers is clocked in the ILP domain, which has an implication on register write
  * behavior: if such a register is written, it takes multiple ILP clocks for the PMU block to absorb
  * the write. During that time the 'SlowWritePending' bit in the PMUStatus register is set.
@@ -223,7 +223,7 @@ static const char rstr_srtopoff_enab[] = "srtopoff_enab";
 static uint32	wd_msticks;		/**< watchdog timer ticks normalized to ms */
 
 #ifdef DONGLEBUILD
-/**
+/*
  * As si_kattach goes thru full srom initialisation same can be used
  * for all subsequent calls
  */
@@ -249,7 +249,7 @@ si_enum_base(uint devid)
 	return SI_ENUM_BASE_DEFAULT;
 }
 
-/**
+/*
  * Allocate an si handle. This function may be called multiple times.
  *
  * devid - pci device id (used to determine chip#)
@@ -1172,7 +1172,7 @@ BCMPOSTTRAPFN(si_gci_gpio_reg)(si_t *sih, uint8 gci_gpio, uint8 mask, uint8 valu
 	return value;
 }
 
-/**
+/*
  * In order to route a ChipCommon originated GPIO towards a package pin, both CC and GCI cores have
  * to be written to.
  * @param[in] sih
@@ -2464,7 +2464,7 @@ BCMPOSTTRAPFN(si_gci_get_chipctrlreg_ringidx_base8)(uint32 pin, uint32 *regidx, 
 
 #endif /* !defined(BCMDONGLEHOST) */
 
-/**
+/*
  * A given GCI pin needs to be converted to a GCI FunctionSel register offset and the bit position
  * in this register.
  * @param[in]  input   pin number, see respective chip Toplevel Arch page, GCI chipstatus regs
@@ -2718,7 +2718,7 @@ si_free_coresinfo(si_info_t *sii, osl_t *osh)
 	}
 }
 
-/**
+/*
  * Allocate an si handle. This function may be called multiple times. This function is called by
  * both si_attach() and si_kattach().
  *
@@ -2889,8 +2889,9 @@ si_doattach(si_info_t *sii, uint devid, osl_t *osh, volatile void *regs,
 				SI_MSG(("Found chip type AI (0x%08x)\n", w));
 			else if (CHIPTYPE(sii->pub.socitype) == SOCI_NAI)
 				SI_MSG(("Found chip type NAI (0x%08x)\n", w));
-			else
+			else {
 				SI_MSG(("Found chip type DVT (0x%08x)\n", w));
+			}
 			/* pass chipc address instead of original core base */
 			if ((si_alloc_wrapper(sii)) != BCME_OK) {
 				err_at = 8;
@@ -3785,7 +3786,7 @@ BCMPOSTTRAPFN(si_coreregs)(const si_t *sih)
 	return (sii->curmap);
 }
 
-/**
+/*
  * This function changes logical "focus" to the indicated core;
  * must be called with interrupts off.
  * Moreover, callers should keep interrupts off during switching out of and back to d11 core
@@ -4517,7 +4518,7 @@ si_clock_rate(uint32 pll_type, uint32 n, uint32 m)
 	}
 }
 
-/**
+/*
  * Some chips could have multiple host interfaces, however only one will be active.
  * For a given chip. Depending pkgopt and cc_chipst return the active host interface.
  */
@@ -4748,7 +4749,7 @@ si_taclear(si_t *sih, bool details)
 }
 
 #if !defined(BCMDONGLEHOST)
-/**
+/*
  * Map sb core id to pci device id.
  */
 uint16
@@ -5249,7 +5250,7 @@ si_clkctl_xtal(si_t *sih, uint what, bool on)
 	return (0);
 }
 
-/**
+/*
  *  clock control policy function throught chipcommon
  *
  *    set dynamic clk control mode (forceslow, forcefast, dynamic)
@@ -5533,7 +5534,7 @@ si_getdevpathintvar(const si_t *sih, const char *name)
 #endif /* BCMBUSTYPE && BCMBUSTYPE == SI_BUS */
 }
 
-/**
+/*
  * Concatenate the dev path with a varname into the given 'var' buffer
  * and return the 'var' pointer.
  * Nothing is done to the arguments if len == 0 or var is NULL, var is still returned.
@@ -5875,7 +5876,7 @@ si_sdio_init(si_t *sih)
 }
 #endif	/* BCMSDIO */
 
-/**
+/*
  * Disable pcie_war_ovr for some platforms (sigh!)
  * This is for boards that have BFL2_PCIEWAR_OVR set
  * but are in systems that still want the benefits of ASPM
@@ -6054,7 +6055,7 @@ si_pci_down(const si_t *sih)
 	pcicore_down(sii->pch, SI_PCIDOWN);
 }
 
-/**
+/*
  * Configure the pci core for pci client (NIC) action
  * coremask is the bitvec of cores by index to be enabled.
  */
@@ -6140,7 +6141,7 @@ si_get_armcoreidx(si_t *sih)
 	return coreidx;
 }
 
-/**
+/*
  * Configure the pcie core for pcie client (NIC) action
  * coreidx is the index of the core to be enabled.
  */
@@ -6360,7 +6361,7 @@ si_pcie_writereg(void *sih, uint addrtype, uint offset, uint val)
 	                    addrtype, offset, val);
 }
 
-/**
+/*
  * PCI(e) core requires additional software initialization in an SROMless system. In such a system,
  * the PCIe core will assume POR defaults, which are mostly ok, with the exception of the mapping of
  * two address subwindows within the BAR0 window.
@@ -6662,7 +6663,7 @@ si_gpiosetcore(si_t *sih)
 	return (si_setcoreidx(sih, SI_CC_IDX));
 }
 
-/**
+/*
  * mask & set gpiocontrol bits.
  * If a gpiocontrol bit is set to 0, chipcommon controls the corresponding GPIO pin.
  * If a gpiocontrol bit is set to 1, the GPIO pin is no longer a GPIO and becomes dedicated
@@ -6759,7 +6760,7 @@ si_gpioreserve(const si_t *sih, uint32 gpio_bitmask, uint8 priority)
 	return si_gpioreservation;
 }
 
-/**
+/*
  * release one gpio.
  *
  * releasing the gpio doesn't change the current value on the GPIO last write value
@@ -7291,8 +7292,9 @@ si_tcm_size(si_t *sih)
 		if (!ret) {
 			goto done;
 		}
-	} else
+	} else {
 		SI_ERROR(("si_iscoreup!!\n"));
+	}
 
 	arm_cap_reg = (volatile uint32 *)(regs + SI_CR4_CAP);
 	corecap = R_REG(sii->osh, arm_cap_reg);
@@ -8069,7 +8071,7 @@ si_gci_init(si_t *sih)
 #endif /* BCMECICOEX */
 #endif /* !(BCMDONGLEHOST) */
 
-/**
+/*
  * For boards that use GPIO(8) is used for Bluetooth Coex TX_WLAN pin,
  * when GPIOControl for Pin 8 is with ChipCommon core,
  * if UART_TX_1 (bit 5: Chipc capabilities) strapping option is set, then
@@ -8169,7 +8171,7 @@ si_chipcontrl_srom4360(si_t *sih, bool on)
 	si_setcoreidx(sih, origidx);
 }
 
-/**
+/*
  * The SROM clock is derived from the backplane clock. For chips having a fast
  * backplane clock that requires a higher-than-POR-default clock divisor ratio for the SROM clock.
  */
@@ -8555,7 +8557,7 @@ si_pmu_sr_upd(si_t *sih)
 #endif
 }
 
-/**
+/*
  * To make sure that, res mask is minimal to save power and also, to indicate
  * specifically to host about the SR logic.
  */

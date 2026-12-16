@@ -731,7 +731,7 @@ int kbase_csf_mcu_shared_regs_data_init(struct kbase_device *kbdev)
 	const size_t nr_susp_pages = PFN_UP(kbdev->csf.global_iface.groups[0].suspend_size);
 	const u32 nr_groups = kbdev->csf.global_iface.group_num;
 	const u32 nr_csg_regs = MCU_SHARED_REGS_PREALLOCATE_SCALE * nr_groups;
-	const u32 nr_dummy_phys = MAX(nr_susp_pages, KBASEP_NUM_CS_USER_IO_PAGES);
+	const u32 nr_dummy_phys = MALI_MAX(nr_susp_pages, KBASEP_NUM_CS_USER_IO_PAGES);
 	u32 i;
 	int err;
 

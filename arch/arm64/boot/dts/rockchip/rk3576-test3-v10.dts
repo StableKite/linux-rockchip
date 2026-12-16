@@ -6,7 +6,9 @@
 
 /dts-v1/;
 
+#define RK3576_EDP_SINGLE_INPUT
 #include "rk3576-test3.dtsi"
+#undef RK3576_EDP_SINGLE_INPUT
 #include "rk3576-android.dtsi"
 
 / {

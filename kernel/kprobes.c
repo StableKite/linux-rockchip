@@ -139,6 +139,8 @@ static int collect_garbage_slots(struct kprobe_insn_cache *c);
 
 /**
  * __get_insn_slot() - Find a slot on an executable page for an instruction.
+ * @c: Cache of executable instruction slots.
+ *
  * We allocate an executable page if there's no room on existing ones.
  */
 kprobe_opcode_t *__get_insn_slot(struct kprobe_insn_cache *c)

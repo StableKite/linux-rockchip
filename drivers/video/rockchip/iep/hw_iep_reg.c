@@ -62,9 +62,9 @@ static void iep_config_dst_width_tile(struct IEP_MSG *iep_msg)
 
 static void iep_config_dst_fmt(struct IEP_MSG *iep_msg)
 {
-	unsigned int dst_fmt = 0;
-	unsigned int dst_rgb_swap = 0;
-	unsigned int dst_yuv_swap = 0;
+	unsigned int dst_fmt __maybe_unused = 0; /* IEP_PRINT_INFO diagnostics */
+	unsigned int dst_rgb_swap __maybe_unused = 0; /* IEP_PRINT_INFO diagnostics */
+	unsigned int dst_yuv_swap __maybe_unused = 0; /* IEP_PRINT_INFO diagnostics */
 	switch (iep_msg->dst.format) {
 	case IEP_FORMAT_ARGB_8888 :
 		IEP_REGB_DST_FMT(iep_msg->base, 0);
@@ -174,9 +174,9 @@ static void iep_config_dst_fmt(struct IEP_MSG *iep_msg)
 
 static void iep_config_src_fmt(struct IEP_MSG *iep_msg)
 {
-	unsigned int src_fmt = 0;
-	unsigned int src_rgb_swap = 0;
-	unsigned int src_yuv_swap = 0;
+	unsigned int src_fmt __maybe_unused = 0; /* IEP_PRINT_INFO diagnostics */
+	unsigned int src_rgb_swap __maybe_unused = 0; /* IEP_PRINT_INFO diagnostics */
+	unsigned int src_yuv_swap __maybe_unused = 0; /* IEP_PRINT_INFO diagnostics */
 	switch (iep_msg->src.format) {
 	case IEP_FORMAT_ARGB_8888 :
 		IEP_REGB_SRC_FMT(iep_msg->base, 0);
@@ -520,7 +520,7 @@ static void iep_config_yuv_enh(struct IEP_MSG *iep_msg)
 static void iep_config_rgb2yuv(struct IEP_MSG *iep_msg)
 {
 	unsigned char cond1, cond2;
-	unsigned int rgb2yuv_en = 0;
+	unsigned int rgb2yuv_en __maybe_unused = 0; /* IEP_PRINT_INFO diagnostics */
 
 	//rgb in,yuv out
 	cond1 = ((iep_msg->src.format <= 5) && (iep_msg->dst.format > 5)) ?
@@ -553,7 +553,7 @@ static void iep_config_rgb2yuv(struct IEP_MSG *iep_msg)
 static void iep_config_yuv2rgb(struct IEP_MSG *iep_msg)
 {
 	unsigned char cond1, cond2;
-	unsigned int yuv2rgb_en = 0;
+	unsigned int yuv2rgb_en __maybe_unused = 0; /* IEP_PRINT_INFO diagnostics */
 
 	//yuv in,rgb out
 	cond1 = ((iep_msg->src.format > 5) &&
@@ -584,7 +584,7 @@ static void iep_config_yuv2rgb(struct IEP_MSG *iep_msg)
 
 static void iep_config_dither_up(struct IEP_MSG *iep_msg)
 {
-	unsigned int dither_up = 0;
+	unsigned int dither_up __maybe_unused = 0; /* IEP_PRINT_INFO diagnostics */
 	if ((iep_msg->src.format == IEP_FORMAT_RGB_565) ||
 	    (iep_msg->src.format == IEP_FORMAT_BGR_565)) {
 		IEP_REGB_DITHER_UP_EN(iep_msg->base, iep_msg->dither_up_en);
@@ -600,7 +600,7 @@ static void iep_config_dither_up(struct IEP_MSG *iep_msg)
 
 static void iep_config_dither_down(struct IEP_MSG *iep_msg)
 {
-	unsigned int dither_down = 0;
+	unsigned int dither_down __maybe_unused = 0; /* IEP_PRINT_INFO diagnostics */
 	if ((iep_msg->dst.format == IEP_FORMAT_RGB_565) ||
 	    (iep_msg->dst.format == IEP_FORMAT_BGR_565)) {
 		IEP_REGB_DITHER_DOWN_EN(iep_msg->base, 1);
@@ -1442,7 +1442,9 @@ static int iep_reg_address_translate(iep_service_info *pservice, struct iep_reg 
 }
 
 /**
- * generating a series of registers copy from iep message
+ * iep_config - populate IEP register state from a configuration message
+ * @session: active IEP processing session
+ * @iep_msg: requested image processing configuration
  */
 void iep_config(iep_session *session, struct IEP_MSG *iep_msg)
 {

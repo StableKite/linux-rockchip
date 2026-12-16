@@ -110,6 +110,7 @@ EXPORT_SYMBOL_GPL(__irq_domain_alloc_fwnode);
 
 /**
  * irq_domain_free_fwnode - Free a non-OF-backed fwnode_handle
+ * @fwnode: firmware node to free
  *
  * Free a fwnode_handle allocated with irq_domain_alloc_fwnode.
  */
@@ -991,6 +992,12 @@ EXPORT_SYMBOL_GPL(__irq_resolve_mapping);
 
 /**
  * irq_domain_xlate_onecell() - Generic xlate for direct one cell bindings
+ * @d: interrupt domain
+ * @ctrlr: interrupt controller node
+ * @intspec: interrupt specifier cells
+ * @intsize: number of cells in @intspec
+ * @out_hwirq: translated hardware IRQ number
+ * @out_type: translated IRQ trigger type
  *
  * Device Tree IRQ specifier translation function which works with one cell
  * bindings where the cell value maps directly to the hwirq number.
@@ -1009,6 +1016,12 @@ EXPORT_SYMBOL_GPL(irq_domain_xlate_onecell);
 
 /**
  * irq_domain_xlate_twocell() - Generic xlate for direct two cell bindings
+ * @d: interrupt domain
+ * @ctrlr: interrupt controller node
+ * @intspec: interrupt specifier cells
+ * @intsize: number of cells in @intspec
+ * @out_hwirq: translated hardware IRQ number
+ * @out_type: translated IRQ trigger type
  *
  * Device Tree IRQ specifier translation function which works with two cell
  * bindings where the cell values map directly to the hwirq number
@@ -1027,6 +1040,12 @@ EXPORT_SYMBOL_GPL(irq_domain_xlate_twocell);
 
 /**
  * irq_domain_xlate_onetwocell() - Generic xlate for one or two cell bindings
+ * @d: interrupt domain
+ * @ctrlr: interrupt controller node
+ * @intspec: interrupt specifier cells
+ * @intsize: number of cells in @intspec
+ * @out_hwirq: translated hardware IRQ number
+ * @out_type: translated IRQ trigger type
  *
  * Device Tree IRQ specifier translation function which works with either one
  * or two cell bindings where the cell values map directly to the hwirq number
@@ -1060,6 +1079,10 @@ EXPORT_SYMBOL_GPL(irq_domain_simple_ops);
 /**
  * irq_domain_translate_onecell() - Generic translate for direct one cell
  * bindings
+ * @d: interrupt domain
+ * @fwspec: firmware interrupt specifier
+ * @out_hwirq: translated hardware IRQ number
+ * @out_type: translated IRQ trigger type
  */
 int irq_domain_translate_onecell(struct irq_domain *d,
 				 struct irq_fwspec *fwspec,
@@ -1077,6 +1100,10 @@ EXPORT_SYMBOL_GPL(irq_domain_translate_onecell);
 /**
  * irq_domain_translate_twocell() - Generic translate for direct two cell
  * bindings
+ * @d: interrupt domain
+ * @fwspec: firmware interrupt specifier
+ * @out_hwirq: translated hardware IRQ number
+ * @out_type: translated IRQ trigger type
  *
  * Device Tree IRQ specifier translation function which works with two cell
  * bindings where the cell values map directly to the hwirq number

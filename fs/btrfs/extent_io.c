@@ -1314,7 +1314,7 @@ static void end_bio_extent_readpage(struct btrfs_bio *bbio)
 }
 
 /**
- * Populate every free slot in a provided array with pages.
+ * btrfs_alloc_page_array - populate the free slots of a page array
  *
  * @nr_pages:   number of pages to allocate
  * @page_array: the array to fill with pages; any existing non-null entries in
@@ -1345,7 +1345,7 @@ int btrfs_alloc_page_array(unsigned int nr_pages, struct page **page_array)
 }
 
 /**
- * Attempt to add a page to bio
+ * btrfs_bio_add_page - attempt to add a page to a bio
  *
  * @bio_ctrl:	record both the bio, and its bio_flags
  * @page:	page to add to the bio
@@ -3077,7 +3077,7 @@ retry:
 }
 
 /**
- * Walk the list of dirty pages of the given address space and write all of them.
+ * extent_write_cache_pages - write dirty pages in the address space
  *
  * @mapping: address space structure to write
  * @wbc:     subtract the number of written pages from *@wbc->nr_to_write

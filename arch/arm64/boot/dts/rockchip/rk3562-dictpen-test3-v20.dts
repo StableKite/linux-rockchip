@@ -87,7 +87,7 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&scan_key>;
 
-		button@0 {
+		button-0 {
 			label = "home";
 			linux,code = <KEY_HOME>;
 			gpios = <&gpio0 RK_PA7 GPIO_ACTIVE_LOW>;
@@ -201,11 +201,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidcphy0_out: endpoint@0 {
-				reg = <0>;
+			csidcphy0_out: endpoint {
 				remote-endpoint = <&mipi0_csi2_input>;
 			};
 		};
@@ -540,11 +537,7 @@
 		};
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_dsi: endpoint {
 					remote-endpoint = <&dsi_out_panel>;
 				};
@@ -594,12 +587,8 @@
 		status = "okay";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				usbc0_role_sw: endpoint@0 {
+			port {
+				usbc0_role_sw: endpoint {
 					remote-endpoint = <&dwc3_role_switch>;
 				};
 			};
@@ -974,11 +963,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi0_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi0_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in0>;
 			};
 		};
@@ -1103,11 +1089,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp_vir0: endpoint@0 {
-			reg = <0>;
+		isp_vir0: endpoint {
 			remote-endpoint = <&mipi_lvds_sditf>;
 		};
 	};
@@ -1230,10 +1213,7 @@
 
 	usb-role-switch;
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-		dwc3_role_switch: endpoint@0 {
-			reg = <0>;
+		dwc3_role_switch: endpoint {
 			remote-endpoint = <&usbc0_role_sw>;
 		};
 	};

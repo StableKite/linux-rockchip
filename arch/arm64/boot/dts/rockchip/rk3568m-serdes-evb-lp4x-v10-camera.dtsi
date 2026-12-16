@@ -86,7 +86,7 @@
 		#size-cells = <0>;
 		status = "okay";
 
-		serdes_camera: serdes-camera {
+		serdes_camera: serdes-camera@0 {
 			compatible = "rockchip,serdes-camera";
 			reg = <0>;
 			status = "okay";

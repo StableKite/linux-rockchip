@@ -70,9 +70,7 @@ void fxgmac_dump_buffer(unsigned char *skb, unsigned int len, int tx_rx)
 #include "fuxi-mp.h"
 #if DBG
 
-/**
-Constants
-**/
+/* Constants */
 
 #define _FILENUMBER     'GBED'
 

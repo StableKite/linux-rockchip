@@ -238,7 +238,7 @@ static unsigned long reclaim_unused_heap_pages(struct kbase_device *kbdev)
 				 * initially notified contribution amount:
 				 *   info->nr_est_unused_pages.
 				 */
-				u32 rm_cnt = MIN(info->nr_est_unused_pages - info->nr_freed_pages,
+				u32 rm_cnt = MALI_MIN(info->nr_est_unused_pages - info->nr_freed_pages,
 						 freed_pages);
 
 				WARN_ON(atomic_sub_return((int)rm_cnt, &mgr->unused_pages) < 0);

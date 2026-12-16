@@ -11515,7 +11515,7 @@ void btrfs_update_inode_bytes(struct btrfs_inode *inode,
 }
 
 /**
- * Verify that there are no ordered extents for a given file range.
+ * btrfs_assert_inode_range_clean - assert that a file range has no ordered extents
  *
  * @inode:   The target inode.
  * @start:   Start offset of the file range, should be sector size aligned.

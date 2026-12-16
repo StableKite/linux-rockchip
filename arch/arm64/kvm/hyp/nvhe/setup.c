@@ -18,6 +18,9 @@
 #include <nvhe/mm.h>
 #include <nvhe/trap_handler.h>
 
+/* Final protected-VM init step is invoked through the hyp entry path. */
+void __noreturn __pkvm_init_finalise(void);
+
 unsigned long hyp_nr_cpus;
 
 #define hyp_percpu_size ((unsigned long)__per_cpu_end - \

@@ -659,14 +659,13 @@ EXPORT_SYMBOL(__nla_validate);
 
 /**
  * nla_policy_len - Determine the max. length of a policy
- * @policy: policy to use
+ * @p: policy array
  * @n: number of policies
  *
- * Determines the max. length of the policy.  It is currently used
- * to allocated Netlink buffers roughly the size of the actual
- * message.
+ * Estimates the buffer space required for attributes governed by the policy.
+ * This is used to size Netlink buffers before constructing a message.
  *
- * Returns 0 on success or a negative error code.
+ * Return: Estimated size in bytes.
  */
 int
 nla_policy_len(const struct nla_policy *p, int n)

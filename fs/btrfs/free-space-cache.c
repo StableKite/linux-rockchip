@@ -1371,7 +1371,7 @@ int btrfs_wait_cache_io(struct btrfs_trans_handle *trans,
 }
 
 /**
- * Write out cached info to an inode
+ * __btrfs_write_out_cache - write a free-space cache inode
  *
  * @root:        root the inode belongs to
  * @inode:       freespace inode we are writing out

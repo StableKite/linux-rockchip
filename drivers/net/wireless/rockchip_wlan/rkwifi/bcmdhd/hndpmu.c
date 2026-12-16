@@ -22,7 +22,7 @@
  * <<Broadcom-WL-IPTag/Dual:>>
  */
 
-/**
+/*
  * @file
  * Note: this file contains PLL/FLL related functions. A chip can contain multiple PLLs/FLLs.
  * However, in the context of this file the baseband ('BB') PLL/FLL is referred to.
@@ -273,7 +273,7 @@ si_pmu_callback_t g_si_pmutmr_lock_cb = NULL, g_si_pmutmr_unlock_cb = NULL;
 #define GPIO_DRIVE_4378_MASK	0x3Fu
 #define GPIO_DRIVE_4378_VAL	0x09u
 
-/**
+/*
  * The chip has one or more PLLs/FLLs (e.g. baseband PLL, USB PHY PLL). The settings of each PLL are
  * contained within one or more 'PLL control' registers. Since the PLL hardware requires that
  * changes for one PLL are committed at once, the PMU has a provision for 'updating' all PLL control
@@ -332,7 +332,7 @@ static rsc_per_chip_t rsc_4362 = {RES4362_HT_AVAIL, RES4362_MACPHY_MAIN_CLK_AVAI
 		NO_SUCH_RESOURCE, NO_SUCH_RESOURCE, NO_SUCH_RESOURCE, NO_SUCH_RESOURCE,
 		RES4362_DIG_CORE_RDY};
 
-/**
+/*
 * For each chip, location of resource bits (e.g., ht bit) in resource mask registers may differ.
 * This function abstracts the bit position of commonly used resources, thus making the rest of the
 * code in hndpmu.c cleaner.
@@ -419,7 +419,7 @@ static const char rstr_csrtune[] = "csr_tune";
  * registers are updated accordingly.
  */
 
-/**
+/*
  * As a hardware bug workaround, OTP can contain variables in the form 'pll%d=%d'.
  * If these variables are present, the corresponding PLL control register(s) are
  * overwritten, but not yet 'updated'.
@@ -449,7 +449,7 @@ si_pmu_otp_pllcontrol(si_t *sih, osl_t *osh)
 	}
 }
 
-/**
+/*
  * The check for OTP parameters for the Voltage Regulator registers is done and if found the
  * registers are updated accordingly.
  */
@@ -478,7 +478,7 @@ si_pmu_otp_vreg_control(si_t *sih, osl_t *osh)
 	}
 }
 
-/**
+/*
  * The check for OTP parameters for the chip control registers is done and if found the
  * registers are updated accordingly.
  */
@@ -505,7 +505,7 @@ si_pmu_otp_chipcontrol(si_t *sih, osl_t *osh)
 	}
 }
 
-/**
+/*
  * A chip contains one or more LDOs (Low Drop Out regulators). During chip bringup, it can turn out
  * that the default (POR) voltage of a regulator is not right or optimal.
  * This function is called only by si_pmu_swreg_init() for specific chips
@@ -632,7 +632,7 @@ si_pmu_fast_pwrup_delay_legacy(si_t *sih, osl_t *osh, pmuregs_t *pmu)
 	return (uint16)pmudelay;
 } /* si_pmu_fast_pwrup_delay_legacy */
 
-/**
+/*
  * d11 core has a 'fastpwrup_dly' register that must be written to.
  * This function returns d11 slow to fast clock transition time in [us] units.
  * It does not write to the d11 core.
@@ -1735,7 +1735,7 @@ void si_pmu_avbtimer_enable(si_t *sih, osl_t *osh, bool set_flag)
 	si_setcoreidx(sih, origidx);
 }
 
-/**
+/*
  * Determines min/max rsrc masks. Normally hardware contains these masks, and software reads the
  * masks from hardware. Note that masks are sometimes dependent on chip straps.
  */
@@ -1913,7 +1913,7 @@ si_pmu_res_masks(si_t *sih, uint32 *pmin, uint32 *pmax)
 	*pmax = max_mask;
 } /* si_pmu_res_masks */
 
-/**
+/*
  * resource dependencies can change because of the host interface
  * selected, to work around an issue, or for more optimal power
  * savings after tape out
@@ -2651,7 +2651,7 @@ enum xtaltab0_960 {
 	XTALTAB0_960_59970K
 };
 
-/**
+/*
  * given an x-tal frequency, this table specifies the PLL params to use to generate a 960Mhz output
  * clock. This output clock feeds the clock divider network. The defines of the form
  * PMU1_XTALTAB0_960_* index into this array.
@@ -2770,7 +2770,7 @@ typedef struct {
 
 /*  *****************************  tables for 43012a0 *********************** */
 
-/**
+/*
  * PLL control register table giving info about the xtal supported for 43012
  * There should be a one to one mapping between pmu1_pllctrl_tab_43012_960mhz[] and this table.
  */
@@ -2809,7 +2809,7 @@ static const uint32 (pmu1_pllctrl_tab_43012_1600mhz)[] = {
 
 /*  *****************************  tables for 4369a0 *********************** */
 /* should get real value from hardware guys */
-/**
+/*
  * PLL control register table giving info about the xtal supported for 4369
  * There should be a one to one mapping between pmu1_pllctrl_tab_4369_960mhz[] and this table.
  * Even though macro suggests XTALTAB0_960_37400K --> BBPLL VCO is set to 963MHz
@@ -2819,7 +2819,7 @@ static const pllctrl_data_t pmu1_xtaltab0_4369[] = {
 	{37400, 0,   XTALTAB0_960_37400K}
 };
 
-/**
+/*
  * PLL control register table giving info about the xtal supported for 4369.
  * There should be a one to one mapping between pmu1_pllctrl_tab_4369_963mhz[] and this table.
  */
@@ -2841,7 +2841,7 @@ static const uint32	pmu1_pllctrl_tab_4369_960p1mhz[] = {
 
 /*  *****************************  tables for 4362a0 *********************** */
 /* should get real value from hardware guys */
-/**
+/*
  * PLL control register table giving info about the xtal supported for 4362
  * There should be a one to one mapping between pmu1_pllctrl_tab_4362_960mhz[] and this table.
  * Even though macro suggests XTALTAB0_960_37400K --> BBPLL VCO is set to 963MHz
@@ -2972,7 +2972,7 @@ BCMPOSTTRAPFN(si_pmu1_xtaldef0)(si_t *sih)
 
 static uint32 fvco_4360 = 0;
 
-/**
+/*
  * store the val on init, then if func is called during normal operation
  * don't touch core regs anymore
  */
@@ -3035,7 +3035,7 @@ BCMPOSTTRAPFN(si_pmu_pll1_fvco_4360)(si_t *sih, osl_t *osh)
 	return fvco;
 } /* si_pmu_pll1_fvco_4360 */
 
-/**
+/*
  * Specific to 43012 and calculate the FVCO frequency from XTAL freq
  *  Returns the FCVO frequency in [khz] units
  */
@@ -3153,7 +3153,7 @@ BCMPOSTTRAPFN(si_pmu1_pllfvco0)(si_t *sih)
 	return 0;
 } /* si_pmu1_pllfvco0 */
 
-/**
+/*
  * returns chip specific default pll fvco frequency in [khz] units
  */
 static uint32
@@ -3229,7 +3229,7 @@ BCMPOSTTRAPFN(si_pmu1_alpclk0)(si_t *sih, osl_t *osh, pmuregs_t *pmu)
 	return (xt->fref * 1000) / xtdiv;
 }
 
-/**
+/*
  * Before the PLL is switched off, the HT clocks need to be deactivated, and reactivated
  * when the PLL is switched on again.
  * This function returns the chip specific HT clock resources (HT and MACPHY clocks).
@@ -3303,7 +3303,7 @@ si_pmu_def_alp_clock(si_t *sih, osl_t *osh)
 	return clock;
 }
 
-/**
+/*
  * The BBPLL register set needs to be reprogrammed because the x-tal frequency is not known at
  * compile time, or a different spur mode is selected. This function writes appropriate values into
  * the BBPLL registers. It returns the 'xf', corresponding to the 'xf' bitfield in the PMU control
@@ -3488,7 +3488,7 @@ si_pmu_armpll_write_required(si_t *sih, uint32 xtal)
 	return (((armclk_mhz == def_armclk_mhz) && (xtal == def_xtal)) ? FALSE : TRUE);
 }
 
-/**
+/*
  * Chip-specific overrides to PLLCONTROL registers during init. If certain conditions (dependent on
  * x-tal frequency and current ALP frequency) are met, an update of the PLL is required.
  *
@@ -3839,7 +3839,7 @@ si_cur_pmu_time(si_t *sih)
 	return (pmu_time);
 }
 
-/**
+/*
  * returns
  * a) diff between a 'prev' value of pmu timer and current value
  * b) the current pmutime value in 'prev'
@@ -3862,7 +3862,7 @@ BCMPOSTTRAPFN(si_pmu_get_pmutime_diff)(si_t *sih, osl_t *osh, pmuregs_t *pmu, ui
 	return pmutime_diff;
 }
 
-/**
+/*
  * wait for usec for the res_pending register to change.
  * NOTE: usec SHOULD be > 32uS
  * if cond = TRUE, res_pending will be read until it becomes == 0;
@@ -3908,7 +3908,7 @@ BCMPOSTTRAPFN(si_pmu_wait_for_res_pending)(si_t *sih, osl_t *osh, pmuregs_t *pmu
 	return pending;
 } /* si_pmu_wait_for_res_pending */
 
-/**
+/*
  *	The algorithm for pending check is that,
  *	step1: 	wait till (res_pending !=0) OR pmu_max_trans_timeout.
  *			if max_trans_timeout, flag error and exit.
@@ -4264,7 +4264,7 @@ si_pmu_pll_on(si_t *sih, osl_t *osh, pmuregs_t *pmu, uint32 min_mask_mask,
 	}
 }
 
-/**
+/*
  * Set up PLL registers in the PMU as per the (optional) OTP values, or, if no OTP values are
  * present, optionally update with POR override values contained in firmware. Enables the BBPLL
  * when done.
@@ -4492,7 +4492,7 @@ si_pmu_update_backplane_clock(si_t *sih, osl_t *osh, uint reg, uint32 mask, uint
 }
 #endif /* si_pmu_update_backplane_clock */
 
-/**
+/*
  * returns the backplane clock frequency.
  * Does this by determining current Fvco and the setting of the
  * clock divider that leads up to the backplane. Returns value in [Hz] units.
@@ -4512,7 +4512,7 @@ BCMPOSTTRAPFN(si_pmu_bpclk_4387)(si_t *sih)
 	return FVCO / mdiv * 1000;
 }
 
-/**
+/*
  * returns the CPU clock frequency. Does this by determining current Fvco and the setting of the
  * clock divider that leads up to the ARM. Returns value in [Hz] units.
  */
@@ -4663,7 +4663,7 @@ BCMPOSTTRAPFN(si_pmu1_cpuclk0)(si_t *sih, osl_t *osh, pmuregs_t *pmu)
 	return FVCO / mdiv * 1000; /* Return CPU clock in [Hz] */
 } /* si_pmu1_cpuclk0 */
 
-/**
+/*
  * BCM4369/4378/4387 specific function returning the CPU clock frequency.
  * Does this by determining current Fvco and the setting of the clock divider that leads up to
  * the ARM.
@@ -4678,7 +4678,7 @@ BCMPOSTTRAPFN(si_pmu1_cpuclk0_pll2)(si_t *sih)
 	return FVCO * 1000;
 } /* si_pmu1_cpuclk0_pll2 */
 
-/**
+/*
  * Returns the MAC clock frequency. Called when e.g. MAC clk frequency has to change because of
  * interference mitigation.
  */
@@ -4942,7 +4942,7 @@ si_pmu_switch_off_PARLDO(si_t *sih, osl_t *osh)
 	si_setcoreidx(sih, origidx);
 }
 
-/**
+/*
  * Change VCO frequency (slightly), e.g. to avoid PHY errors due to spurs.
  */
 static void
@@ -5003,7 +5003,7 @@ si_set_bb_vcofreq_frac(si_t *sih, osl_t *osh, int vcofreq, int frac, int xtalfre
 	si_pmu_pllupd(sih);
 } /* si_set_bb_vcofreq_frac */
 
-/**
+/*
  * given x-tal frequency, returns BaseBand vcofreq with fraction in 100Hz
  * @param   xtalfreq In [Mhz] units.
  * @return           In [100Hz] units.
@@ -5137,7 +5137,7 @@ si_pmu_enb_slow_clk(si_t *sih, osl_t *osh, uint32 xtalfreq)
 	si_setcoreidx(sih, origidx);
 }
 
-/**
+/*
  * Initializes PLL given an x-tal frequency.
  * Calls si_pmuX_pllinitY() type of functions, where the reasoning behind 'X' and 'Y' is historical
  * rather than logical.
@@ -5285,7 +5285,7 @@ BCMPOSTTRAPFN(si_pmu_alp_clock)(si_t *sih, osl_t *osh)
 	return clock; /* in [Hz] units */
 } /* si_pmu_alp_clock */
 
-/**
+/*
  * Find the output of the "m" pll divider given pll controls that start with
  * pllreg "pll0" i.e. 12 for main 6 for phy, 0 for misc.
  */
@@ -5332,7 +5332,7 @@ BCMPOSTTRAPFN(si_pmu5_clock)(si_t *sih, osl_t *osh, pmuregs_t *pmu, uint pll0, u
 	return ((fc / div) * 1000000);
 } /* si_pmu5_clock */
 
-/**
+/*
  * Get backplane clock frequency, returns a value in [hz] units.
  * For designs that feed the same clock to both backplane and CPU just return the CPU clock speed.
  */
@@ -5593,7 +5593,7 @@ BCMPOSTTRAPFN(si_pmu_ilp_clock_set)(uint32 cycles_per_sec)
 	ilpcycles_per_sec = cycles_per_sec;
 }
 
-/**
+/*
  * Measure ILP clock frequency. Returns a value in [Hz] units.
  *
  * The variable ilpcycles_per_sec is used to store the ILP clock speed. The value
@@ -5638,7 +5638,7 @@ si_pmu_ilp_clock(si_t *sih, osl_t *osh)
 }
 #endif /* !defined(BCMDONGLEHOST) */
 
-/**
+/*
  * Reads/writes a chipcontrol reg. Performes core switching if required, at function exit the
  * original core is restored. Depending on chip type, read/writes to chipcontrol regs in CC core
  * (older chips) or to chipcontrol regs in PMU core (later chips).
@@ -5650,7 +5650,7 @@ BCMPOSTTRAPFN(si_pmu_chipcontrol)(si_t *sih, uint reg, uint32 mask, uint32 val)
 	return pmu_corereg(sih, SI_CC_IDX, chipcontrol_data, mask, val);
 }
 
-/**
+/*
  * Reads/writes a voltage regulator (vreg) register. Performes core switching if required, at
  * function exit the original core is restored. Depending on chip type, writes to regulator regs
  * in CC core (older chips) or to regulator regs in PMU core (later chips).
@@ -5662,7 +5662,7 @@ BCMPOSTTRAPFN(si_pmu_vreg_control)(si_t *sih, uint reg, uint32 mask, uint32 val)
 	return pmu_corereg(sih, SI_CC_IDX, regcontrol_data, mask, val);
 }
 
-/**
+/*
  * Reads/writes a PLL control register. Performes core switching if required, at function exit the
  * original core is restored. Depending on chip type, writes to PLL control regs in CC core (older
  * chips) or to PLL control regs in PMU core (later chips).
@@ -5674,7 +5674,7 @@ BCMPOSTTRAPFN(si_pmu_pllcontrol)(si_t *sih, uint reg, uint32 mask, uint32 val)
 	return pmu_corereg(sih, SI_CC_IDX, pllcontrol_data, mask, val);
 }
 
-/**
+/*
  * Balance between stable SDIO operation and power consumption is achieved using this function.
  * Note that each drive strength table is for a specific VDDIO of the SDIO pads, ideally this
  * function should read the VDDIO itself to select the correct table. For now it has been solved
@@ -5904,7 +5904,7 @@ si_pmu_set_mac_rsrc_req(si_t *sih, int macunit)
 	si_setcoreidx(sih, origidx);
 }
 
-/**
+/*
  * Return worst case up time in [ILP cycles] for the given resource.
  *
  * Example use case: the d11 core needs to be programmed with the max time it
@@ -6010,7 +6010,7 @@ si_pmu_otp_is_ready_and_wait(si_t *sih, bool on)
 	return si_pmu_otp_is_ready(sih) == on;
 }
 
-/**
+/*
  * OTP is powered down/up as a means of resetting it, or for saving current when OTP is unused.
  * OTP is powered up/down through PMU resources.
  * OTP will turn OFF only if its not in the dependency of any "higher" rsrc in min_res_mask
@@ -6259,7 +6259,7 @@ si_pmu_is_otp_powered(si_t *sih, osl_t *osh)
 	return st;
 } /* si_pmu_is_otp_powered */
 
-/**
+/*
  * Some chip/boards can be optionally fitted with an external 32Khz clock source for increased power
  * savings (due to more accurate sleep intervals).
  */
@@ -8213,7 +8213,7 @@ si_pmu_waitforclk_on_backplane(si_t *sih, osl_t *osh, uint32 clk, uint32 delay_v
 
 #define EXT_ILP_HZ 32768
 
-/**
+/*
  * Measures the ALP clock frequency in KHz.  Returns 0 if not possible.
  * Possible only if PMU rev >= 10 and there is an external LPO 32768Hz crystal.
  */
@@ -8471,7 +8471,7 @@ si_pmu_dump_buf_size_pmucap(si_t *sih)
 	return buf_size;
 }
 
-/**
+/*
  * routine to dump the registers into the user specified buffer
  * needed to store the PMU register dump specifically PMU indirect registers
  * format is sets of count, base regiser, register values
@@ -8599,7 +8599,7 @@ BCMPOSTTRAPFN(si_pmu_dump_pmucap_binary)(si_t *sih, uchar *p)
 } /* si_pmu_dump_pmucap_binary */
 
 #endif /* DONGLEBUILD */
-/**
+/*
  * Function to enable the min_mask with specified resources along with its dependencies.
  * Also it can be used for bringing back to the default value of the device.
  */

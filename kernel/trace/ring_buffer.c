@@ -927,6 +927,7 @@ static void rb_wake_up_waiters(struct irq_work *work)
 /**
  * ring_buffer_wake_waiters - wake up any waiters on this ring buffer
  * @buffer: The ring buffer to wake waiters on
+ * @cpu: CPU buffer to wake, or RING_BUFFER_ALL_CPUS to wake all
  *
  * In the case of a file that represents a ring buffer is closing,
  * it is prudent to wake up any waiters that are on this.
@@ -5357,9 +5358,8 @@ EXPORT_SYMBOL_GPL(ring_buffer_reset_cpu);
 #define RESET_BIT	(1 << 30)
 
 /**
- * ring_buffer_reset_online_cpus - reset a ring buffer per CPU buffer
- * @buffer: The ring buffer to reset a per cpu buffer of
- * @cpu: The CPU buffer to be reset
+ * ring_buffer_reset_online_cpus - reset each online CPU buffer
+ * @buffer: Ring buffer whose online CPU buffers will be reset
  */
 void ring_buffer_reset_online_cpus(struct trace_buffer *buffer)
 {

@@ -23,7 +23,9 @@
 #include "aw_log.h"
 #include "aw_dsp.h"
 
+#if defined(AW_MTK_OPEN_DSP_PLATFORM) || defined(AW_QCOM_OPEN_DSP_PLATFORM)
 static DEFINE_MUTEX(g_dsp_lock);
+#endif
 
 #ifdef AW_MTK_OPEN_DSP_PLATFORM
 extern int mtk_spk_send_ipi_buf_to_dsp(void *data_buffer,
@@ -260,7 +262,7 @@ int aw_dsp_set_rx_module_enable(int enable)
 int aw_dsp_get_vmax(uint32_t *vmax, int dev_index)
 {
 	int ret  = 0;
-	int32_t param_id = 0;
+	int32_t param_id __maybe_unused = 0; /* consumed only with DSP backend */
 
 	switch (dev_index % AW_DSP_CHANNEL_MAX) {
 	case AW_DSP_CHANNEL_0:
@@ -288,7 +290,7 @@ int aw_dsp_get_vmax(uint32_t *vmax, int dev_index)
 int aw_dsp_set_vmax(uint32_t vmax, int dev_index)
 {
 	int ret = 0;
-	int32_t param_id = 0;
+	int32_t param_id __maybe_unused = 0; /* consumed only with DSP backend */
 
 	switch (dev_index % AW_DSP_CHANNEL_MAX) {
 	case AW_DSP_CHANNEL_0:

@@ -340,8 +340,9 @@ static void cn_proc_ack(int err, int rcvd_seq, int rcvd_ack)
 }
 
 /**
- * cn_proc_mcast_ctl
- * @data: message sent from userspace via the connector
+ * cn_proc_mcast_ctl - handle a request to change event delivery
+ * @msg: connector message sent by userspace
+ * @nsp: netlink sender metadata for authorization
  */
 static void cn_proc_mcast_ctl(struct cn_msg *msg,
 			      struct netlink_skb_parms *nsp)

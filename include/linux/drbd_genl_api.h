@@ -53,4 +53,6 @@ enum drbd_state_info_bcast_reason {
 #define GENL_MAGIC_INCLUDE_FILE <linux/drbd_genl.h>
 #include <linux/genl_magic_struct.h>
 
+const char *drbd_genl_cmd_to_str(__u8 cmd);
+
 #endif

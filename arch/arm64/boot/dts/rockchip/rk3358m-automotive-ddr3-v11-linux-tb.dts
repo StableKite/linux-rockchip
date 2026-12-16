@@ -6,6 +6,8 @@
 
 /dts-v1/;
 
+#define PX30_RGB_HAS_OUTPUT_PORT
+
 #include "rk3358m-automotive-ddr3-v11-linux.dts"
 
 / {
@@ -28,7 +30,7 @@
 	 * and may differ from the 512MB defined here.
 	 * Adjustment is needed based on the specific hardware memory configuration.
 	 */
-	memory: memory {
+	memory: memory@0 {
 		device_type = "memory";
 		reg = <0x00000000 0x0 0x0 0x20000000>;
 	};

@@ -15,6 +15,7 @@
 #include <linux/mtd/mtd.h>
 #include <linux/mtd/rawnand.h>
 #include <linux/of.h>
+#include <linux/of_address.h>
 #include <linux/of_device.h>
 #include <linux/platform_device.h>
 #include <linux/slab.h>
@@ -91,7 +92,7 @@ enum nfc_type {
 };
 
 /**
- * struct rk_ecc_cnt_status: represent a ecc status data.
+ * struct ecc_cnt_status - ECC status register fields
  * @err_flag_bit: error flag bit index at register.
  * @low: ECC count low bit index at register.
  * @low_mask: mask bit.
@@ -109,6 +110,7 @@ struct ecc_cnt_status {
 };
 
 /**
+ * struct nfc_cfg - NAND flash controller variant configuration
  * @type: NFC version
  * @ecc_strengths: ECC strengths
  * @ecc_cfgs: ECC config values
@@ -1382,6 +1384,37 @@ static const struct of_device_id rk_nfc_id_table[] = {
 };
 MODULE_DEVICE_TABLE(of, rk_nfc_id_table);
 
+static void __iomem *rk_nfc_ioremap(struct platform_device *pdev)
+{
+	struct device *dev = &pdev->dev;
+	struct device_node *owner;
+	struct resource res;
+	int ret;
+
+	if (!of_property_present(dev->of_node, "rockchip,shared-nand-reg"))
+		return devm_platform_ioremap_resource(pdev, 0);
+
+	if (platform_get_resource(pdev, IORESOURCE_MEM, 0))
+		return IOMEM_ERR_PTR(-EINVAL);
+
+	owner = of_parse_phandle(dev->of_node, "rockchip,shared-nand-reg", 0);
+	if (!owner)
+		return IOMEM_ERR_PTR(-EINVAL);
+
+	if (!of_device_is_compatible(owner, "rockchip,rk-nandc") &&
+	    !of_device_is_compatible(owner, "rockchip,rk-nandc-v9"))
+		ret = -EINVAL;
+	else if (of_property_match_string(owner, "status", "disabled") < 0)
+		ret = -EBUSY;
+	else
+		ret = of_address_to_resource(owner, 0, &res);
+	of_node_put(owner);
+	if (ret)
+		return IOMEM_ERR_PTR(ret);
+
+	return devm_ioremap_resource(dev, &res);
+}
+
 static int rk_nfc_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -1401,7 +1434,7 @@ static int rk_nfc_probe(struct platform_device *pdev)
 
 	init_completion(&nfc->done);
 
-	nfc->regs = devm_platform_ioremap_resource(pdev, 0);
+	nfc->regs = rk_nfc_ioremap(pdev);
 	if (IS_ERR(nfc->regs)) {
 		ret = PTR_ERR(nfc->regs);
 		goto release_nfc;

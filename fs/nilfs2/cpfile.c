@@ -552,11 +552,13 @@ static ssize_t nilfs_cpfile_do_get_ssinfo(struct inode *cpfile, __u64 *cnop,
 }
 
 /**
- * nilfs_cpfile_get_cpinfo -
- * @cpfile:
- * @cno:
- * @ci:
- * @nci:
+ * nilfs_cpfile_get_cpinfo - list checkpoints or snapshots
+ * @cpfile: checkpoint file inode
+ * @cnop: checkpoint number used as the iteration cursor
+ * @mode: checkpoint or snapshot enumeration mode
+ * @buf: destination for checkpoint information records
+ * @cisz: stride between destination records in bytes
+ * @nci: maximum number of records to return
  */
 
 ssize_t nilfs_cpfile_get_cpinfo(struct inode *cpfile, __u64 *cnop, int mode,

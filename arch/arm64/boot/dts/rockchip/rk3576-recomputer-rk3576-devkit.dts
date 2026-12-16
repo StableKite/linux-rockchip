@@ -14,7 +14,9 @@
 #include <dt-bindings/display/drm_mipi_dsi.h>
 #include <dt-bindings/display/rockchip_vop.h>
 #include <dt-bindings/sensor-dev.h>
+#define RK3576_EDP_SINGLE_INPUT
 #include "rk3576.dtsi"
+#undef RK3576_EDP_SINGLE_INPUT
 #include "rk3576-linux.dtsi"
 #include "rk3576-rk806.dtsi"
 #include "recomputer-rk3576-devkit-cam.dtsi"
@@ -312,8 +314,6 @@
 	pinctrl-0 = <&fspi0_pins>;
 	
 	spi_flash: spi-flash@0 {
-		#address-cells = <1>;
-		#size-cells = <0>;
 		compatible = "jedec,spi-nor";
 		reg = <0x0>;
 		spi-max-frequency = <50000000>;
@@ -760,6 +760,7 @@
 		#gpio-cells = <2>;
 		
 		interrupt-controller;
+		#interrupt-cells = <2>;
 		gpio-line-names =
 		"MIPI_DPHY_CSI0_IO1"	,"USB_USB30_PWREN_H",
 		"USB_HOST_PWREN_H"	,"BRD_ID_WP",
@@ -823,12 +824,8 @@
 		status = "okay";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				usbc0_role_sw: endpoint@0 {
+			port {
+				usbc0_role_sw: endpoint {
 					remote-endpoint = <&usb_drd0_role_switch>;
 				};
 			};

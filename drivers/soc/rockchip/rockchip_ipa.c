@@ -165,7 +165,7 @@ static u32 calculate_temp_scaling_factor(s32 ts[4], s64 t)
 
 /**
  * calculate_volt_scaling_factor() - Calculate voltage scaling coefficient
- * voltage_mv:	Voltage, in mV. Range: 750 < voltage < 1350
+ * @voltage_mv:	Voltage, in mV. Range: 750 < voltage < 1350
  *
  * Return: Voltage scaling factor.
  */
@@ -187,7 +187,7 @@ static u32 calculate_volt_scaling_factor(const u32 voltage_mv)
 /**
  * rockchip_ipa_get_static_power() - Calculate static power
  * @data:	Pointer to IPA model
- * voltage_mv:	Voltage, in mV. Range: 750 < voltage < 1350
+ * @voltage_mv:	Voltage, in mV. Range: 750 < voltage < 1350
  *
  * Return: Static power.
  */

@@ -190,7 +190,7 @@ exit:
  * @sg_src: in/out source scatterlist cursor
  * @sg_dst: in/out destination (NULL for hash / src-only path)
  * @nents: how many sg entries the previous dma segment covered (e.g. map_nents)
- * @warn_on_lack: use dev_warn instead of dev_err on short chain
+ * @dev: device used to report a short scatterlist
  *
  * After a multi-LLI DMA chunk, the next chunk starts at a later sg entry;
  * this walks @nents links. When @sg_dst is NULL, only @sg_src is advanced.

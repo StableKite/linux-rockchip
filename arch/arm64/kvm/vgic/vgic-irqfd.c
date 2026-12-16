@@ -12,6 +12,11 @@
 /**
  * vgic_irqfd_set_irq: inject the IRQ corresponding to the
  * irqchip routing entry
+ * @e: kernel IRQ routing entry
+ * @kvm: virtual machine receiving the IRQ
+ * @irq_source_id: IRQ source identifier
+ * @level: interrupt level
+ * @line_status: current line status
  *
  * This is the entry point for irqfd IRQ injection
  */
@@ -78,6 +83,11 @@ static void kvm_populate_msi(struct kvm_kernel_irq_routing_entry *e,
 /**
  * kvm_set_msi: inject the MSI corresponding to the
  * MSI routing entry
+ * @e: kernel IRQ routing entry
+ * @kvm: virtual machine receiving the IRQ
+ * @irq_source_id: IRQ source identifier
+ * @level: interrupt level
+ * @line_status: current line status
  *
  * This is the entry point for irqfd MSI injection
  * and userspace MSI injection.
@@ -100,6 +110,11 @@ int kvm_set_msi(struct kvm_kernel_irq_routing_entry *e,
 
 /**
  * kvm_arch_set_irq_inatomic: fast-path for irqfd injection
+ * @e: kernel IRQ routing entry
+ * @kvm: virtual machine receiving the IRQ
+ * @irq_source_id: IRQ source identifier
+ * @level: interrupt level
+ * @line_status: current line status
  */
 int kvm_arch_set_irq_inatomic(struct kvm_kernel_irq_routing_entry *e,
 			      struct kvm *kvm, int irq_source_id, int level,

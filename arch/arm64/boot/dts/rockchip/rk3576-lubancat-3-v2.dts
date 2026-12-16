@@ -14,7 +14,9 @@
 #include <dt-bindings/display/drm_mipi_dsi.h>
 #include <dt-bindings/display/rockchip_vop.h>
 #include <dt-bindings/sensor-dev.h>
+#define RK3576_EDP_SINGLE_INPUT
 #include "rk3576.dtsi"
+#undef RK3576_EDP_SINGLE_INPUT
 #include "rk3576-linux.dtsi"
 #include "rk3576-rk806.dtsi"
 
@@ -451,12 +453,8 @@
 		status = "okay";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				usbc0_role_sw: endpoint@0 {
+			port {
+				usbc0_role_sw: endpoint {
 					remote-endpoint = <&usb_drd0_role_switch>;
 				};
 			};
@@ -1342,11 +1340,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidcphy0_out: endpoint@0 {
-				reg = <0>;
+			csidcphy0_out: endpoint {
 				remote-endpoint = <&mipi0_csi2_input>;
 			};
 		};
@@ -1450,11 +1445,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidphy2_out: endpoint@0 {
-				reg = <0>;
+			csidphy2_out: endpoint {
 				remote-endpoint = <&mipi2_csi2_input>;
 			};
 		};
@@ -2161,11 +2153,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi0_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi0_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in0>;
 			};
 		};
@@ -2265,11 +2254,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi2_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi2_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in2>;
 			};
 		};
@@ -2327,11 +2313,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi4_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi4_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in4>;
 			};
 		};
@@ -2450,11 +2433,8 @@
 	status = "disabled";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp_vir3: endpoint@0 {
-			reg = <0>;
+		isp_vir3: endpoint {
 			remote-endpoint = <&mipi3_lvds_sditf>;
 		};
 	};
@@ -2464,11 +2444,8 @@
 	status = "disabled";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp_vir4: endpoint@0 {
-			reg = <0>;
+		isp_vir4: endpoint {
 			remote-endpoint = <&mipi4_lvds_sditf>;
 		};
 	};

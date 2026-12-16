@@ -14,8 +14,9 @@
  * @max:	the address that the last allocated memory page shall not
  *		exceed
  * @align:	minimum alignment of the base of the allocation
+ * @memory_type:	EFI memory type for the allocation
  *
- * Allocate pages as EFI_LOADER_DATA. The allocated pages are aligned according
+ * Allocate pages of type @memory_type. The allocated pages are aligned according
  * to @align, which should be >= EFI_ALLOC_ALIGN. The last allocated page will
  * not exceed the address given by @max.
  *

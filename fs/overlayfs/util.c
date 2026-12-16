@@ -776,8 +776,13 @@ int ovl_set_protattr(struct inode *inode, struct dentry *upper,
 }
 
 /**
+ * ovl_inuse_trylock - Mark the inode as in use by overlayfs
+ * @dentry: Dentry of the inode to mark
+ *
  * Caller must hold a reference to inode to prevent it from being freed while
  * it is marked inuse.
+ *
+ * Return: True if the mark was acquired, false if already held.
  */
 bool ovl_inuse_trylock(struct dentry *dentry)
 {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0+
-/**
+/*
  *
  * Driver for ROCKCHIP RK630 Ethernet PHYs
  *

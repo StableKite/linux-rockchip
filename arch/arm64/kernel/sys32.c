@@ -129,7 +129,19 @@ COMPAT_SYSCALL_DEFINE6(aarch32_fallocate, int, fd, int, mode,
 #undef __SYSCALL
 #define __SYSCALL(nr, sym)	[nr] = __arm64_##sym,
 
+/*
+ * AArch32 compat has 451 syscall slots. asm/unistd32.h defines every
+ * implemented and explicitly unimplemented syscall, except 402, 415, 447.
+ * Fill only those three reserved holes to avoid overwriting the other
+ * entries (and preserve -ENOSYS without introducing a runtime branch).
+ * Revalidate the holes whenever the compat syscall numbering changes.
+ */
+#if __NR_compat_syscalls != 451
+#error "Revalidate the AArch32 compat syscall table's unassigned slots"
+#endif
 const syscall_fn_t compat_sys_call_table[__NR_compat_syscalls] = {
-	[0 ... __NR_compat_syscalls - 1] = __arm64_sys_ni_syscall,
+	[402] = __arm64_sys_ni_syscall,
+	[415] = __arm64_sys_ni_syscall,
+	[447] = __arm64_sys_ni_syscall,
 #include <asm/unistd32.h>
 };

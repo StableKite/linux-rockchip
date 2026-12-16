@@ -7,7 +7,9 @@
 
 /dts-v1/;
 #include <dt-bindings/leds/common.h>
+#define RK3399_EDP_SINGLE_INPUT
 #include "rk3399.dtsi"
+#undef RK3399_EDP_SINGLE_INPUT
 #include "rk3399-t-opp.dtsi"
 
 / {

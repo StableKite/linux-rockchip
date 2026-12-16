@@ -6,6 +6,8 @@
 
 /dts-v1/;
 
+#define PX30_RGB_HAS_OUTPUT_PORT
+
 #include "rk3358m-automotive-ddr3-v11.dtsi"
 #include "rk3358-linux.dtsi"
 

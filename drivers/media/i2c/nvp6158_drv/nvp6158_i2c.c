@@ -60,7 +60,6 @@ unsigned char nvp6158_I2CReadByte8(unsigned char chip_addr, unsigned char reg_ad
 
 void nvp6158_I2CWriteByte8(unsigned char chip_addr, unsigned char reg_addr, unsigned char value)
 {
-    int ret;
     unsigned char buf[2];
 	struct i2c_client* client = nvp6158_client;
 
@@ -69,7 +68,7 @@ void nvp6158_I2CWriteByte8(unsigned char chip_addr, unsigned char reg_addr, unsi
 	buf[0] = reg_addr;
 	buf[1] = value;
 
-	ret = i2c_master_send(client, buf, 2);
+	i2c_master_send(client, buf, 2);
 	udelay(300);
 }
 

@@ -2420,7 +2420,7 @@ int btrfs_search_backwards(struct btrfs_root *root, struct btrfs_key *key,
 }
 
 /**
- * Search for a valid slot for the given path.
+ * btrfs_get_next_valid_item - find a valid slot for the given path
  *
  * @root:	The root node of the tree.
  * @key:	Will contain a valid item if found.

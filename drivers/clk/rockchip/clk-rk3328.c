@@ -160,10 +160,6 @@ PNAME(mux_2plls_24m_u480m_p)	= { "cpll", "gpll",
 				     "xin24m", "usb480m" };
 
 PNAME(mux_ddrphy_p)		= { "dpll", "apll", "cpll" };
-PNAME(mux_armclk_p)		= { "apll_core",
-				    "gpll_core",
-				    "dpll_core",
-				    "npll_core"};
 PNAME(mux_hdmiphy_p)		= { "hdmi_phy", "xin24m" };
 PNAME(mux_usb480m_p)		= { "usb480m_phy",
 				    "xin24m" };

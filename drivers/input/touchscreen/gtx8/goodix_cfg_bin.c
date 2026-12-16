@@ -1,8 +1,6 @@
 #include "goodix_cfg_bin.h"
 
 extern struct goodix_module goodix_modules;
-int goodix_ts_stage2_init(struct goodix_ts_core *core_data);
-int goodix_ts_core_release(struct goodix_ts_core *core_data);
 
 static int goodix_parse_cfg_bin(struct goodix_cfg_bin *cfg_bin);
 static int goodix_get_reg_and_cfg(struct goodix_ts_device *ts_dev,

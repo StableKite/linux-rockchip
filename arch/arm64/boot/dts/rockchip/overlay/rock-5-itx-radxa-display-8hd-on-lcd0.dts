@@ -108,11 +108,7 @@
 				pinctrl-0 = <&dsi0_lcd_rst_gpio>;
 
 				ports {
-					#address-cells = <1>;
-					#size-cells = <0>;
-
-					port@0 {
-						reg = <0>;
+					port {
 						panel_in_dsi0: endpoint {
 							remote-endpoint = <&dsi0_out_panel>;
 						};

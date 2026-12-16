@@ -224,11 +224,7 @@
 		};
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel0_in_i2c2_bu18rl82: endpoint {
 					remote-endpoint = <&i2c2_bu18rl82_out_panel0>;
 				};
@@ -260,11 +256,7 @@
 		};
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel1_in_i2c6_bu18rl82: endpoint {
 					remote-endpoint = <&i2c6_bu18rl82_out_panel1>;
 				};

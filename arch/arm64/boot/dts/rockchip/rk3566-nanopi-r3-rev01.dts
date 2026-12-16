@@ -25,7 +25,7 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&key1_pin>;
 
-		button@1 {
+		button-1 {
 			debounce-interval = <50>;
 			gpios = <&gpio0 RK_PC2 GPIO_ACTIVE_LOW>;
 			label = "K1";

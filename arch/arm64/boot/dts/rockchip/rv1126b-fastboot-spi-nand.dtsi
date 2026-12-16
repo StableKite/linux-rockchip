@@ -17,11 +17,11 @@
 		status = "disabled";
 	};
 
-	ramdisk_r: ramdisk_r {
+	ramdisk_r: ramdisk_r@48c40000 {
 		reg = <0x48c40000 (40 * 0x00100000)>;
 	};
 
-	ramdisk_c: ramdisk_c {
+	ramdisk_c: ramdisk_c@4b440000 {
 		reg = <0x4b440000 (20 * 0x00100000)>;
 	};
 };

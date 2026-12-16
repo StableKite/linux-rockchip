@@ -141,7 +141,6 @@ static int sensor_report_value(struct i2c_client *client)
 
 	int result = 0;
 	char buffer[3];
-	char index = 0;
 	unsigned int  D1=0, D2=0;
 
 	int T2 = 0;
@@ -235,7 +234,7 @@ static int sensor_report_value(struct i2c_client *client)
 	SENS -= SENS2;
 	P = (int)((((D1 * SENS) >> 21) - OFF) >> 15);
 
-	index = pressure_report_value(sensor->input_dev, P);
+	pressure_report_value(sensor->input_dev, P);
 
 	DBG("%s:pressure=%d,temperature=%d\n",__func__,P,g_ms5607_temp);
 

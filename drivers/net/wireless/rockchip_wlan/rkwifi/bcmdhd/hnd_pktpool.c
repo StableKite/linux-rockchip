@@ -279,7 +279,17 @@ pktpool_deregister(pktpool_t * poolptr)
 }
 
 /**
- * pktpool_init:
+ * pktpool_init - Register and populate a packet pool.
+ * @osh: OS handle for memory allocation.
+ * @pktp: Packet pool to initialize.
+ * @n_pkts: Requested initial packet count, updated to the count allocated.
+ * @max_pkt_bytes: Maximum size of each packet in the pool.
+ * @istx: Whether this is a transmit pool.
+ * @type: Packet buffer type.
+ * @is_heap_pool: Whether the pool is heap-backed.
+ * @heap_pool_flag: Heap release policy flags.
+ * @min_backup_buf: Minimum backup buffer count.
+ *
  * User provides a pktpool_t structure and specifies the number of packets to
  * be pre-filled into the pool (n_pkts).
  * pktpool_init first attempts to register the pool and fetch a unique poolid.
@@ -292,10 +302,6 @@ pktpool_deregister(pktpool_t * poolptr)
  * In dongle builds, prior to memory reclaimation, one should limit the number
  * of packets to be allocated during pktpool_init and fill the pool up after
  * reclaim stage.
- *
- * @param n_pkts           Number of packets to be pre-filled into the pool
- * @param max_pkt_bytes   The size of all packets in a pool must be the same. E.g. PKTBUFSZ.
- * @param type            e.g. 'lbuf_frag'
  */
 int
 pktpool_init(osl_t *osh,
@@ -418,7 +424,10 @@ exit:
 } /* pktpool_init */
 
 /**
- * pktpool_deinit:
+ * pktpool_deinit - Release the buffers and deregister a packet pool.
+ * @osh: OS handle for releasing memory.
+ * @pktp: Packet pool to release.
+ *
  * Prior to freeing a pktpool, all packets must be first freed into the pktpool.
  * Upon pktpool_deinit, all packets in the free pool will be freed to the heap.
  * An assert is in place to ensure that there are no packets still lingering
@@ -850,15 +859,15 @@ pkpool_haddr_avail_register_cb(pktpool_t *pktp, pktpool_cb_t cb, void *arg)
 
 #ifdef URB
 /**
- * @brief API to register the callback which gets invoked when Rx data buffer
- * which is part of URB memory is freed while rxfrag is being freed.
- * It is used to increment rd_ptr of URB HW in mac.
+ * pkpool_rxurb_register_cb - Register a callback for receive buffer release.
+ * @pktp: Receive fragment pool.
+ * @cb: Callback to register.
+ * @arg: Argument passed to the callback.
  *
- * @param[in] pktp Pointer to rxfrag pool
- * @param[in] cb Callback function that needs to get registered
- * @param[in] arg Argument that is passed to this callback while invocation
+ * The callback runs when an Rx data buffer in URB memory is released
+ * as part of freeing a receive fragment. It advances the hardware read pointer.
  *
- * @return Returns error status
+ * Return: Status of the registration.
  */
 int
 pkpool_rxurb_register_cb(pktpool_t *pktp, pktpool_rxurb_cb_t cb, void *arg)
@@ -873,15 +882,16 @@ pkpool_rxurb_register_cb(pktpool_t *pktp, pktpool_rxurb_cb_t cb, void *arg)
 }
 
 /**
- * @brief API to register the callback which gets invoked during rxfrag free
- * to remove rxcplid and host buffer is not used up in rxpath and during rxfill
- * to post host buffers to dma rx fifo0
+ * pktpool_hostaddr_ext_fill_register - Register a receive fragment host buffer callback.
+ * @pktp: Receive fragment pool.
+ * @cb: Callback to register.
+ * @arg: Argument passed to the callback.
  *
- * @param[in] pktp Pointer to rxfrag pool
- * @param[in] cb Callback function that needs to get registered
- * @param[in] arg Argument that is passed to this callback while invocation
+ * The callback handles the receive completion ID and unused host buffer
+ * during fragment release. Receive refill uses it to post host buffers
+ * to DMA Rx FIFO 0.
  *
- * @return Returns error status
+ * Return: Status of the registration.
  */
 int
 pktpool_hostaddr_ext_fill_register(pktpool_t *pktp, pktpool_cb_extn_t cb, void *arg)
@@ -897,7 +907,11 @@ pktpool_hostaddr_ext_fill_register(pktpool_t *pktp, pktpool_cb_extn_t cb, void *
 #endif /* URB */
 
 /**
- * Registers callback functions.
+ * pktpool_avail_register - Register a packet availability callback.
+ * @pktp: Packet pool to monitor.
+ * @cb: Callback invoked on packet availability.
+ * @arg: Argument passed to the callback.
+ *
  * No BCMATTACHFN as it is used in xdc_enable_ep which is not an attach function
  */
 int
@@ -1596,7 +1610,9 @@ done:
 }
 
 /**
- * Force pktpool_setmaxlen () into RAM as it uses a constant
+ * DOC: pktpool_setmaxlen
+ *
+ * Force pktpool_setmaxlen() into RAM as it uses a constant
  * (PKTPOOL_LEN_MAX) that may be changed post tapeout for ROM-based chips.
  */
 int
@@ -1696,7 +1712,8 @@ pktpool_t *pktpool_shared_rxdata = NULL;
 static osl_t *pktpool_osh = NULL;
 
 /**
- * Initializes several packet pools and allocates packets within those pools.
+ * hnd_pktpool_init - Initialize and populate the HND packet pools.
+ * @osh: OS handle for memory allocation.
  */
 int
 hnd_pktpool_init(osl_t *osh)

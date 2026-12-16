@@ -58,7 +58,7 @@ int dhd_del_monitor(struct net_device *ndev);
 int dhd_monitor_init(void *dhd_pub);
 int dhd_monitor_uninit(void);
 
-/**
+/*
  * Local declarations and defintions (not exposed)
  */
 #ifndef DHD_MAX_IFS
@@ -102,7 +102,7 @@ static const struct net_device_ops dhd_mon_if_ops = {
 	.ndo_set_mac_address 	= dhd_mon_if_change_mac,
 };
 
-/**
+/*
  * Local static function defintions
  */
 
@@ -283,7 +283,7 @@ static int dhd_mon_if_change_mac(struct net_device *ndev, void *addr)
 	return ret;
 }
 
-/**
+/*
  * Global function definitions (declared in dhd_linux_mon.h)
  */
 

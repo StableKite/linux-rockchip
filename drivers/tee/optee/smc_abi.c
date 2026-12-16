@@ -785,6 +785,7 @@ static void handle_rpc_func_cmd(struct tee_context *ctx, struct optee *optee,
 
 /**
  * optee_handle_rpc() - handle RPC from secure world
+ * @rpc_arg: shared message argument for RPC commands
  * @ctx:	context doing the RPC
  * @param:	value of registers for the RPC
  * @call_ctx:	call context. Preserved during one OP-TEE invocation

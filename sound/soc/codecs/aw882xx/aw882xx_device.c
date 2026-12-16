@@ -48,7 +48,9 @@ static unsigned int g_fade_out_time = AW_1000_US >> 1;
 static LIST_HEAD(g_dev_list);
 static DEFINE_MUTEX(g_dev_lock);
 
+#ifdef AW_ALGO_AUTH_DSP
 static DEFINE_MUTEX(g_algo_auth_dsp_lock);
+#endif /* AW_ALGO_AUTH_DSP */
 int g_algo_auth_st;
 
 /*********************************algo auth*************************************/
@@ -103,7 +105,7 @@ int aw882xx_dev_algo_auth_mode(struct aw_device *aw_dev, struct algo_auth_data *
 }
 
 #ifdef AW_ALGO_AUTH_DSP
-int aw882xx_dev_algo_auth_dsp_mode(struct aw_device *aw_dev, struct algo_auth_data *algo_data)
+static int aw882xx_dev_algo_auth_dsp_mode(struct aw_device *aw_dev, struct algo_auth_data *algo_data)
 {
 	int ret = 0;
 	unsigned int encrypted_out = 0;
@@ -123,7 +125,7 @@ int aw882xx_dev_algo_auth_dsp_mode(struct aw_device *aw_dev, struct algo_auth_da
 	return ret;
 }
 
-void aw882xx_dev_algo_authentication(struct aw_device *aw_dev)
+static void aw882xx_dev_algo_authentication(struct aw_device *aw_dev)
 {
 	int ret = 0;
 	struct algo_auth_data algo_data;

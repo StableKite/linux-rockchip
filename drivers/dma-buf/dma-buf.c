@@ -403,11 +403,10 @@ static long _dma_buf_set_name(struct dma_buf *dmabuf, const char *name)
  * piece of memory is used for multiple purpose between different devices.
  *
  * @dmabuf: [in]     dmabuf buffer that will be renamed.
- * @buf:    [in]     A piece of userspace memory that contains the name of
- *                   the dma-buf.
+ * @name: the kernel string to use as the DMA-BUF name
  *
- * Returns 0 on success. If the dma-buf buffer is already attached to
- * devices, return -EBUSY.
+ * Return: 0 on success, -EBUSY if the buffer is attached to a device,
+ * or -ENOMEM if the name cannot be copied.
  *
  */
 long dma_buf_set_name(struct dma_buf *dmabuf, const char *name)

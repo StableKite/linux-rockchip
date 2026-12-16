@@ -574,6 +574,7 @@ s32 hotknot_event_handler(u8 *data)
 #endif /*GTP_HOTKNOT*/
 
 #define GOODIX_MAGIC_NUMBER        'G'
+#if GTP_GESTURE_WAKEUP || GTP_HOTKNOT
 #define NEGLECT_SIZE_MASK           (~(_IOC_SIZEMASK << _IOC_SIZESHIFT))
 
 #define GESTURE_ENABLE              _IO(GOODIX_MAGIC_NUMBER, 1)
@@ -662,7 +663,6 @@ static s32 io_iic_write(u8 *data)
  */
 static long gt1x_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
-	u32 value = 0;
 	s32 ret = 0;
 	u8 *data = NULL;
 	int cnt = 30;
@@ -691,8 +691,6 @@ static long gt1x_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 				return -1;
 			}
 		}
-	} else {
-		value = (u32) arg;
 	}
 
 	switch (cmd & NEGLECT_SIZE_MASK) {
@@ -751,13 +749,13 @@ static long gt1x_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		break;
 
 	case GESTURE_FLAG_SET:
-		SETBIT(gestures_flag, (u8) value);
-		GTP_DEBUG("Gesture flag: 0x%02X enabled.", value);
+		SETBIT(gestures_flag, (u8)arg);
+		GTP_DEBUG("Gesture flag: 0x%02X enabled.", (u32)arg);
 		break;
 
 	case GESTURE_FLAG_CLEAR:
-		CLEARBIT(gestures_flag, (u8) value);
-		GTP_DEBUG("Gesture flag: 0x%02X disabled.", value);
+		CLEARBIT(gestures_flag, (u8)arg);
+		GTP_DEBUG("Gesture flag: 0x%02X disabled.", (u32)arg);
 		break;
 
 	case GESTURE_DATA_OBTAIN:
@@ -805,27 +803,27 @@ static long gt1x_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		hotknot_paired_flag = 0;
 		force_wake_flag = 0;
 		block_enable = 1;
-		ret = hotknot_block_rw(HN_DEVICE_PAIRED, (s32) value);
+		ret = hotknot_block_rw(HN_DEVICE_PAIRED, (s32)arg);
 		break;
 
 	case HOTKNOT_MASTER_SEND:
-		ret = hotknot_block_rw(HN_MASTER_SEND, (s32) value);
+		ret = hotknot_block_rw(HN_MASTER_SEND, (s32)arg);
 		if (!ret)
 			ret = got_hotknot_extra_state;
 		break;
 
 	case HOTKNOT_SLAVE_RECEIVE:
-		ret = hotknot_block_rw(HN_SLAVE_RECEIVED, (s32) value);
+		ret = hotknot_block_rw(HN_SLAVE_RECEIVED, (s32)arg);
 		if (!ret)
 			ret = got_hotknot_extra_state;
 		break;
 
 	case HOTKNOT_MASTER_DEPARTED:
-		ret = hotknot_block_rw(HN_MASTER_DEPARTED, (s32) value);
+		ret = hotknot_block_rw(HN_MASTER_DEPARTED, (s32)arg);
 		break;
 
 	case HOTKNOT_SLAVE_DEPARTED:
-		ret = hotknot_block_rw(HN_SLAVE_DEPARTED, (s32) value);
+		ret = hotknot_block_rw(HN_SLAVE_DEPARTED, (s32)arg);
 		break;
 
 	case HOTKNOT_WAKEUP_BLOCK:
@@ -859,17 +857,18 @@ static long gt1x_compat_ioctl(struct file *file, unsigned int cmd, unsigned long
 }
 #endif
 
-static const struct file_operations gt1x_fops = {
-	.owner = THIS_MODULE,
+#endif /* GTP_GESTURE_WAKEUP || GTP_HOTKNOT */
+
 #if GTP_GESTURE_WAKEUP
-	.read = gt1x_gesture_data_read,
-	.write = gt1x_gesture_data_write,
-#endif
-	.unlocked_ioctl = gt1x_ioctl,
+static const struct proc_ops gt1x_gesture_ops = {
+	.proc_read = gt1x_gesture_data_read,
+	.proc_write = gt1x_gesture_data_write,
+	.proc_ioctl = gt1x_ioctl,
 #ifdef CONFIG_COMPAT
-    .compat_ioctl = gt1x_compat_ioctl,
+	.proc_compat_ioctl = gt1x_compat_ioctl,
 #endif
 };
+#endif
 
 #if GTP_HOTKNOT
 static const struct file_operations hotknot_fops = {
@@ -896,7 +895,7 @@ s32 gt1x_init_node(void)
 	memset(gestures_flag, 0, sizeof(gestures_flag));
 	memset((u8 *) &gesture_data, 0, sizeof(st_gesture_data));
 
-	proc_entry = proc_create(GESTURE_NODE, 0755, NULL, &gt1x_fops);
+	proc_entry = proc_create(GESTURE_NODE, 0755, NULL, &gt1x_gesture_ops);
 	if (proc_entry == NULL) {
 		GTP_ERROR("CAN't create proc entry /proc/%s.", GESTURE_NODE);
 		return -1;

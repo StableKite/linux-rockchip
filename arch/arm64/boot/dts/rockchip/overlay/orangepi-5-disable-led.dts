@@ -8,7 +8,7 @@
 		__overlay__ {
 			status = "okay";
 
-			led@1 {
+			led-status {
 				linux,default-trigger = "none";
 			};
 		};

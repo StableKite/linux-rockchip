@@ -245,6 +245,15 @@ void *memmove(void *dest, const void *src, size_t size)
 #define XZ_IOBUF_SIZE 4096
 
 /*
+ * Forward declaration for the linked and preboot decompressor variants.
+ */
+STATIC int INIT unxz(unsigned char *in, long in_size,
+		     long (*fill)(void *dest, unsigned long size),
+		     long (*flush)(void *src, unsigned long size),
+		     unsigned char *out, long *in_used,
+		     void (*error)(char *x));
+
+/*
  * This function implements the API defined in <linux/decompress/generic.h>.
  *
  * This wrapper will automatically choose single-call or multi-call mode

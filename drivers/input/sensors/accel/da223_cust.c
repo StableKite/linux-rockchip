@@ -648,7 +648,6 @@ static int sensor_report_value(struct i2c_client *client)
     int ret = 0;
     short  x=0,y=0,z=0;
     int  tmp_x=0,tmp_y=0,tmp_z=0;
-	static struct sensor_axis last_axis;
 	static int flag;
 
     if(!is_init)
@@ -676,10 +675,6 @@ static int sensor_report_value(struct i2c_client *client)
      axis.z = (pdata->orientation[6])*tmp_x + (pdata->orientation[7])*tmp_y + (pdata->orientation[8])*tmp_z;
 #endif
      //MI_DATA( "map: axis = %d  %d  %d \n", axis.x, axis.y, axis.z);
-#if 0
-     if (axis.x == last_axis.x &&    axis.y == last_axis.y &&  axis.z == last_axis.z)
-                axis.x += 1;
-#else
 	 if ((sensor->axis.x == axis.x) && (sensor->axis.y == axis.y) && (sensor->axis.z == axis.z)) {
 		 if (flag) {
 			 flag = 0;
@@ -693,7 +688,6 @@ static int sensor_report_value(struct i2c_client *client)
 			 axis.z -= 1;
 		 }
 	 }
-#endif
   //  if((abs(sensor->axis.x - axis.x) > GSENSOR_MIN) || (abs(sensor->axis.y - axis.y) > GSENSOR_MIN) || (abs(sensor->axis.z - axis.z) > GSENSOR_MIN))
     {
 
@@ -781,7 +775,6 @@ static int sensor_report_value(struct i2c_client *client)
 #endif
 
 	input_sync(sensor->input_dev);
-        last_axis = axis;
 
 	mutex_lock(&(sensor->data_mutex) );
 	sensor->axis = axis;

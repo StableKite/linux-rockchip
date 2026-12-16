@@ -163,14 +163,13 @@ static signed char Read_Output(char reg)
 	char buffer[3] = {0};
 	signed char acc_buf[6];
         int index = 0;
-        int ret   = 0;
 
 
          while(1)
 	 {
 			msleep(15);			
 			*buffer = SC7660_STATUS;
-			ret = sensor_rx_data(sc7660_client, buffer,1);
+			sensor_rx_data(sc7660_client, buffer,1);
 
 			if( (buffer[0] & 0x08) != 0 )
 			{
@@ -185,21 +184,21 @@ static signed char Read_Output(char reg)
 	}
 
 	*buffer = SC7660_XOUT_L;
-	ret = sensor_rx_data(sc7660_client, buffer,1);
+	sensor_rx_data(sc7660_client, buffer,1);
 	*buffer = SC7660_XOUT_H;
-	ret = sensor_rx_data(sc7660_client, buffer,1);
+	sensor_rx_data(sc7660_client, buffer,1);
 	acc_buf[1] = buffer[0];
 
 	*buffer = SC7660_YOUT_L;
-	ret = sensor_rx_data(sc7660_client, buffer,1);
+	sensor_rx_data(sc7660_client, buffer,1);
 	*buffer = SC7660_YOUT_H;
-	ret = sensor_rx_data(sc7660_client, buffer,1);
+	sensor_rx_data(sc7660_client, buffer,1);
 	acc_buf[3] = buffer[0];
 
 	*buffer = SC7660_ZOUT_L;
-	ret = sensor_rx_data(sc7660_client, buffer,1);
+	sensor_rx_data(sc7660_client, buffer,1);
 	*buffer = SC7660_ZOUT_H;
-	ret = sensor_rx_data(sc7660_client, buffer,1);
+	sensor_rx_data(sc7660_client, buffer,1);
 	acc_buf[5] = buffer[0];
 
 	if(reg == 0x29)
@@ -222,11 +221,10 @@ static void Read_Output_3axis(unsigned char *acc_buf)
 {
 	char buffer[3] = {0};
 	int index = 0;
-	int ret   = 0;
 	while(1){
 			msleep(20);
 			*buffer = SC7660_STATUS;
-			//ret = sensor_rx_data(sc7660_client, buffer,1);
+			//sensor_rx_data(sc7660_client, buffer,1);
 				buffer[0] = Read_Reg(0x27);
 			if( (buffer[0] & 0x08) != 0 ){break;}
       index++;
@@ -234,31 +232,30 @@ static void Read_Output_3axis(unsigned char *acc_buf)
 	}
 	//6 register data be read out
 	*buffer = SC7660_XOUT_L;
-	ret = sensor_rx_data(sc7660_client, buffer,1);
+	sensor_rx_data(sc7660_client, buffer,1);
 	acc_buf[0] = buffer[0];
 	*buffer = SC7660_XOUT_H;
-	ret = sensor_rx_data(sc7660_client, buffer,1);
+	sensor_rx_data(sc7660_client, buffer,1);
 	acc_buf[1] = buffer[0];
 
 	*buffer = SC7660_YOUT_L;
-	ret = sensor_rx_data(sc7660_client, buffer,1);
+	sensor_rx_data(sc7660_client, buffer,1);
 	acc_buf[2] = buffer[0];
 	*buffer = SC7660_YOUT_H;
-	ret = sensor_rx_data(sc7660_client, buffer,1);
+	sensor_rx_data(sc7660_client, buffer,1);
 	acc_buf[3] = buffer[0];
 
 	*buffer = SC7660_ZOUT_L;
-	ret = sensor_rx_data(sc7660_client, buffer,1);
+	sensor_rx_data(sc7660_client, buffer,1);
 	acc_buf[4] = buffer[0];
 	*buffer = SC7660_ZOUT_H;
-	ret = sensor_rx_data(sc7660_client, buffer,1);
+	sensor_rx_data(sc7660_client, buffer,1);
 	acc_buf[5] = buffer[0];
 }
 
 static void Write_Input(char addr, char thedata)
 {
-	int result;
-	result = sensor_write_reg(sc7660_client, addr, thedata);
+	sensor_write_reg(sc7660_client, addr, thedata);
 }
 
 
@@ -1286,18 +1283,12 @@ static int sensor_active(struct i2c_client *client, int enable, int rate)
 	struct sensor_private_data *sensor =
 	    (struct sensor_private_data *) i2c_get_clientdata(client);	
 	int result = 0;
-	int status = 0;
 
 	sensor->ops->ctrl_data = 0x07;
 
 	//register setting according to chip datasheet		
-	if(enable)
-	{
-		status = SC7660_ENABLE;	//sc7660
+	if (enable)
 		sensor->ops->ctrl_data |= SC7660_400HZ;
-	}
-	else
-		status = ~SC7660_ENABLE;	//sc7660
 
 	printk("%s:reg=0x%x,reg_ctrl=0x%x,enable=%d\n",__func__,sensor->ops->ctrl_reg, sensor->ops->ctrl_data, enable);
 	result = sensor_write_reg(client, sensor->ops->ctrl_reg, sensor->ops->ctrl_data);

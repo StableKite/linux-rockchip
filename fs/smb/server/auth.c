@@ -209,10 +209,12 @@ out:
 
 /**
  * ksmbd_auth_ntlmv2() - NTLMv2 authentication handler
- * @sess:	session of connection
- * @ntlmv2:		NTLMv2 challenge response
- * @blen:		NTLMv2 blob length
- * @domain_name:	domain name
+ * @conn: SMB connection authenticating the request
+ * @sess: Session associated with the connection
+ * @ntlmv2: NTLMv2 challenge response
+ * @blen: NTLMv2 blob length
+ * @domain_name: Authentication domain name
+ * @cryptkey: Cryptographic challenge key
  *
  * Return:	0 on success, error number on error
  */
@@ -295,9 +297,10 @@ out:
 /**
  * ksmbd_decode_ntlmssp_auth_blob() - helper function to construct
  * authenticate blob
- * @authblob:	authenticate blob source pointer
- * @usr:	user details
- * @sess:	session of connection
+ * @authblob: NTLMSSP authentication blob
+ * @blob_len: Length of the authentication blob
+ * @conn: SMB connection
+ * @sess: Session associated with the connection
  *
  * Return:	0 on success, error number on error
  */
@@ -377,9 +380,9 @@ int ksmbd_decode_ntlmssp_auth_blob(struct authenticate_message *authblob,
 /**
  * ksmbd_decode_ntlmssp_neg_blob() - helper function to construct
  * negotiate blob
- * @negblob: negotiate blob source pointer
- * @rsp:     response header pointer to be updated
- * @sess:    session of connection
+ * @negblob: NTLMSSP negotiation blob
+ * @blob_len: Length of negotiation blob
+ * @conn: SMB connection receiving the negotiation
  *
  */
 int ksmbd_decode_ntlmssp_neg_blob(struct negotiate_message *negblob,
@@ -404,9 +407,8 @@ int ksmbd_decode_ntlmssp_neg_blob(struct negotiate_message *negblob,
 /**
  * ksmbd_build_ntlmssp_challenge_blob() - helper function to construct
  * challenge blob
- * @chgblob: challenge blob source pointer to initialize
- * @rsp:     response header pointer to be updated
- * @sess:    session of connection
+ * @chgblob: NTLMSSP challenge message to initialize
+ * @conn: SMB connection holding NTLMSSP state
  *
  */
 unsigned int

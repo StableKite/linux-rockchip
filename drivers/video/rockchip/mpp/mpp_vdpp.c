@@ -145,6 +145,7 @@ static struct vdpp_hw_info vdpp2_hw_info = {
 };
 
 /* RK3538 */
+#ifdef CONFIG_CPU_RK3538
 static struct vdpp_hw_info vdpp3_hw_info = {
 	.hw = {
 		.reg_num = 300,
@@ -168,6 +169,8 @@ static struct vdpp_hw_info vdpp3_hw_info = {
 	.bit_rst_en = BIT(21),
 	.bit_rst_done = BIT(0),
 };
+#endif
+
 
 /*
  * file handle translate information
@@ -180,9 +183,12 @@ static const u16 trans_tbl_vdpp2[] = {
 	24, 25, 26, 27, 56, 60,
 };
 
+#ifdef CONFIG_CPU_RK3538
 static const u16 trans_tbl_vdpp3[] = {
 	24, 25, 26, 27, 56, 60, 101, 103, 105,
 };
+#endif
+
 
 static struct mpp_trans_info vdpp1_trans[] = {
 	[VDPP_FMT_DEFAULT] = {
@@ -198,12 +204,15 @@ static struct mpp_trans_info vdpp2_trans[] = {
 	},
 };
 
+#ifdef CONFIG_CPU_RK3538
 static struct mpp_trans_info vdpp3_trans[] = {
 	[VDPP_FMT_DEFAULT] = {
 		.count = ARRAY_SIZE(trans_tbl_vdpp3),
 		.table = trans_tbl_vdpp3,
 	},
 };
+#endif
+
 
 static int vdpp_process_reg_fd(struct mpp_session *session,
 				 struct vdpp_task *task,
@@ -767,6 +776,7 @@ static const struct mpp_dev_var vdpp2_data = {
 	.dev_ops = &vdpp1_dev_ops,
 };
 
+#ifdef CONFIG_CPU_RK3538
 static const struct mpp_dev_var vdpp3_data = {
 	.device_type = MPP_DEVICE_VDPP,
 	.hw_info = &vdpp3_hw_info.hw,
@@ -774,6 +784,8 @@ static const struct mpp_dev_var vdpp3_data = {
 	.hw_ops = &vdpp1_hw_ops,
 	.dev_ops = &vdpp1_dev_ops,
 };
+#endif
+
 
 static const struct of_device_id mpp_vdpp_dt_match[] = {
 	{

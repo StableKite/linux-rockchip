@@ -332,6 +332,7 @@ static void rk_gmac_integrated_fephy_power(struct rk_priv_data *priv,
 	}
 }
 
+#ifdef CONFIG_CPU_PX30
 #define PX30_GRF_GMAC_CON1		0x0904
 
 /* PX30_GRF_GMAC_CON1 */
@@ -389,7 +390,9 @@ static const struct rk_gmac_ops px30_ops = {
 	.set_to_rmii = px30_set_to_rmii,
 	.set_rmii_speed = px30_set_rmii_speed,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK1808
 #define RK1808_GRF_GMAC_CON0		0X0900
 #define RK1808_GRF_GMAC_CON1		0X0904
 
@@ -510,7 +513,9 @@ static const struct rk_gmac_ops rk1808_ops = {
 	.set_rgmii_speed = rk1808_set_rgmii_speed,
 	.set_rmii_speed = rk1808_set_rmii_speed,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK312X
 #define RK3128_GRF_MAC_CON0	0x0168
 #define RK3128_GRF_MAC_CON1	0x016c
 
@@ -620,7 +625,9 @@ static const struct rk_gmac_ops rk3128_ops = {
 	.set_rgmii_speed = rk3128_set_rgmii_speed,
 	.set_rmii_speed = rk3128_set_rmii_speed,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK322X
 #define RK3228_GRF_MAC_CON0	0x0900
 #define RK3228_GRF_MAC_CON1	0x0904
 
@@ -752,7 +759,9 @@ static const struct rk_gmac_ops rk3228_ops = {
 	.set_rmii_speed = rk3228_set_rmii_speed,
 	.integrated_phy_power =  rk3228_integrated_phy_power,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3288
 #define RK3288_GRF_SOC_CON1	0x0248
 #define RK3288_GRF_SOC_CON3	0x0250
 
@@ -862,7 +871,9 @@ static const struct rk_gmac_ops rk3288_ops = {
 	.set_rgmii_speed = rk3288_set_rgmii_speed,
 	.set_rmii_speed = rk3288_set_rmii_speed,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3308
 #define RK3308_GRF_MAC_CON0		0x04a0
 
 /* RK3308_GRF_MAC_CON0 */
@@ -926,7 +937,9 @@ static const struct rk_gmac_ops rk3308_ops = {
 	.set_to_rmii = rk3308_set_to_rmii,
 	.set_rmii_speed = rk3308_set_rmii_speed,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3328
 #define RK3328_GRF_MAC_CON0	0x0900
 #define RK3328_GRF_MAC_CON1	0x0904
 #define RK3328_GRF_MAC_CON2	0x0908
@@ -1063,7 +1076,9 @@ static const struct rk_gmac_ops rk3328_ops = {
 	.set_rmii_speed = rk3328_set_rmii_speed,
 	.integrated_phy_power =  rk3328_integrated_phy_power,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3366
 #define RK3366_GRF_SOC_CON6	0x0418
 #define RK3366_GRF_SOC_CON7	0x041c
 
@@ -1173,7 +1188,9 @@ static const struct rk_gmac_ops rk3366_ops = {
 	.set_rgmii_speed = rk3366_set_rgmii_speed,
 	.set_rmii_speed = rk3366_set_rmii_speed,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3368
 #define RK3368_GRF_SOC_CON15	0x043c
 #define RK3368_GRF_SOC_CON16	0x0440
 
@@ -1283,7 +1300,9 @@ static const struct rk_gmac_ops rk3368_ops = {
 	.set_rgmii_speed = rk3368_set_rgmii_speed,
 	.set_rmii_speed = rk3368_set_rmii_speed,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3399
 #define RK3399_GRF_SOC_CON5	0xc214
 #define RK3399_GRF_SOC_CON6	0xc218
 
@@ -1393,7 +1412,9 @@ static const struct rk_gmac_ops rk3399_ops = {
 	.set_rgmii_speed = rk3399_set_rgmii_speed,
 	.set_rmii_speed = rk3399_set_rmii_speed,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3506
 #define RK3506_GRF_SOC_CON8		0X0020
 #define RK3506_GRF_SOC_CON11		0X002c
 
@@ -1471,7 +1492,9 @@ static const struct rk_gmac_ops rk3506_ops = {
 		0x0, /* sentinel */
 	},
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3528
 #define RK3528_VO_GRF_GMAC_CON		0X60018
 #define RK3528_VPU_GRF_GMAC_CON5	0X40018
 #define RK3528_VPU_GRF_GMAC_CON6	0X4001c
@@ -1639,7 +1662,9 @@ static const struct rk_gmac_ops rk3528_ops = {
 		0x0, /* sentinel */
 	},
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3538
 #define RK3538_PHPL_GRF_GMAC_IO_BUF_CON	0x0004
 #define RK3538_PHPL_GRF_GMAC_CON	0x0008
 
@@ -1859,7 +1884,9 @@ static const struct rk_gmac_ops rk3538_ops = {
 		0x0, /* sentinel */
 	},
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3562
 /* sys_grf */
 #define RK3562_GRF_SYS_SOC_CON0			0X0400
 #define RK3562_GRF_SYS_SOC_CON1			0X0404
@@ -2058,7 +2085,9 @@ static const struct rk_gmac_ops rk3562_ops = {
 		0x0, /* sentinel */
 	},
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3568
 #define RK3568_GRF_GMAC0_CON0		0X0380
 #define RK3568_GRF_GMAC0_CON1		0X0384
 #define RK3568_GRF_GMAC1_CON0		0X0388
@@ -2202,7 +2231,9 @@ static const struct rk_gmac_ops rk3568_ops = {
 		0x0, /* sentinel */
 	},
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3576
 /* VCCIO0_1_3_IOC */
 #define RK3576_VCCIO0_1_3_IOC_CON2		0X6408
 #define RK3576_VCCIO0_1_3_IOC_CON3		0X640c
@@ -2355,7 +2386,9 @@ static const struct rk_gmac_ops rk3576_ops = {
 		0x0, /* sentinel */
 	},
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3588
 /* sys_grf */
 #define RK3588_GRF_GMAC_CON7			0X031c
 #define RK3588_GRF_GMAC_CON8			0X0320
@@ -2500,7 +2533,9 @@ static const struct rk_gmac_ops rk3588_ops = {
 		0x0, /* sentinel */
 	},
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1106
 #define RV1106_VOGRF_GMAC_CLK_CON		0X60004
 
 #define RV1106_VOGRF_MACPHY_RMII_MODE		GRF_BIT(0)
@@ -2557,7 +2592,9 @@ static const struct rk_gmac_ops rv1106_ops = {
 	.set_rmii_speed = rv1106_set_rmii_speed,
 	.integrated_phy_power = rv1106_integrated_sphy_power,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1108
 #define RV1108_GRF_GMAC_CON0		0X0900
 
 /* RV1108_GRF_GMAC_CON0 */
@@ -2609,7 +2646,9 @@ static const struct rk_gmac_ops rv1108_ops = {
 	.set_to_rmii = rv1108_set_to_rmii,
 	.set_rmii_speed = rv1108_set_rmii_speed,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 #define RV1126_GRF_GMAC_CON0		0X0070
 #define RV1126_GRF_GMAC_CON1		0X0074
 #define RV1126_GRF_GMAC_CON2		0X0078
@@ -2726,7 +2765,9 @@ static const struct rk_gmac_ops rv1126_ops = {
 	.set_rgmii_speed = rv1126_set_rgmii_speed,
 	.set_rmii_speed = rv1126_set_rmii_speed,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126B
 #define RV1126B_VI_GRF_GMAC_CON0		0X50050
 
 #define RV1126B_GMAC_PHY_INTF_SEL_RGMII		GRF_CLR_BIT(3)
@@ -2932,6 +2973,7 @@ static const struct rk_gmac_ops rv1126b_ops = {
 	.set_clock_selection = rv1126b_set_clock_selection,
 	.integrated_phy_power = rv1126b_integrated_phy_power,
 };
+#endif
 
 static int rk_gmac_clk_init(struct plat_stmmacenet_data *plat)
 {

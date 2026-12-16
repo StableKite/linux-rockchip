@@ -152,10 +152,10 @@ int cryptodev_cipher_init(struct cipher_data *out, const char *alg_name,
 
 	if (aead == 0) {
 		unsigned int min_keysize, max_keysize;
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0))
-		struct crypto_tfm *tfm;
-#else
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 8, 0))
 		struct ablkcipher_alg *alg;
+#elif (LINUX_VERSION_CODE <= KERNEL_VERSION(5, 4, 0))
+		struct crypto_tfm *tfm;
 #endif
 
 		out->async.s = cryptodev_crypto_alloc_blkcipher(alg_name, CRYPTO_ALG_INTERNAL,
@@ -166,8 +166,9 @@ int cryptodev_cipher_init(struct cipher_data *out, const char *alg_name,
 		}
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0))
-		tfm = crypto_skcipher_tfm(out->async.s);
 #if (LINUX_VERSION_CODE <= KERNEL_VERSION(5, 4, 0))
+		tfm = crypto_skcipher_tfm(out->async.s);
+
 		if ((tfm->__crt_alg->cra_type == &crypto_ablkcipher_type)
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 0, 0))
 		    || (tfm->__crt_alg->cra_type == &crypto_givcipher_type)

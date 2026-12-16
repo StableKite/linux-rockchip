@@ -684,8 +684,10 @@ static const struct rk_crypto_soc_data rv1126_soc_data =
 static const struct rk_crypto_soc_data full_soc_data =
 	RK_CRYPTO_V2_SOC_DATA_INIT(crypto_full_algs_name, false);
 
+#if IS_ENABLED(CONFIG_CRYPTO_DEV_ROCKCHIP_V3)
 static const struct rk_crypto_soc_data cryto_v3_soc_data =
 	RK_CRYPTO_V3_SOC_DATA_INIT(crypto_full_algs_name);
+#endif
 
 static char *rk3288_cipher_algs[] = {
 	"ecb(aes)", "cbc(aes)",

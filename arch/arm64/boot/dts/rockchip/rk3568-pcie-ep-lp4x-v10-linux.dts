@@ -8,7 +8,9 @@
 
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/rk-input.h>
+#define RK356X_DSI_INPUT_ONLY
 #include "rk3568.dtsi"
+#undef RK356X_DSI_INPUT_ONLY
 
 / {
 	model = "Rockchip RK3568 PCIe EP LP4X V10 Board";

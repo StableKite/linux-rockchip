@@ -130,7 +130,7 @@ static int lock_region(struct kbase_gpu_props const *gpu_props, u64 *lockaddr,
 		return -EINVAL;
 
 	lockaddr_size_log2 =
-		MAX(lockaddr_size_log2, kbase_get_lock_region_min_size_log2(gpu_props));
+		MALI_MAX(lockaddr_size_log2, kbase_get_lock_region_min_size_log2(gpu_props));
 
 	/* Represent the result in a way that is compatible with HW spec.
 	 *

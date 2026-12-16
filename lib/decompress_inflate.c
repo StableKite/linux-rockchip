@@ -38,6 +38,13 @@ static long INIT nofill(void *buffer, unsigned long len)
 	return -1;
 }
 
+/* Match the STATIC linkage and INIT annotation in both decompressor modes. */
+STATIC int INIT __gunzip(unsigned char *buf, long len,
+			long (*fill)(void *, unsigned long),
+			long (*flush)(void *, unsigned long),
+			unsigned char *out_buf, long out_len,
+			long *pos, void (*error)(char *x));
+
 /* Included from initramfs et al code */
 STATIC int INIT __gunzip(unsigned char *buf, long len,
 		       long (*fill)(void*, unsigned long),

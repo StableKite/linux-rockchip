@@ -40,6 +40,14 @@ Required properties:
 	If two devices have the same reset clk, the reset-name should stay the same
 	and add "shared_" prefix.
 
+The MMIO resource is usually specified by reg. RK3399 may instead provide
+rockchip,shared-registers on its MPP VEPU2 or RKVDEC node. It is a single
+phandle to the physical rockchip,rk3399-vpu or rockchip,rk3399-vdec node,
+respectively, whose reg starts at the same address. MPP owns only the first
+0x400 bytes. Its alternative node has no reg of its own. The physical node
+must be disabled while the MPP alternative is enabled. Legacy nodes with
+their own reg remain supported.
+
 Example:
 
 DT entry:

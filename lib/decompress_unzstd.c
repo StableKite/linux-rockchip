@@ -328,6 +328,12 @@ out:
 }
 
 #ifndef UNZSTD_PREBOOT
+/* The linked decompressor entry has an explicit prior declaration. */
+STATIC int INIT unzstd(unsigned char *buf, long len,
+		       long (*fill)(void *, unsigned long),
+		       long (*flush)(void *, unsigned long),
+		       unsigned char *out_buf,
+		       long *pos, void (*error)(char *x));
 STATIC int INIT unzstd(unsigned char *buf, long len,
 		       long (*fill)(void*, unsigned long),
 		       long (*flush)(void*, unsigned long),

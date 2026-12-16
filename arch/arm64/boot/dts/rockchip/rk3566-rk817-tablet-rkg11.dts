@@ -272,6 +272,8 @@
 };
 
 &dsi0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	status = "okay";
 	rockchip,dual-channel;
 	panel@0 {
@@ -328,11 +330,7 @@
 		};
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_dsi: endpoint {
 					remote-endpoint = <&dsi_out_panel>;
 				};
@@ -661,13 +659,13 @@
 		reg = <0x3e>;
 		status = "disabled";
 
-		outp: outp@3e {
+		outp: outp {
 			regulator-name = "LCD_VSP";
 			vin-supply = <&vccsys>;
 			enable-gpios = <&gpio0 RK_PB7 GPIO_ACTIVE_HIGH>;
 		};
 
-		outn: outn@3e {
+		outn: outn {
 			regulator-name = "LCD_VSN";
 			vin-supply = <&vccsys>;
 			enable-gpios = <&gpio0 RK_PC0 GPIO_ACTIVE_HIGH>;

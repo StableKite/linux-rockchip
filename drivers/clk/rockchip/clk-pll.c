@@ -478,6 +478,7 @@ static long rockchip_pll_round_rate(struct clk_hw *hw,
 	return drate;
 }
 
+#ifdef CONFIG_ROCKCHIP_PLL_RK3066
 /*
  * Wait for the pll to reach the locked state.
  * The calling set_rate function is responsible for making sure the
@@ -496,6 +497,7 @@ static int rockchip_pll_wait_lock(struct rockchip_clk_pll *pll)
 
 	return ret;
 }
+#endif
 
 /*
  * PLL used in RK3036
@@ -799,6 +801,7 @@ static const struct clk_ops rockchip_rk3036_pll_clk_ops = {
 	.init = rockchip_rk3036_pll_init,
 };
 
+#ifdef CONFIG_ROCKCHIP_PLL_RK3066
 /*
  * PLL used in RK3066, RK3188 and RK3288
  */
@@ -1033,6 +1036,7 @@ static const struct clk_ops rockchip_rk3066_pll_clk_ops = {
 	.is_enabled = rockchip_rk3066_pll_is_enabled,
 	.init = rockchip_rk3066_pll_init,
 };
+#endif
 
 /*
  * PLL used in RK3399
@@ -1318,9 +1322,7 @@ static const struct clk_ops rockchip_rk3399_pll_clk_ops = {
 	.init = rockchip_rk3399_pll_init,
 };
 
-/**
- * PLL used in RK3588
- */
+/* PLL used in RK3588. */
 
 #define RK3588_PLLCON(i)		(i * 0x4)
 #define RK3588_PLLCON0_M_MASK		0x3ff

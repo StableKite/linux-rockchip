@@ -456,6 +456,7 @@ disable_clks:
 	return ret;
 }
 
+#ifdef CONFIG_CPU_RK3538
 static int rk3538_otp_wait_status(struct rockchip_otp *otp, u32 flag)
 {
 	u32 status = 0;
@@ -601,6 +602,7 @@ static int rk3538_otp_read(void *context, unsigned int offset, void *val,
 
 	return ret;
 }
+#endif
 
 static int rk3568_otp_read(void *context, unsigned int offset, void *val,
 			   size_t bytes)
@@ -747,6 +749,7 @@ out:
 	return ret;
 }
 
+#ifdef CONFIG_CPU_RV1126
 static int rv1126_otp_init(struct rockchip_otp *otp)
 {
 	u32 status = 0;
@@ -874,6 +877,7 @@ static int rv1126_otp_oem_write(void *context, unsigned int offset, void *val,
 
 	return ret;
 }
+#endif
 
 static int rockchip_otp_lock(struct rockchip_otp *otp)
 {
@@ -977,12 +981,14 @@ static const char * const rk3528_otp_clocks[] = {
 	"usr", "sbpi", "apb",
 };
 
+#ifdef CONFIG_CPU_RK3506
 static const struct rockchip_data rk3506_data = {
 	.size = 0x78,
 	.clocks = rk3528_otp_clocks,
 	.num_clks = ARRAY_SIZE(rk3528_otp_clocks),
 	.reg_read = rk3568_otp_read,
 };
+#endif
 
 static const struct rockchip_data rk3528_data = {
 	.size = 0x80,
@@ -991,6 +997,7 @@ static const struct rockchip_data rk3528_data = {
 	.reg_read = rk3568_otp_read,
 };
 
+#ifdef CONFIG_CPU_RK3538
 static const char * const rk3538_otp_clocks[] = {
 	"usr", "sbpi", "apb", "mask", "arb"
 };
@@ -1001,17 +1008,20 @@ static const struct rockchip_data rk3538_data = {
 	.num_clks = ARRAY_SIZE(rk3538_otp_clocks),
 	.reg_read = rk3538_otp_read,
 };
+#endif
 
 static const char * const rk3568_otp_clocks[] = {
 	"usr", "sbpi", "apb", "phy",
 };
 
+#ifdef CONFIG_CPU_RK3562
 static const struct rockchip_data rk3562_data = {
 	.size = 0x80,
 	.clocks = rk3568_otp_clocks,
 	.num_clks = ARRAY_SIZE(rk3568_otp_clocks),
 	.reg_read = rk3568_otp_read,
 };
+#endif
 
 static const struct rockchip_data rk3568_data = {
 	.size = 0x80,
@@ -1044,13 +1054,16 @@ static const struct rockchip_data rk3588_data = {
 	.reg_read = rk3588_otp_read,
 };
 
+#ifdef CONFIG_CPU_RV1106
 static const struct rockchip_data rv1106_data = {
 	.size = 0x80,
 	.clocks = rk3568_otp_clocks,
 	.num_clks = ARRAY_SIZE(rk3568_otp_clocks),
 	.reg_read = rk3568_otp_read,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const char * const rv1126_otp_clocks[] = {
 	"otp", "apb_pclk",
 };
@@ -1063,13 +1076,16 @@ static const struct rockchip_data rv1126_data = {
 	.reg_read = rv1126_otp_read,
 	.reg_write = rv1126_otp_oem_write,
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126B
 static const struct rockchip_data rv1126b_data = {
 	.size = 0x90,
 	.clocks = rk3568_otp_clocks,
 	.num_clks = ARRAY_SIZE(rk3568_otp_clocks),
 	.reg_read = rk3568_otp_read,
 };
+#endif
 
 static const struct of_device_id rockchip_otp_match[] = {
 #ifdef CONFIG_CPU_PX30

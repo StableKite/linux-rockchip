@@ -6,7 +6,9 @@
  */
 
 /dts-v1/;
+#define RK3576_EDP_SINGLE_INPUT
 #include "rk3576-recomputer-som.dtsi"
+#undef RK3576_EDP_SINGLE_INPUT
 #include "rk3576-recomputer-som-emmc.dtsi"
 #include "rk3576-recomputer-som-cam.dtsi"
 #include "rk3576-recomputer-som-cam0-i2c5-m2.dtsi"
@@ -319,12 +321,8 @@
 		status = "okay";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				usbc0_role_sw: endpoint@0 {
+			port {
+				usbc0_role_sw: endpoint {
 					remote-endpoint = <&usb_drd0_role_switch>;
 				};
 			};

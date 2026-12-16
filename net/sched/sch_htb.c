@@ -199,8 +199,13 @@ static unsigned long htb_search(struct Qdisc *sch, u32 handle)
 {
 	return (unsigned long)htb_find(handle, sch);
 }
+#define HTB_DIRECT ((struct htb_class *)-1L)
+
 /**
- * htb_classify - classify a packet into class
+ * htb_classify - classify a packet into a hierarchical token bucket class
+ * @skb: packet to classify
+ * @sch: HTB queue discipline
+ * @qerr: output status for enqueue error handling
  *
  * It returns NULL if the packet should be dropped or -1 if the packet
  * should be passed directly thru. In all other cases leaf class is returned.
@@ -211,8 +216,6 @@ static unsigned long htb_search(struct Qdisc *sch, u32 handle)
  * have no valid leaf we try to use MAJOR:default leaf. It still unsuccessful
  * then finish and return direct queue.
  */
-#define HTB_DIRECT ((struct htb_class *)-1L)
-
 static struct htb_class *htb_classify(struct sk_buff *skb, struct Qdisc *sch,
 				      int *qerr)
 {

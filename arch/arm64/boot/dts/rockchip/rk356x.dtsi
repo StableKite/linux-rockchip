@@ -767,11 +767,15 @@
 			status = "disabled";
 
 			ports {
+#ifdef RK356X_LVDS_HAS_OUTPUT_PORT
 				#address-cells = <1>;
 				#size-cells = <0>;
 
 				port@0 {
 					reg = <0>;
+#else
+				port {
+#endif
 					#address-cells = <1>;
 					#size-cells = <0>;
 
@@ -797,11 +801,15 @@
 			status = "disabled";
 
 			ports {
+#ifdef RK356X_RGB_HAS_OUTPUT_PORT
 				#address-cells = <1>;
 				#size-cells = <0>;
 
 				port@0 {
 					reg = <0>;
+#else
+				port {
+#endif
 					#address-cells = <1>;
 					#size-cells = <0>;
 
@@ -1322,7 +1330,7 @@
 		};
 	};
 
-	vpu: video-codec@fdea0400 {
+	vpu: video-codec@fdea0000 {
 		compatible = "rockchip,rk3568-vpu";
 		reg = <0x0 0xfdea0000 0x0 0x800>;
 		interrupts = <GIC_SPI 139 IRQ_TYPE_LEVEL_HIGH>;
@@ -1751,9 +1759,8 @@
 		status = "disabled";
 	};
 
-	gmac_uio1: uio@fe010000 {
+	gmac_uio1: gmac1-uio {
 		compatible = "rockchip,uio-gmac";
-		reg = <0x0 0xfe010000 0x0 0x10000>;
 		rockchip,ethernet = <&gmac1>;
 		status = "disabled";
 	};
@@ -1955,16 +1962,18 @@
 		reset-names = "apb";
 		resets = <&cru SRST_P_DSITX_0>;
 		rockchip,grf = <&grf>;
-		#address-cells = <1>;
-		#size-cells = <0>;
 		status = "disabled";
 
 		ports {
+#ifndef RK356X_DSI_INPUT_ONLY
 			#address-cells = <1>;
 			#size-cells = <0>;
 
 			dsi0_in: port@0 {
 				reg = <0>;
+#else
+			dsi0_in: port {
+#endif
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -1980,6 +1989,12 @@
 					status = "disabled";
 				};
 			};
+#ifndef RK356X_DSI_INPUT_ONLY
+			/* Board DTS or overlay connects the output. */
+			port@1 {
+				reg = <1>;
+			};
+#endif
 		};
 	};
 
@@ -1995,16 +2010,18 @@
 		reset-names = "apb";
 		resets = <&cru SRST_P_DSITX_1>;
 		rockchip,grf = <&grf>;
-		#address-cells = <1>;
-		#size-cells = <0>;
 		status = "disabled";
 
 		ports {
+#ifndef RK356X_DSI_INPUT_ONLY
 			#address-cells = <1>;
 			#size-cells = <0>;
 
 			dsi1_in: port@0 {
 				reg = <0>;
+#else
+			dsi1_in: port {
+#endif
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -2020,6 +2037,12 @@
 					status = "disabled";
 				};
 			};
+#ifndef RK356X_DSI_INPUT_ONLY
+			/* Board DTS or overlay connects the output. */
+			port@1 {
+				reg = <1>;
+			};
+#endif
 		};
 	};
 
@@ -2054,11 +2077,7 @@
 		status = "disabled";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -2111,6 +2130,11 @@
 					remote-endpoint = <&vp1_out_edp>;
 					status = "disabled";
 				};
+			};
+
+			/* Board DTS or overlay connects the output. */
+			port@1 {
+				reg = <1>;
 			};
 		};
 	};
@@ -2472,9 +2496,17 @@
 		status = "disabled";
 	};
 
+#ifdef RK356X_NAND_DIRECT_REG
 	nfc: nand-controller@fe330000 {
+#else
+	nfc: nand-controller {
+#endif
 		compatible = "rockchip,px30-nfc";
+#ifdef RK356X_NAND_DIRECT_REG
 		reg = <0x0 0xfe330000 0x0 0x4000>;
+#else
+		rockchip,shared-nand-reg = <&nandc0>;
+#endif
 		interrupts = <GIC_SPI 70 IRQ_TYPE_LEVEL_HIGH>;
 		clocks = <&cru HCLK_NANDC>, <&cru NCLK_NANDC>;
 		clock-names = "ahb", "nfc";
@@ -2589,7 +2621,7 @@
 			reg = <0x31 0x1>;
 			bits = <0 4>;
 		};
-		tsadc_trim_base_frac: tsadc-trim-base-frac@31 {
+		tsadc_trim_base_frac: tsadc-trim-base-frac@31,4 {
 			reg = <0x31 0x1>;
 			bits = <4 4>;
 		};
@@ -3432,7 +3464,7 @@
 		status = "disabled";
 	};
 
-	video_phy0: phy@fe850000 {
+	dsi_dphy0: video_phy0: phy@fe850000 {
 		compatible = "rockchip,rk3568-dsi-dphy", "rockchip,rk3568-video-phy";
 		reg = <0x0 0xfe850000  0x0 0x10000>,
 		      <0x0 0xfe060000 0x0 0x10000>;
@@ -3448,7 +3480,7 @@
 		status = "disabled";
 	};
 
-	video_phy1: phy@fe860000 {
+	dsi_dphy1: video_phy1: phy@fe860000 {
 		compatible = "rockchip,rk3568-dsi-dphy", "rockchip,rk3568-video-phy";
 		reg = <0x0 0xfe860000  0x0 0x10000>,
 		      <0x0 0xfe070000 0x0 0x10000>;
@@ -3461,30 +3493,6 @@
 		reset-names = "apb";
 		power-domains = <&power RK3568_PD_VO>;
 		#phy-cells = <0>;
-		status = "disabled";
-	};
-
-	dsi_dphy0: mipi-dphy@fe850000 {
-		compatible = "rockchip,rk3568-dsi-dphy";
-		reg = <0x0 0xfe850000 0x0 0x10000>;
-		clock-names = "ref", "pclk";
-		clocks = <&pmucru CLK_MIPIDSIPHY0_REF>, <&cru PCLK_MIPIDSIPHY0>;
-		#phy-cells = <0>;
-		power-domains = <&power RK3568_PD_VO>;
-		reset-names = "apb";
-		resets = <&cru SRST_P_MIPIDSIPHY0>;
-		status = "disabled";
-	};
-
-	dsi_dphy1: mipi-dphy@fe860000 {
-		compatible = "rockchip,rk3568-dsi-dphy";
-		reg = <0x0 0xfe860000 0x0 0x10000>;
-		clock-names = "ref", "pclk";
-		clocks = <&pmucru CLK_MIPIDSIPHY1_REF>, <&cru PCLK_MIPIDSIPHY1>;
-		#phy-cells = <0>;
-		power-domains = <&power RK3568_PD_VO>;
-		reset-names = "apb";
-		resets = <&cru SRST_P_MIPIDSIPHY1>;
 		status = "disabled";
 	};
 

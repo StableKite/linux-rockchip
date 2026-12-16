@@ -140,6 +140,9 @@ void aw_dev_soft_reset(struct aw_device *aw_dev);
 void aw_dev_hw_pwr_ctrl(struct aw_device *aw_dev, bool enable);
 int aw_dev_default_profile_check(struct aw_device *aw_dev,
 		int profile, struct aw_data_container *profile_data);
+int aw_dev_mute_ctrl(struct aw_device *aw_dev, bool enable);
+int aw_dev_pid_9b_pwr_on(struct aw_device *aw_dev,
+			struct aw_data_container *data);
 int aw_dev_default_pwr_on(struct aw_device *aw_dev,
 			struct aw_data_container *profile_data);
 int aw_dev_default_pwr_off(struct aw_device *aw_dev,

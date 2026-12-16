@@ -2265,11 +2265,11 @@ static int _mmc_resume(struct mmc_host *host)
 	 * Let's try to fallback the host->f_init
 	 * if failing to init mmc card after resume.
 	 */
-	for (i = 0; i < ARRAY_SIZE(freqs); i++) {
-		if (host->f_init < max(freqs[i], host->f_min))
+	for (i = 0; i < ARRAY_SIZE(mmc_init_freqs); i++) {
+		if (host->f_init < max(mmc_init_freqs[i], host->f_min))
 			continue;
 		else
-			host->f_init = max(freqs[i], host->f_min);
+			host->f_init = max(mmc_init_freqs[i], host->f_min);
 
 		mmc_power_up(host, host->card->ocr);
 		err = mmc_init_card(host, host->card->ocr, host->card);

@@ -37,6 +37,7 @@ SYSCALL_DEFINE1(arm64_personality, unsigned int, personality)
 }
 
 asmlinkage long sys_ni_syscall(void);
+asmlinkage long __arm64_sys_ni_syscall(const struct pt_regs *regs);
 
 asmlinkage long __arm64_sys_ni_syscall(const struct pt_regs *__unused)
 {
@@ -55,7 +56,17 @@ asmlinkage long __arm64_sys_ni_syscall(const struct pt_regs *__unused)
 #undef __SYSCALL
 #define __SYSCALL(nr, sym)	[nr] = __arm64_##sym,
 
+/*
+ * The arm64 syscall ABI has 451 slots. All defined entries are provided
+ * by asm/unistd.h; only the two unassigned ranges need the NI handler.
+ * This avoids overwriting initialized entries without a runtime branch.
+ * Revalidate the reserved ranges whenever the syscall numbering changes.
+ */
+#if __NR_syscalls != 451
+#error "Revalidate the arm64 syscall table's unassigned slots"
+#endif
 const syscall_fn_t sys_call_table[__NR_syscalls] = {
-	[0 ... __NR_syscalls - 1] = __arm64_sys_ni_syscall,
+	[244 ... 259] = __arm64_sys_ni_syscall,
+	[295 ... 423] = __arm64_sys_ni_syscall,
 #include <asm/unistd.h>
 };

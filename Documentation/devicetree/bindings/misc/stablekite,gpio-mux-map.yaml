@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/misc/stablekite,gpio-mux-map.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+title: StableKite optional GPIO pin-mux conflict catalog (metadata only)
+maintainers:
+  - Anton <irobolightning@gmail.com>
+description: |
+  This board-specific metadata lists which GPIO pads are shared by alternate
+  interface functions. It never claims a pin, changes a pinctrl state, or
+  binds/unbinds a peripheral. Userspace reads the catalog from /proc/device-tree.
+  stablekite,gpio-lines is metadata: each <&gpioN offset flags> is checked
+  against aliases/gpioN; it is NOT an instruction to request the GPIO.
+properties:
+  compatible:
+    const: stablekite,gpio-mux-map-v1
+  stablekite,board-id:
+    description: Stable board identifier for selecting the matching catalog.
+    $ref: /schemas/types.yaml#/definitions/string
+    enum: [opi5, opi5b, opi5pro, opi5plus, opi5max, opi5ultra]
+  stablekite,board-model:
+    description: Exact model string from the root devicetree node.
+    $ref: /schemas/types.yaml#/definitions/string
+  stablekite,board-compatible:
+    description: Board-specific compatible string from the root devicetree node.
+    $ref: /schemas/types.yaml#/definitions/string
+  stablekite,source-commit:
+    description: Git commit used to derive the GPIO conflict catalog.
+    $ref: /schemas/types.yaml#/definitions/string
+    pattern: '^[0-9a-f]{40}$'
+patternProperties:
+  '^profile-[a-z0-9-]+$':
+    type: object
+    additionalProperties: false
+    properties:
+      stablekite,mode:
+        description: GPIO or peripheral function described by the profile.
+        $ref: /schemas/types.yaml#/definitions/string
+        enum: [gpio, uart, spi, i2c, pwm]
+      stablekite,policy:
+        description: Admission policy for requests to use the profile.
+        $ref: /schemas/types.yaml#/definitions/string
+        enum: [protected, blocked, boot-only, gpio-review, gpio-hot]
+      stablekite,pins:
+        $ref: /schemas/types.yaml#/definitions/uint32-array
+        minItems: 2
+        maxItems: 16
+        description: Consecutive (gpio-bank 0..4, line-offset 0..31) pairs.
+      stablekite,gpio-lines:
+        $ref: /schemas/types.yaml#/definitions/phandle-array
+        minItems: 1
+        maxItems: 8
+        description: |
+          Metadata-only array of GPIO specifiers; MUST match stablekite,pins.
+          It neither owns nor alters pin state.
+      stablekite,mux-group:
+        $ref: /schemas/types.yaml#/definitions/string
+        description: Optional same-hardware-interface exclusive group (e.g. spi0).
+    required:
+      - stablekite,mode
+      - stablekite,policy
+      - stablekite,pins
+      - stablekite,gpio-lines
+    allOf:
+      - if:
+          properties:
+            stablekite,mode:
+              const: gpio
+        then:
+          not:
+            required: ['stablekite,mux-group']
+        else:
+          required: ['stablekite,mux-group']
+required:
+  - compatible
+  - stablekite,board-id
+  - stablekite,board-model
+  - stablekite,board-compatible
+  - stablekite,source-commit
+additionalProperties: false
+...

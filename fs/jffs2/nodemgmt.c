@@ -49,12 +49,16 @@ static int jffs2_rp_can_write(struct jffs2_sb_info *c)
 	return 0;
 }
 
+static int jffs2_do_reserve_space(struct jffs2_sb_info *c,  uint32_t minsize,
+				  uint32_t *len, uint32_t sumsize);
+
 /**
  *	jffs2_reserve_space - request physical space to write nodes to flash
  *	@c: superblock info
  *	@minsize: Minimum acceptable size of allocation
  *	@len: Returned value of allocation length
  *	@prio: Allocation type - ALLOC_{NORMAL,DELETION}
+ *	@sumsize: Space needed for the summary information
  *
  *	Requests a block of physical space on the flash. Returns zero for success
  *	and puts 'len' into the appropriate place, or returns -ENOSPC or other 
@@ -67,9 +71,6 @@ static int jffs2_rp_can_write(struct jffs2_sb_info *c)
  *	jffs2_reserve_space() may trigger garbage collection in order to make room
  *	for the requested allocation.
  */
-
-static int jffs2_do_reserve_space(struct jffs2_sb_info *c,  uint32_t minsize,
-				  uint32_t *len, uint32_t sumsize);
 
 int jffs2_reserve_space(struct jffs2_sb_info *c, uint32_t minsize,
 			uint32_t *len, int prio, uint32_t sumsize)
@@ -488,8 +489,9 @@ static int jffs2_do_reserve_space(struct jffs2_sb_info *c, uint32_t minsize,
 /**
  *	jffs2_add_physical_node_ref - add a physical node reference to the list
  *	@c: superblock info
- *	@new: new node reference to add
+ *	@ofs: Flash offset of the new node reference
  *	@len: length of this physical node
+ *	@ic: Inode cache associated with the new reference
  *
  *	Should only be used to report nodes for which space has been allocated
  *	by jffs2_reserve_space.

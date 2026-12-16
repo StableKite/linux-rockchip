@@ -199,7 +199,7 @@ static struct btrfs_block_group *find_next_block_group(
 }
 
 /**
- * Wrap find_next_block_group()
+ * peek_discard_list - select and prepare the next block group for discard
  *
  * @discard_ctl:   discard control
  * @discard_state: the discard_state of the block_group after state management

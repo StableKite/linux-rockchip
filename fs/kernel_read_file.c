@@ -8,19 +8,16 @@
 /**
  * kernel_read_file() - read file contents into a kernel buffer
  *
- * @file	file to read from
- * @offset	where to start reading from (see below).
- * @buf		pointer to a "void *" buffer for reading into (if
- *		*@buf is NULL, a buffer will be allocated, and
- *		@buf_size will be ignored)
- * @buf_size	size of buf, if already allocated. If @buf not
- *		allocated, this is the largest size to allocate.
- * @file_size	if non-NULL, the full size of @file will be
- *		written here.
- * @id		the kernel_read_file_id identifying the type of
+ * @file: file to read from
+ * @offset: where to start reading
+ * @buf: address of the buffer pointer. If it holds NULL, this function
+ *	allocates a buffer sized to the file.
+ * @buf_size: maximum number of bytes to read into the buffer
+ * @file_size: if non-NULL, receives the full file size
+ * @id: the kernel_read_file_id identifying the type of
  *		file contents being read (for LSMs to examine)
  *
- * @offset must be 0 unless both @buf and @file_size are non-NULL
+ * @offset must be 0 unless both *@buf and @file_size are non-NULL
  * (i.e. the caller must be expecting to read partial file contents
  * via an already-allocated @buf, in at most @buf_size chunks, and
  * will be able to determine when the entire file was read by

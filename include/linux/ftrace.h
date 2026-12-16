@@ -1043,6 +1043,8 @@ struct ftrace_ret_stack {
  * Defined in entry_32/64.S
  */
 extern void return_to_handler(void);
+unsigned long ftrace_return_to_handler(unsigned long frame_pointer);
+void ftrace_graph_sleep_time_control(bool enable);
 
 extern int
 function_graph_enter(unsigned long ret, unsigned long func,

@@ -77,6 +77,10 @@ struct wifi_platform_data {
  */
 
 typedef void (*dhd_pcie_event_cb_t) (struct pci_dev *pdev);
+char *dhd_get_device_dt_name(void);
+int dhd_wlan_init_plat_data(wifi_adapter_info_t *adapter);
+void dhd_wlan_deinit_plat_data(wifi_adapter_info_t *adapter);
+
 extern int dhd_plat_pcie_register_event(void *plat_info,
 		struct pci_dev *pdev, dhd_pcie_event_cb_t pfn);
 extern void dhd_plat_pcie_deregister_event(void *plat_info);

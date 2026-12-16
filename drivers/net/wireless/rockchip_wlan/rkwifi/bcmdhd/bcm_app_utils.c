@@ -1124,12 +1124,11 @@ wl_copy_macstat_ver11(uint32 *dst, uint32 *src)
 }
 
 /**
- * Translate non-xtlv 'wl counters' IOVar buffer received by old driver/FW to xtlv format.
- * Parameters:
- *	cntbuf: pointer to non-xtlv 'wl counters' IOVar buffer received by old driver/FW.
- *		Newly translated xtlv format is written to this pointer.
- *	buflen: length of the "cntbuf" without any padding.
- *	corerev: chip core revision of the driver/FW.
+ * wl_cntbuf_to_xtlv_format - translate legacy wireless counters to XTLV.
+ * @ctx: driver context used for buffer allocation.
+ * @cntbuf: counters buffer replaced with the XTLV representation.
+ * @buflen: counters buffer length without padding.
+ * @corerev: chip core revision reported by the driver or firmware.
  */
 int
 wl_cntbuf_to_xtlv_format(void *ctx, void *cntbuf, int buflen, uint32 corerev)

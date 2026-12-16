@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note
 /*
  *
- * (C) COPYRIGHT 2018-2025 ARM Limited. All rights reserved.
+ * (C) COPYRIGHT 2018-2024 ARM Limited. All rights reserved.
  *
  * This program is free software and is provided to you under the terms of the
  * GNU General Public License version 2 as published by the Free Software
@@ -1196,20 +1196,13 @@ static void scheduler_wakeup(struct kbase_device *kbdev, bool kick)
 		scheduler_enable_tick_timer_nolock(kbdev);
 }
 
-static int scheduler_suspend(struct kbase_device *kbdev)
+static void scheduler_suspend(struct kbase_device *kbdev)
 {
 	struct kbase_csf_scheduler *const scheduler = &kbdev->csf.scheduler;
 
 	lockdep_assert_held(&scheduler->lock);
 
 	if (!WARN_ON(scheduler->state == SCHED_SUSPENDED)) {
-#if KBASE_PM_RUNTIME
-		int ret;
-
-		ret = kbase_csf_firmware_soi_disable_on_scheduler_suspend(kbdev);
-		if (ret)
-			return ret;
-#endif /* KBASE_PM_RUNTIME */
 		dev_dbg(kbdev->dev, "Suspending the Scheduler");
 		scheduler_pm_idle(kbdev);
 		scheduler->state = SCHED_SUSPENDED;
@@ -1218,8 +1211,6 @@ static int scheduler_suspend(struct kbase_device *kbdev)
 #endif
 		KBASE_KTRACE_ADD(kbdev, SCHED_SUSPENDED, NULL, scheduler->state);
 	}
-
-	return 0;
 }
 
 /**
@@ -1471,7 +1462,7 @@ static int sched_halt_stream(struct kbase_queue *queue)
 	long remaining;
 	int slot;
 	int err = 0;
-	const u32 group_schedule_timeout = kbdev->csf.csg_suspend_timeout_ms;
+	const u32 group_schedule_timeout = kbase_get_timeout_ms(kbdev, CSF_CSG_SUSPEND_TIMEOUT);
 	const u32 fw_timeout_ms = kbase_get_timeout_ms(kbdev, CSF_FIRMWARE_TIMEOUT);
 
 	if (WARN_ON(!group))
@@ -2374,6 +2365,11 @@ static void cancel_tick_work(struct kbase_csf_scheduler *const scheduler)
 static void cancel_tock_work(struct kbase_csf_scheduler *const scheduler)
 {
 	atomic_set(&scheduler->pending_tock_work, false);
+}
+
+static void cancel_gpu_idle_work(struct kbase_csf_scheduler *const scheduler)
+{
+	atomic_set(&scheduler->pending_gpu_idle_work, false);
 }
 
 static void remove_group_from_runnable(struct kbase_csf_scheduler *const scheduler,
@@ -3560,7 +3556,8 @@ static void program_suspending_csg_slots(struct kbase_device *kbdev)
 
 	while (!bitmap_empty(slot_mask, MAX_SUPPORTED_CSGS)) {
 		DECLARE_BITMAP(changed, MAX_SUPPORTED_CSGS);
-		long remaining = kbase_csf_timeout_in_jiffies(kbdev->csf.csg_suspend_timeout_ms);
+		long remaining = kbase_csf_timeout_in_jiffies(
+			kbase_get_timeout_ms(kbdev, CSF_CSG_SUSPEND_TIMEOUT));
 
 		bitmap_copy(changed, slot_mask, MAX_SUPPORTED_CSGS);
 
@@ -4104,7 +4101,7 @@ static void scheduler_group_check_protm_enter(struct kbase_device *const kbdev,
 	 * entry to protected mode happens with a memory region being locked and
 	 * the same region is then accessed by the GPU in protected mode.
 	 */
-	down_write(&kbdev->csf.mmu_sync_sem);
+	down_write(&kbdev->csf.pmode_sync_sem);
 	spin_lock_irqsave(&scheduler->interrupt_lock, flags);
 
 	/* Check if the previous transition to enter & exit the protected
@@ -4170,7 +4167,7 @@ static void scheduler_group_check_protm_enter(struct kbase_device *const kbdev,
 				spin_unlock_irqrestore(&scheduler->interrupt_lock, flags);
 
 				err = kbase_csf_wait_protected_mode_enter(kbdev);
-				up_write(&kbdev->csf.mmu_sync_sem);
+				up_write(&kbdev->csf.pmode_sync_sem);
 
 				if (err)
 					schedule_actions_trigger_df(
@@ -4185,7 +4182,7 @@ static void scheduler_group_check_protm_enter(struct kbase_device *const kbdev,
 	}
 
 	spin_unlock_irqrestore(&scheduler->interrupt_lock, flags);
-	up_write(&kbdev->csf.mmu_sync_sem);
+	up_write(&kbdev->csf.pmode_sync_sem);
 }
 
 /**
@@ -4226,6 +4223,8 @@ static void scheduler_apply(struct kbase_device *kbdev)
 	struct kbase_csf_scheduler *scheduler = &kbdev->csf.scheduler;
 	const u32 total_csg_slots = kbdev->csf.global_iface.group_num;
 	const u32 available_csg_slots = scheduler->num_csg_slots_for_tick;
+	u32 suspend_cnt = 0;
+	u32 remain_cnt = 0;
 	u32 resident_cnt = 0;
 	struct kbase_queue_group *group;
 	u32 i;
@@ -4240,7 +4239,9 @@ static void scheduler_apply(struct kbase_device *kbdev)
 			resident_cnt++;
 			if (group->prepared_seq_num >= available_csg_slots) {
 				suspend_queue_group(group);
-			}
+				suspend_cnt++;
+			} else
+				remain_cnt++;
 		}
 	}
 
@@ -4946,13 +4947,9 @@ static bool scheduler_suspend_on_idle(struct kbase_device *kbdev)
 	}
 
 	dev_dbg(kbdev->dev, "Scheduler to be suspended on GPU becoming idle");
-	ret = scheduler_suspend(kbdev);
-	if (!ret) {
-		cancel_tick_work(scheduler);
-		return true;
-	}
-
-	return false;
+	scheduler_suspend(kbdev);
+	cancel_tick_work(scheduler);
+	return true;
 }
 
 static void gpu_idle_worker(struct kbase_device *kbdev)
@@ -5196,7 +5193,8 @@ static int wait_csg_slots_suspend(struct kbase_device *kbdev, unsigned long *slo
 	bitmap_copy(slot_mask_local, slot_mask, MAX_SUPPORTED_CSGS);
 
 	while (!bitmap_empty(slot_mask_local, MAX_SUPPORTED_CSGS)) {
-		long remaining = kbase_csf_timeout_in_jiffies(kbdev->csf.csg_suspend_timeout_ms);
+		long remaining = kbase_csf_timeout_in_jiffies(
+			kbase_get_timeout_ms(kbdev, CSF_CSG_SUSPEND_TIMEOUT));
 		DECLARE_BITMAP(changed, MAX_SUPPORTED_CSGS);
 
 		bitmap_copy(changed, slot_mask_local, MAX_SUPPORTED_CSGS);
@@ -5345,6 +5343,20 @@ static void evict_lru_or_blocked_csg(struct kbase_device *kbdev)
 	}
 }
 
+static void scheduler_enable_gpu_idle_timer(struct kbase_device *kbdev)
+{
+	struct kbase_csf_scheduler *scheduler = &kbdev->csf.scheduler;
+	unsigned long flags;
+
+	lockdep_assert_held(&scheduler->lock);
+
+	if (!kbdev->csf.gpu_idle_timer_enabled) {
+		spin_lock_irqsave(&scheduler->interrupt_lock, flags);
+		kbase_csf_firmware_enable_gpu_idle_timer(kbdev);
+		spin_unlock_irqrestore(&scheduler->interrupt_lock, flags);
+	}
+}
+
 static void schedule_actions(struct kbase_device *kbdev, bool is_tick)
 {
 	struct kbase_csf_scheduler *scheduler = &kbdev->csf.scheduler;
@@ -5387,6 +5399,7 @@ static void schedule_actions(struct kbase_device *kbdev, bool is_tick)
 		 * in particular, no alterations to on-slot CSGs.
 		 */
 		if (keep_lru_on_slots(kbdev)) {
+			scheduler_enable_gpu_idle_timer(kbdev);
 			return;
 		}
 	}
@@ -5459,6 +5472,7 @@ redo_local_tock:
 
 		wait_csg_slots_start(kbdev);
 		wait_csg_slots_finish_prio_update(kbdev);
+		scheduler_enable_gpu_idle_timer(kbdev);
 
 		if (new_protm_top_grp) {
 			scheduler_group_check_protm_enter(kbdev, scheduler->top_grp);
@@ -5805,10 +5819,7 @@ static void scheduler_inner_reset(struct kbase_device *kbdev)
 	/* Cancel any potential queued delayed work(s) */
 	cancel_tick_work(scheduler);
 	cancel_tock_work(scheduler);
-	/* gpu_idle_worker() might already be running at this point, which
-	 * could decrement the pending_gpu_idle_worker counter to below 0.
-	 * It'd be safer to let it run if one has already been scheduled.
-	 */
+	cancel_gpu_idle_work(scheduler);
 	cancel_delayed_work_sync(&scheduler->ping_work);
 
 	mutex_lock(&scheduler->lock);
@@ -5826,21 +5837,10 @@ static void scheduler_inner_reset(struct kbase_device *kbdev)
 	scheduler->top_kctx = NULL;
 	scheduler->top_grp = NULL;
 
-	atomic_set(&scheduler->gpu_idle_timer_enabled, false);
-
 	KBASE_KTRACE_ADD_CSF_GRP(kbdev, SCHEDULER_TOP_GRP, scheduler->top_grp,
 				 scheduler->num_active_address_spaces |
 					 (((u64)scheduler->total_runnable_grps) << 32));
 
-#ifdef KBASE_PM_RUNTIME
-	if (scheduler->state == SCHED_SLEEPING) {
-#if IS_ENABLED(CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD)
-		hrtimer_cancel(&scheduler->gpu_metrics_timer);
-#endif
-		scheduler->state = SCHED_SUSPENDED;
-		KBASE_KTRACE_ADD(kbdev, SCHED_SUSPENDED, NULL, scheduler->state);
-	}
-#endif
 	mutex_unlock(&scheduler->lock);
 }
 
@@ -5946,7 +5946,6 @@ static void firmware_aliveness_monitor(struct work_struct *work)
 
 	if (kbase_csf_scheduler_wait_mcu_active(kbdev)) {
 		dev_err(kbdev->dev, "Wait for MCU power on failed at fw aliveness monitor");
-		kbase_pm_context_idle(kbdev);
 		goto exit;
 	}
 
@@ -6378,12 +6377,7 @@ static bool check_sync_update_for_idle_groups_protm(struct kbase_device *kbdev)
  */
 static void wait_for_mcu_sleep_before_sync_update_check(struct kbase_device *kbdev)
 {
-	/* Handling of sleep request should be relatively quick as GPU
-	 * expected to be idle but CSG(s) could become active by the time
-	 * FW starts handling the sleep request. So CSG suspend timeout is
-	 * a more appropriate choice here for the timeout value.
-	 */
-	long timeout = kbase_csf_timeout_in_jiffies(kbdev->csf.csg_suspend_timeout_ms);
+	long timeout = kbase_csf_timeout_in_jiffies(kbase_get_timeout_ms(kbdev, CSF_PM_TIMEOUT));
 	bool can_wait_for_mcu_sleep;
 	unsigned long flags;
 
@@ -6407,8 +6401,7 @@ static void wait_for_mcu_sleep_before_sync_update_check(struct kbase_device *kbd
 
 	/* Wait until MCU enters sleep state or there is a pending GPU reset */
 	if (!wait_event_timeout(kbdev->pm.backend.gpu_in_desired_state_wait,
-				kbase_csf_firmware_mcu_halted(kbdev) ||
-					kbdev->pm.backend.exit_gpu_sleep_mode ||
+				kbdev->pm.backend.mcu_state == KBASE_MCU_IN_SLEEP ||
 					!kbase_reset_gpu_is_not_pending(kbdev),
 				timeout))
 		dev_warn(kbdev->dev, "Wait for MCU sleep timed out");
@@ -6733,12 +6726,6 @@ static int kbase_csf_scheduler_kthread(void *data)
 		while (atomic_read(&scheduler->pending_gpu_idle_work) > 0)
 			gpu_idle_worker(kbdev);
 
-		/* Update GLB_IDLE timer/FW Sleep-on-Idle config (which might
-		 * have been disabled during FW boot et. al.).
-		 */
-		kbase_csf_firmware_soi_update(kbdev);
-		kbase_csf_firmware_glb_idle_timer_update(kbdev);
-
 		dev_dbg(kbdev->dev, "Waking up for event after a scheduling iteration.");
 		wake_up_all(&kbdev->csf.event_wait);
 	}
@@ -6798,8 +6785,6 @@ int kbase_csf_scheduler_init(struct kbase_device *kbdev)
 	hrtimer_init(&scheduler->gpu_metrics_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL_SOFT);
 	scheduler->gpu_metrics_timer.function = gpu_metrics_timer_callback;
 #endif /* CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD */
-
-	atomic_set(&scheduler->gpu_idle_timer_enabled, false);
 
 	return kbase_csf_mcu_shared_regs_data_init(kbdev);
 }
@@ -7003,9 +6988,8 @@ int kbase_csf_scheduler_pm_suspend_no_lock(struct kbase_device *kbdev)
 			goto exit;
 		} else {
 			dev_dbg(kbdev->dev, "Scheduler PM suspend");
-			result = scheduler_suspend(kbdev);
-			if (!result)
-				cancel_tick_work(scheduler);
+			scheduler_suspend(kbdev);
+			cancel_tick_work(scheduler);
 		}
 	}
 

@@ -880,10 +880,9 @@ static int spi_nor_write_16bit_sr_and_check(struct spi_nor *nor, u8 sr1)
 }
 
 /**
- * spi_nor_write_cr() - Write the Configure Register.
+ * spi_nor_write_8bit_cr() - Write the 8-bit Configuration Register.
  * @nor:	pointer to 'struct spi_nor'.
- * @sr:		pointer to DMA-able buffer to write to the Status Register.
- * @len:	number of bytes to write to the Status Register.
+ * @cr:		value to write to the Configuration Register.
  *
  * Return: 0 on success, -errno otherwise.
  */

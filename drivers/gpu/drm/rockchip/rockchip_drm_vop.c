@@ -14,6 +14,7 @@
 #include <linux/mfd/syscon.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/of_address.h>
 #include <linux/of_device.h>
 #include <linux/overflow.h>
 #include <linux/platform_device.h>
@@ -21,6 +22,7 @@
 #include <linux/pm_runtime.h>
 #include <linux/regmap.h>
 #include <linux/reset.h>
+#include <linux/sizes.h>
 #include <linux/sort.h>
 
 #include <drm/drm.h>
@@ -319,6 +321,7 @@ struct vop {
 
 	uint32_t *regsbak;
 	struct resource *res;
+	struct resource ebc_res;
 	void __iomem *regs;
 	struct regmap *grf;
 	struct regmap *vo0_grf;
@@ -5984,6 +5987,43 @@ static int vop_win_init(struct vop *vop)
 	return 0;
 }
 
+static int rk3576_vopl_ebc_resource(struct device *dev, struct resource *res)
+{
+	struct device_node *node = dev->of_node, *ebc;
+	const char *status;
+	int ret;
+
+	if (!of_device_is_compatible(node, "rockchip,rk3576-vop-lit") ||
+	    of_property_present(node, "reg") ||
+	    of_property_count_u32_elems(node, "rockchip,ebc-controller") != 1)
+		return -EINVAL;
+
+	ebc = of_parse_phandle(node, "rockchip,ebc-controller", 0);
+	if (!ebc)
+		return -ENODEV;
+
+	if (!of_device_is_compatible(ebc, "rockchip,rk3576-ebc-tcon")) {
+		ret = -EINVAL;
+	} else if (of_property_read_string(ebc, "status", &status) ||
+		   strcmp(status, "disabled")) {
+		ret = -EBUSY;
+	} else {
+		ret = of_address_to_resource(ebc, 0, res);
+	}
+	of_node_put(ebc);
+	if (ret)
+		return ret;
+
+	if (resource_type(res) != IORESOURCE_MEM || res->start != 0x27900000 ||
+	    res->end != 0x27904fff)
+		return -EINVAL;
+
+	/* VOP-Lite accesses only the first 512 bytes of the shared bank. */
+	res->end = res->start + SZ_512 - 1;
+	res->name = NULL;
+	return 0;
+}
+
 static int vop_bind(struct device *dev, struct device *master, void *data)
 {
 	struct platform_device *pdev = to_platform_device(dev);
@@ -6028,10 +6068,17 @@ static int vop_bind(struct device *dev, struct device *master, void *data)
 	if (ret)
 		return ret;
 
-	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "regs");
-	if (!res) {
-		dev_warn(vop->dev, "failed to get vop register byname\n");
-		res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+	if (of_property_present(dev->of_node, "rockchip,ebc-controller")) {
+		res = &vop->ebc_res;
+		ret = rk3576_vopl_ebc_resource(dev, res);
+		if (ret)
+			return dev_err_probe(dev, ret, "failed to get shared EBC registers\n");
+	} else {
+		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "regs");
+		if (!res) {
+			dev_warn(vop->dev, "failed to get vop register byname\n");
+			res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+		}
 	}
 	vop->res = res;
 	vop->regs = devm_ioremap_resource(dev, res);
@@ -6130,6 +6177,7 @@ static int vop_bind(struct device *dev, struct device *master, void *data)
 			vop->mcu_timing.mcu_rw_pend = val;
 		if (!of_property_read_u32(mcu, "mcu-hold-mode", &val))
 			vop->mcu_timing.mcu_hold_mode = val;
+		of_node_put(mcu);
 	}
 
 	mcu = of_get_child_by_name(dev->of_node, "mcu-bypass-timing");
@@ -6151,6 +6199,7 @@ static int vop_bind(struct device *dev, struct device *master, void *data)
 			vop->mcu_bypass_timing.mcu_rw_pend = val;
 		if (!of_property_read_u32(mcu, "mcu-hold-mode", &val))
 			vop->mcu_bypass_timing.mcu_hold_mode = val;
+		of_node_put(mcu);
 	}
 
 	dual_channel_swap = of_property_read_bool(dev->of_node,

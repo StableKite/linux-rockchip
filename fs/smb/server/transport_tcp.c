@@ -411,6 +411,7 @@ static int ksmbd_tcp_readv(struct tcp_transport *t, struct kvec *iov_orig,
  * @t:		TCP transport instance
  * @buf:	buffer to store read data from socket
  * @to_read:	number of bytes to read from socket
+ * @max_retries: Maximum number of receive retries
  *
  * Return:	on success return number of bytes read from socket,
  *		otherwise return error number
@@ -462,6 +463,7 @@ static void tcp_destroy_socket(struct socket *ksmbd_socket)
 
 /**
  * create_socket - create socket for ksmbd/0
+ * @iface: Network interface on which to listen
  *
  * Return:	0 on success, error number otherwise
  */

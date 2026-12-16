@@ -90,7 +90,6 @@ enum TS_SEND_CFG_REPLY {
 #define IRQ_HEAD_LEN_YS			8
 #define IRQ_HEAD_LEN_NOR		2
 
-int goodix_ts_core_init(void);
 #ifdef CONFIG_OF
 /**
  * goodix_parse_dt_resolution - parse resolution from dt
@@ -101,22 +100,14 @@ int goodix_ts_core_init(void);
 static int goodix_parse_dt_resolution(struct device_node *node,
 		struct goodix_ts_board_data *board_data)
 {
-	int r, err;
-
-	r = of_property_read_u32(node, "goodix,panel-max-x",
+	of_property_read_u32(node, "goodix,panel-max-x",
 				 &board_data->panel_max_x);
-	if (r)
-		err = -ENOENT;
 
-	r = of_property_read_u32(node, "goodix,panel-max-y",
+	of_property_read_u32(node, "goodix,panel-max-y",
 				 &board_data->panel_max_y);
-	if (r)
-		err = -ENOENT;
 
-	r = of_property_read_u32(node, "goodix,panel-max-w",
+	of_property_read_u32(node, "goodix,panel-max-w",
 				 &board_data->panel_max_w);
-	if (r)
-		err = -ENOENT;
 
 	board_data->swap_axis = of_property_read_bool(node,
 					"goodix,swap-axis");
@@ -128,7 +119,7 @@ static int goodix_parse_dt_resolution(struct device_node *node,
 
 /**
  * goodix_parse_dt - parse board data from dt
- * @dev: pointer to device
+ * @node: touchscreen Device Tree node
  * @board_data: pointer to board data structure
  * return: 0 - no error, <0 error
  */
@@ -243,7 +234,7 @@ static int goodix_parse_dt(struct device_node *node,
 }
 #endif
 
-int goodix_i2c_test(struct goodix_ts_device *dev)
+static int goodix_i2c_test(struct goodix_ts_device *dev)
 {
 #define TEST_ADDR  0x4100
 #define TEST_LEN   1
@@ -297,12 +288,12 @@ static int goodix_ts_dev_confirm(struct goodix_ts_device *ts_dev)
 /**
  * goodix_i2c_read_trans - read device register through i2c bus
  * @dev: pointer to device data
- * @addr: register address
+ * @reg: register address
  * @data: read buffer
  * @len: bytes to read
  * return: 0 - read ok, < 0 - i2c transter error
  */
-int goodix_i2c_read_trans(struct goodix_ts_device *dev, unsigned int reg,
+static int goodix_i2c_read_trans(struct goodix_ts_device *dev, unsigned int reg,
 	unsigned char *data, unsigned int len)
 {
 	struct i2c_client *client = to_i2c_client(dev->dev);
@@ -371,12 +362,12 @@ read_exit:
 /**
  * goodix_i2c_write_trans - write device register through i2c bus
  * @dev: pointer to device data
- * @addr: register address
+ * @reg: register address
  * @data: write buffer
  * @len: bytes to write
  * return: 0 - write ok; < 0 - i2c transter error.
  */
-int goodix_i2c_write_trans(struct goodix_ts_device *dev, unsigned int reg,
+static int goodix_i2c_write_trans(struct goodix_ts_device *dev, unsigned int reg,
 		unsigned char *data, unsigned int len)
 {
 	struct i2c_client *client = to_i2c_client(dev->dev);
@@ -520,12 +511,12 @@ exit:
 /**
  * goodix_i2c_write - write device register through i2c bus
  * @dev: pointer to device data
- * @addr: register address
+ * @reg: register address
  * @data: write buffer
  * @len: bytes to write
  * return: 0 - write ok; < 0 - i2c transter error.
  */
-int goodix_i2c_write(struct goodix_ts_device *dev, unsigned int reg,
+static int goodix_i2c_write(struct goodix_ts_device *dev, unsigned int reg,
 		unsigned char *data, unsigned int len)
 {
 	int r = -EINVAL;
@@ -546,12 +537,12 @@ exit:
 /**
  * goodix_i2c_read - read device register through i2c bus
  * @dev: pointer to device data
- * @addr: register address
+ * @reg: register address
  * @data: read buffer
  * @len: bytes to read
  * return: 0 - read ok, < 0 - i2c transter error
  */
-int goodix_i2c_read(struct goodix_ts_device *dev, unsigned int reg,
+static int goodix_i2c_read(struct goodix_ts_device *dev, unsigned int reg,
 	unsigned char *data, unsigned int len)
 {
 	int r = -EINVAL;
@@ -573,7 +564,7 @@ exit:
  * goodix_i2c_write_trans_once
  * write device register through i2c bus, no retry
  * @dev: pointer to device data
- * @addr: register address
+ * @reg: register address
  * @data: write buffer
  * @len: bytes to write
  * return: 0 - write ok; < 0 - i2c transter error.
@@ -663,7 +654,7 @@ static void goodix_cmd_init(struct goodix_ts_device *dev,
  * @cmd: pointer to command struct which cotain command data
  * Returns 0 - succeed,<0 - failed
  */
-int goodix_send_command(struct goodix_ts_device *dev,
+static int goodix_send_command(struct goodix_ts_device *dev,
 		struct goodix_ts_cmd *cmd)
 {
 	int ret;
@@ -1265,7 +1256,7 @@ exit:
  * @dev: pointer to touch device
  * Returns 0 - succeed,<0 - failed
  */
-int goodix_hw_reset(struct goodix_ts_device *dev)
+static int goodix_hw_reset(struct goodix_ts_device *dev)
 {
 	u8 data[2] = {0x00};
 	int r = 0;
@@ -1293,7 +1284,6 @@ int goodix_hw_reset(struct goodix_ts_device *dev)
  * goodix_request_handler - handle firmware request
  *
  * @dev: pointer to touch device
- * @request_data: requset information
  * Returns 0 - succeed,<0 - failed
  */
 static int goodix_request_handler(struct goodix_ts_device *dev)

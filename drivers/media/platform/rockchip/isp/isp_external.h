@@ -42,8 +42,10 @@
 
 #define rkisp_cond_poll_timeout(cond, sleep_us, timeout_us) \
 ({ \
-	int __val; \
-	read_poll_timeout((int), __val, cond, sleep_us, timeout_us, false, 0); \
+	int __val, __rkisp_poll_ret; \
+	__rkisp_poll_ret = read_poll_timeout((int), __val, cond, sleep_us, timeout_us, false, 0); \
+	(void)__val; \
+	__rkisp_poll_ret; \
 })
 
 struct rkisp_vicap_input {

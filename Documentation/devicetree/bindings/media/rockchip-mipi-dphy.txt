@@ -15,10 +15,15 @@ Required properties:
 
 MIPI RX0 D-PHY use registers in "general register files", it
 should be a child of the GRF.
-MIPI TX1RX1 D-PHY have its own registers, it must have a reg property.
+MIPI TX1RX1 D-PHY uses the DSI1 register bank. Provide either reg or
+rockchip,dsi-controller on RK3399, but not both.
 
 Optional properties:
 - reg: offset and length of the register set for the device.
+- rockchip,dsi-controller: on RK3399 TX1RX1, a single phandle to the
+		physical rockchip,rk3399-mipi-dsi node, whose first register
+		range is the shared 32 KiB bank at 0xff968000. The DSI node must
+		be disabled when the TX1RX1 receiver is enabled.
 - rockchip,grf: MIPI TX1RX1 D-PHY not only has its own register but also
 		the GRF, so it is only necessary for MIPI TX1RX1 D-PHY.
 

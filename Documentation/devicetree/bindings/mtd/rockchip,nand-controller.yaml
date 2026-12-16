@@ -8,6 +8,15 @@ title: Rockchip SoCs NAND FLASH Controller (NFC)
 
 allOf:
   - $ref: "nand-controller.yaml#"
+  - if:
+      required: ["rockchip,shared-nand-reg"]
+    then:
+      properties:
+        compatible:
+          contains:
+            enum:
+              - rockchip,px30-nfc
+              - rockchip,rk3308-nfc
 
 maintainers:
   - Heiko Stuebner <heiko@sntech.de>
@@ -27,6 +36,12 @@ properties:
 
   reg:
     maxItems: 1
+
+  rockchip,shared-nand-reg:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: |
+      References the disabled vendor NAND controller node sharing this
+      controller's register aperture in the alternate raw NAND profile.
 
   interrupts:
     maxItems: 1
@@ -116,10 +131,13 @@ patternProperties:
 
 required:
   - compatible
-  - reg
   - interrupts
   - clocks
   - clock-names
+
+oneOf:
+  - required: [reg]
+  - required: ["rockchip,shared-nand-reg"]
 
 unevaluatedProperties: false
 

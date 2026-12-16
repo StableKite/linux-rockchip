@@ -7,7 +7,9 @@
 /dts-v1/;
 
 #include <dt-bindings/display/media-bus-format.h>
+#define ROCKCHIP_RGB_HAS_OUTPUT_PORT
 #include "rk3588s-evb3-lp4x.dtsi"
+#undef ROCKCHIP_RGB_HAS_OUTPUT_PORT
 #include "rk3588-android.dtsi"
 
 / {
@@ -52,11 +54,7 @@
 	ports {
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			rgb_out_rk630_tve: endpoint@0 {
-				reg = <0>;
+			rgb_out_rk630_tve: endpoint {
 				remote-endpoint = <&rk630_tve_in_rgb>;
 			};
 		};

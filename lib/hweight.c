@@ -4,8 +4,8 @@
 #include <asm/types.h>
 
 /**
- * hweightN - returns the hamming weight of a N-bit word
- * @x: the word to weigh
+ * __sw_hweight32 - count set bits in a 32-bit word
+ * @w: 32-bit word whose set bits are counted
  *
  * The Hamming Weight of a number is the total number of bits set in it.
  */

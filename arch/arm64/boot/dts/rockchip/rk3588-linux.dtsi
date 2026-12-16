@@ -72,7 +72,11 @@
 		#size-cells = <2>;
 		ranges;
 
+#ifdef RK3588_CMA_FIXED
+		cma@10000000 {
+#else
 		cma {
+#endif
 			compatible = "shared-dma-pool";
 			reusable;
 			size = <0x0 (8 * 0x100000)>;

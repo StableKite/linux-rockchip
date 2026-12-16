@@ -158,7 +158,7 @@ struct vgic_translation_cache_entry {
  * @cte_esz: collection table entry size
  * @dte_esz: device table entry size
  * @ite_esz: interrupt translation table entry size
- * @save tables: save the ITS tables into guest RAM
+ * @save_tables: save the ITS tables into guest RAM
  * @restore_tables: restore the ITS internal structs from tables
  *  stored in guest RAM
  * @commit: initialize the registers which expose the ABI settings,
@@ -2144,7 +2144,7 @@ static u32 compute_next_eventid_offset(struct list_head *h, struct its_ite *ite)
 	return min_t(u32, next_offset, VITS_ITE_MAX_EVENTID_OFFSET);
 }
 
-/**
+/*
  * entry_fn_t - Callback called on a table entry restore path
  * @its: its handle
  * @id: id of the entry
@@ -2168,6 +2168,7 @@ typedef int (*entry_fn_t)(struct vgic_its *its, u32 id, void *entry,
  * @start_id: the ID of the first entry in the table
  * (non zero for 2d level tables)
  * @fn: function to apply on each entry
+ * @opaque: opaque state passed to @fn
  *
  * Return: < 0 on error, 0 if last element was identified, 1 otherwise
  * (the last element may not be found on second level tables)
@@ -2209,6 +2210,11 @@ static int scan_its_table(struct vgic_its *its, gpa_t base, int size, u32 esz,
 
 /**
  * vgic_its_save_ite - Save an interrupt translation entry at @gpa
+ * @its: ITS instance
+ * @dev: ITS device owning the entry
+ * @ite: interrupt translation entry
+ * @gpa: guest physical address for the entry
+ * @ite_esz: size of the entry in bytes
  */
 static int vgic_its_save_ite(struct vgic_its *its, struct its_device *dev,
 			      struct its_ite *ite, gpa_t gpa, int ite_esz)
@@ -2227,6 +2233,7 @@ static int vgic_its_save_ite(struct vgic_its *its, struct its_device *dev,
 
 /**
  * vgic_its_restore_ite - restore an interrupt translation entry
+ * @its: ITS instance
  * @event_id: id used for indexing
  * @ptr: pointer to the ITE entry
  * @opaque: pointer to the its_device
@@ -2359,6 +2366,7 @@ static int vgic_its_restore_itt(struct vgic_its *its, struct its_device *dev)
  * @its: ITS handle
  * @dev: ITS device
  * @ptr: GPA
+ * @dte_esz: device table entry size in bytes
  */
 static int vgic_its_save_dte(struct vgic_its *its, struct its_device *dev,
 			     gpa_t ptr, int dte_esz)
@@ -2443,6 +2451,7 @@ static int vgic_its_device_cmp(void *priv, const struct list_head *a,
 
 /**
  * vgic_its_save_device_tables - Save the device table and all ITT
+ * @its: ITS instance
  * into guest RAM
  *
  * L1/L2 handling is hidden by vgic_its_check_id() helper which directly
@@ -2516,6 +2525,7 @@ static int handle_l1_dte(struct vgic_its *its, u32 id, void *addr,
 
 /**
  * vgic_its_restore_device_tables - Restore the device table and all ITT
+ * @its: ITS instance
  * from guest RAM to internal data structs
  */
 static int vgic_its_restore_device_tables(struct vgic_its *its)
@@ -2608,6 +2618,7 @@ static int vgic_its_restore_cte(struct vgic_its *its, gpa_t gpa, int esz)
 
 /**
  * vgic_its_save_collection_table - Save the collection table into
+ * @its: ITS instance
  * guest RAM
  */
 static int vgic_its_save_collection_table(struct vgic_its *its)
@@ -2644,6 +2655,7 @@ static int vgic_its_save_collection_table(struct vgic_its *its)
 
 /**
  * vgic_its_restore_collection_table - reads the collection table
+ * @its: ITS instance
  * in guest memory and restores the ITS internal state. Requires the
  * BASER registers to be restored before.
  */
@@ -2682,6 +2694,7 @@ static int vgic_its_restore_collection_table(struct vgic_its *its)
 
 /**
  * vgic_its_save_tables_v0 - Save the ITS tables into guest ARM
+ * @its: ITS instance
  * according to v0 ABI
  */
 static int vgic_its_save_tables_v0(struct vgic_its *its)
@@ -2697,6 +2710,7 @@ static int vgic_its_save_tables_v0(struct vgic_its *its)
 
 /**
  * vgic_its_restore_tables_v0 - Restore the ITS tables from guest RAM
+ * @its: ITS instance
  * to internal data structs according to V0 ABI
  *
  */

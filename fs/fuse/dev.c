@@ -205,7 +205,8 @@ static unsigned int fuse_req_hash(u64 unique)
 }
 
 /**
- * A new request is available, wake fiq->waitq
+ * fuse_dev_wake_and_unlock - Notify waiters and release the queue lock
+ * @fiq: FUSE input queue containing the new request
  */
 static void fuse_dev_wake_and_unlock(struct fuse_iqueue *fiq)
 __releases(fiq->lock)

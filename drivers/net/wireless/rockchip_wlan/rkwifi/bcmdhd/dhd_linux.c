@@ -441,10 +441,6 @@ dhd_pub_t	*g_dhd_pub = NULL;
 #include <soc/samsung/exynos-s2mpu.h>
 #endif /* DHD_ENABLE_S2MPU */
 
-#ifdef WL_STATIC_IF
-bool dhd_is_static_ndev(dhd_pub_t *dhdp, struct net_device *ndev);
-#endif /* WL_STATIC_IF */
-
 atomic_t exit_in_progress = ATOMIC_INIT(0);
 atomic_t reboot_in_progress = ATOMIC_INIT(-1);
 
@@ -531,8 +527,7 @@ static void dhd_inform_dhd_monitor_handler(void *handle, void *event_info, u8 ev
 #endif
 
 #if defined(CONFIG_DHD_USE_STATIC_BUF) && defined(DHD_STATIC_IN_DRIVER)
-extern int dhd_static_buf_init(void);
-extern void dhd_static_buf_exit(void);
+#include <dhd_static_buf.h>
 #endif /* CONFIG_DHD_USE_STATIC_BUF && DHD_STATIC_IN_DRIVER */
 #ifdef DHD_UPDATE_INTF_MAC
 static void dhd_ifupdate_event_handler(void *handle, void *event_info, u8 event);
@@ -1747,7 +1742,7 @@ dhd_sta_pool_clear(dhd_pub_t *dhdp, int max_sta)
  * Lockless variant of dhd_find_sta()
  * Find STA with MAC address ea in an interface's STA list.
  */
-dhd_sta_t *
+static dhd_sta_t *
 __dhd_find_sta(dhd_if_t *ifp, void *pub, int ifidx, void *ea)
 {
 	dhd_sta_t *sta;
@@ -1790,7 +1785,7 @@ dhd_find_sta(void *pub, int ifidx, void *ea)
  * Lockless variant of dhd_add_sta()
  * Add STA into the interface's STA list.
  */
-dhd_sta_t *
+static dhd_sta_t *
 __dhd_add_sta(dhd_if_t *ifp, void *pub, int ifidx, void *ea)
 {
 	dhd_sta_t *sta;
@@ -3003,7 +2998,7 @@ _dhd_set_multicast_list(dhd_info_t *dhd, int ifidx)
 	}
 }
 
-int
+static int
 _dhd_set_mac_address(dhd_info_t *dhd, int ifidx, uint8 *addr, bool skip_stop)
 {
 	int ret;
@@ -5077,7 +5072,7 @@ dhd_toe_set(dhd_info_t *dhd, int ifidx, uint32 toe_ol)
 #endif /* TOE */
 
 #if defined(WL_CFG80211) && defined(NUM_SCB_MAX_PROBE)
-void dhd_set_scb_probe(dhd_pub_t *dhd)
+static void dhd_set_scb_probe(dhd_pub_t *dhd)
 {
 	wl_scb_probe_t scb_probe;
 	char iovbuf[WL_EVENTING_MASK_LEN + sizeof(wl_scb_probe_t)];
@@ -6103,7 +6098,7 @@ done:
 
 /* XXX For the moment, local ioctls will return BCM errors */
 /* XXX Others return linux codes, need to be changed... */
-/**
+/*
  * Called by the OS (optionally via a wrapper function).
  * @param net  Linux per dongle instance
  * @param ifr  Linux request structure
@@ -6806,7 +6801,7 @@ dhd_verify_firmware_mode_change(dhd_info_t *dhd)
 }
 #endif /* WLAN_ACCEL_BOOT */
 
-void
+static void
 dhd_force_collect_init_fail_dumps(dhd_pub_t *dhdp)
 {
 #ifndef SKIP_FORCE_INIT_DUMP
@@ -10289,7 +10284,7 @@ dhd_bus_start(dhd_pub_t *dhdp)
 #endif /* !BCMDBUS */
 
 #ifdef WLTDLS
-int _dhd_tdls_enable(dhd_pub_t *dhd, bool tdls_on, bool auto_on, struct ether_addr *mac)
+static int _dhd_tdls_enable(dhd_pub_t *dhd, bool tdls_on, bool auto_on, struct ether_addr *mac)
 {
 	uint32 tdls = tdls_on;
 	int ret = 0;
@@ -10732,7 +10727,7 @@ dhd_get_fw_capabilities(dhd_pub_t * dhd)
 	return 0;
 }
 
-int
+static int
 dhd_optimised_preinit_ioctls(dhd_pub_t * dhd)
 {
 	int ret = 0;
@@ -11540,7 +11535,7 @@ done:
 	return ret;
 }
 
-int
+static int
 dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 {
 	int ret = 0;
@@ -14094,7 +14089,7 @@ fail:
 	return err;
 }
 
-void
+static void
 dhd_bus_detach(dhd_pub_t *dhdp)
 {
 	dhd_info_t *dhd;
@@ -14971,7 +14966,7 @@ static int wifi_init_thread(void *data)
 }
 #endif
 
-int rockchip_wifi_init_module_rkwifi(void)
+static int rockchip_wifi_init_module_rkwifi(void)
 {
 #ifdef CONFIG_WIFI_LOAD_DRIVER_WHEN_KERNEL_BOOTUP
 	struct task_struct *kthread = NULL;
@@ -14985,7 +14980,7 @@ int rockchip_wifi_init_module_rkwifi(void)
 	return 0;
 }
 
-void rockchip_wifi_exit_module_rkwifi(void)
+static void rockchip_wifi_exit_module_rkwifi(void)
 {
 	dhd_module_exit();
 }
@@ -17899,7 +17894,7 @@ dhd_wait_pend8021x(struct net_device *dev)
 }
 
 #if defined(BCM_ROUTER_DHD) || defined(DHD_DEBUG)
-int write_file(const char * file_name, uint32 flags, uint8 *buf, int size)
+static int write_file(const char * file_name, uint32 flags, uint8 *buf, int size)
 {
 	int ret = 0;
 	struct file *fp = NULL;
@@ -21506,7 +21501,7 @@ dhd_set_blob_support(dhd_pub_t *dhdp, char *fw_path)
 
 #if defined(PCIE_FULL_DONGLE)
 /** test / loopback */
-void
+static void
 dmaxfer_free_dmaaddr_handler(void *handle, void *event_info, u8 event)
 {
 	dmaxref_mem_map_t *dmmap = (dmaxref_mem_map_t *)event_info;
@@ -22209,7 +22204,7 @@ dhd_protocol_matches_profile(uint8 *p, int plen, const dhd_tx_profile_protocol_t
 #ifdef BCMPCIE
 #define KIRQ_PRINT_BUF_LEN 256
 
-void
+static void
 dhd_print_kirqstats(dhd_pub_t *dhd, unsigned int irq_num)
 {
 	unsigned long flags = 0;

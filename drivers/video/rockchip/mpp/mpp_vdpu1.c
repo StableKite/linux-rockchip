@@ -571,12 +571,14 @@ static int vdpu_init(struct mpp_dev *mpp)
 	return 0;
 }
 
+#ifdef CONFIG_CPU_RK3036
 static int vdpu_3036_init(struct mpp_dev *mpp)
 {
 	vdpu_init(mpp);
 	set_bit(mpp->var->device_type, &mpp->queue->dev_active_flags);
 	return 0;
 }
+#endif /* CONFIG_CPU_RK3036 */
 
 static int vdpu_clk_on(struct mpp_dev *mpp)
 {
@@ -598,6 +600,7 @@ static int vdpu_clk_off(struct mpp_dev *mpp)
 	return 0;
 }
 
+#ifdef CONFIG_CPU_RK3288
 static int vdpu_3288_get_freq(struct mpp_dev *mpp,
 			      struct mpp_task *mpp_task)
 {
@@ -610,7 +613,9 @@ static int vdpu_3288_get_freq(struct mpp_dev *mpp,
 
 	return 0;
 }
+#endif /* CONFIG_CPU_RK3288 */
 
+#ifdef CONFIG_CPU_RK3368
 static int vdpu_3368_get_freq(struct mpp_dev *mpp,
 			      struct mpp_task *mpp_task)
 {
@@ -623,6 +628,7 @@ static int vdpu_3368_get_freq(struct mpp_dev *mpp,
 
 	return 0;
 }
+#endif /* CONFIG_CPU_RK3368 */
 
 static int vdpu_set_freq(struct mpp_dev *mpp,
 			 struct mpp_task *mpp_task)
@@ -785,6 +791,7 @@ static struct mpp_hw_ops vdpu_v1_hw_ops = {
 	.set_grf = vdpu_3036_set_grf,
 };
 
+#ifdef CONFIG_CPU_RK3036
 static struct mpp_hw_ops vdpu_3036_hw_ops = {
 	.init = vdpu_3036_init,
 	.clk_on = vdpu_clk_on,
@@ -794,7 +801,9 @@ static struct mpp_hw_ops vdpu_3036_hw_ops = {
 	.reset = vdpu_reset,
 	.set_grf = vdpu_3036_set_grf,
 };
+#endif /* CONFIG_CPU_RK3036 */
 
+#ifdef CONFIG_CPU_RK3288
 static struct mpp_hw_ops vdpu_3288_hw_ops = {
 	.init = vdpu_init,
 	.clk_on = vdpu_clk_on,
@@ -804,7 +813,9 @@ static struct mpp_hw_ops vdpu_3288_hw_ops = {
 	.reduce_freq = vdpu_reduce_freq,
 	.reset = vdpu_reset,
 };
+#endif /* CONFIG_CPU_RK3288 */
 
+#ifdef CONFIG_CPU_RK3368
 static struct mpp_hw_ops vdpu_3368_hw_ops = {
 	.init = vdpu_init,
 	.clk_on = vdpu_clk_on,
@@ -814,6 +825,7 @@ static struct mpp_hw_ops vdpu_3368_hw_ops = {
 	.reduce_freq = vdpu_reduce_freq,
 	.reset = vdpu_reset,
 };
+#endif /* CONFIG_CPU_RK3368 */
 
 static struct mpp_dev_ops vdpu_v1_dev_ops = {
 	.alloc_task = vdpu_alloc_task,
@@ -833,6 +845,7 @@ static const struct mpp_dev_var vdpu_v1_data = {
 	.dev_ops = &vdpu_v1_dev_ops,
 };
 
+#ifdef CONFIG_CPU_RK3036
 static const struct mpp_dev_var vdpu_3036_data = {
 	.device_type = MPP_DEVICE_VDPU1,
 	.hw_info = &vdpu_v1_hw_info,
@@ -840,7 +853,9 @@ static const struct mpp_dev_var vdpu_3036_data = {
 	.hw_ops = &vdpu_3036_hw_ops,
 	.dev_ops = &vdpu_v1_dev_ops,
 };
+#endif /* CONFIG_CPU_RK3036 */
 
+#ifdef CONFIG_CPU_RK3288
 static const struct mpp_dev_var vdpu_3288_data = {
 	.device_type = MPP_DEVICE_VDPU1,
 	.hw_info = &vdpu_v1_hw_info,
@@ -848,7 +863,9 @@ static const struct mpp_dev_var vdpu_3288_data = {
 	.hw_ops = &vdpu_3288_hw_ops,
 	.dev_ops = &vdpu_v1_dev_ops,
 };
+#endif /* CONFIG_CPU_RK3288 */
 
+#ifdef CONFIG_CPU_RK3368
 static const struct mpp_dev_var vdpu_3368_data = {
 	.device_type = MPP_DEVICE_VDPU1,
 	.hw_info = &vdpu_v1_hw_info,
@@ -856,6 +873,7 @@ static const struct mpp_dev_var vdpu_3368_data = {
 	.hw_ops = &vdpu_3368_hw_ops,
 	.dev_ops = &vdpu_v1_dev_ops,
 };
+#endif /* CONFIG_CPU_RK3368 */
 
 static const struct mpp_dev_var avsd_plus_data = {
 	.device_type = MPP_DEVICE_AVSPLUS_DEC,

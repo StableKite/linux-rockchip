@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
 /*
  *
- * (C) COPYRIGHT 2017-2024 ARM Limited. All rights reserved.
+ * (C) COPYRIGHT 2017-2023 ARM Limited. All rights reserved.
  *
  * This program is free software and is provided to you under the terms of the
  * GNU General Public License version 2 as published by the Free Software
@@ -22,6 +22,10 @@
 #ifndef _UAPI_KBASE_IOCTL_H_
 #define _UAPI_KBASE_IOCTL_H_
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <asm-generic/ioctl.h>
 #include <linux/types.h>
 
@@ -30,10 +34,6 @@
 #else
 #include "jm/mali_kbase_jm_ioctl.h"
 #endif /* MALI_USE_CSF */
-
-#if defined(__cplusplus)
-extern "C" {
-#endif
 
 #define KBASE_IOCTL_TYPE 0x80
 
@@ -782,8 +782,7 @@ struct kbase_ioctl_tlstream_stats {
 #define KBASE_GPUPROP_RAW_THREAD_TLS_ALLOC 83
 #define KBASE_GPUPROP_TLS_ALLOC 84
 #define KBASE_GPUPROP_RAW_GPU_FEATURES 85
-
-#if defined(__cplusplus)
+#ifdef __cplusplus
 }
 #endif
 

@@ -6,6 +6,8 @@
 
 /dts-v1/;
 
+#define RK3588_CMA_FIXED
+
 #include "rk3588-blueberry-r58-hd3.dtsi"
 #include "rk3588-linux.dtsi"
 #include "rk3588-blueberry-r58-hd3-rk628-hdmi2csi.dtsi"
@@ -85,6 +87,8 @@
 
 #if 1
 &dsi0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	status = "okay";
 	//rockchip,lane-rate = <120>;
 	dsi0_panel: panel@0 {
@@ -135,11 +139,7 @@
 		};
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_dsi0: endpoint {
 					remote-endpoint = <&dsi0_out_panel>;
 				};
@@ -182,6 +182,8 @@
 
 #if 1
 &dsi1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	status = "okay";
 	//rockchip,lane-rate = <120>;
 	dsi1_panel: panel@1 {
@@ -232,11 +234,7 @@
 		};
 		
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_dsi1: endpoint {
 					remote-endpoint = <&dsi0_out_panel1>;
 				};

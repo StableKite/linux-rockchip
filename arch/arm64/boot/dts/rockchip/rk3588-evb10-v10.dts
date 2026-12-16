@@ -6,6 +6,8 @@
 
 /dts-v1/;
 
+#define RK3588_CMA_FIXED
+
 #include "rk3588-evb10.dtsi"
 #include "rk3588-evb10-v10-imx415.dtsi"
 #include "rk3588-android.dtsi"

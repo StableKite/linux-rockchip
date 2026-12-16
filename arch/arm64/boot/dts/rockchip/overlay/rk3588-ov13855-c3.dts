@@ -49,14 +49,6 @@
 
 		__overlay__ {
 			status = "okay";
-
-			dw9714@c {
-				status = "okay";
-			};
-
-			ov13855@36 {
-				status = "okay";
-			};
 		};
 	};
 
@@ -86,6 +78,22 @@
 
 	fragment@9 {
 		target = <&isp1_mmu>;
+
+		__overlay__ {
+			status = "okay";
+		};
+	};
+
+	fragment@10 {
+		target-path = "/i2c@feaa0000/dw9714@c";
+
+		__overlay__ {
+			status = "okay";
+		};
+	};
+
+	fragment@11 {
+		target-path = "/i2c@feaa0000/ov13855@36";
 
 		__overlay__ {
 			status = "okay";

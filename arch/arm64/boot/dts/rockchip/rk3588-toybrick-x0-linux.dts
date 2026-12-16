@@ -6,6 +6,8 @@
 
 /dts-v1/;
 
+#define RK3588_CMA_FIXED
+
 #include "rk3588-toybrick-x0.dtsi"
 #include "rk3588-linux.dtsi"
 //#include "rk3588-toybrick-imx258.dtsi"

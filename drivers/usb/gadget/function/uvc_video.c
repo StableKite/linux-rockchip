@@ -722,7 +722,6 @@ uvcg_video_disable(struct uvc_video *video)
 	struct uvc_buffer *buf, *btemp;
 	struct uvc_request *ureq, *utemp;
 	struct uvc_device *uvc;
-	struct f_uvc_opts *opts;
 
 	if (video->ep == NULL) {
 		uvcg_info(&video->uvc->func,
@@ -731,7 +730,6 @@ uvcg_video_disable(struct uvc_video *video)
 	}
 
 	uvc = container_of(video, struct uvc_device, video);
-	opts = fi_to_f_uvc_opts(uvc->func.fi);
 	if (cpu_latency_qos_request_active(&uvc->pm_qos))
 		cpu_latency_qos_remove_request(&uvc->pm_qos);
 

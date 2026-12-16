@@ -2109,7 +2109,7 @@ static const struct {
 	{WL_DBG_PNO, "PNO"}
 };
 
-/**
+/*
 * Format : echo "SCAN:1 DBG:1" > /sys/wifi/wl_dbg_level
 * to turn on SCAN and DBG log.
 * To turn off SCAN partially, echo "SCAN:0" > /sys/wifi/wl_dbg_level

@@ -2,7 +2,6 @@
 obj-$(CONFIG_ROCKCHIP_RKNPU) += rknpu.o
 
 ccflags-y += -I$(srctree)/$(src)/include
-ccflags-y += -I$(src)/include
 ccflags-y += -Werror
 
 rknpu-y += rknpu_drv.o

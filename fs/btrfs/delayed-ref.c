@@ -70,7 +70,7 @@ int btrfs_should_throttle_delayed_refs(struct btrfs_trans_handle *trans)
 }
 
 /**
- * Release a ref head's reservation
+ * btrfs_delayed_refs_rsv_release - release a ref head's reservation
  *
  * @fs_info:  the filesystem
  * @nr:       number of items to drop
@@ -138,7 +138,7 @@ void btrfs_update_delayed_refs_rsv(struct btrfs_trans_handle *trans)
 }
 
 /**
- * Transfer bytes to our delayed refs rsv
+ * btrfs_migrate_to_delayed_refs_rsv - transfer bytes to the delayed refs reservation
  *
  * @fs_info:   the filesystem
  * @num_bytes: number of bytes to transfer
@@ -180,7 +180,7 @@ void btrfs_migrate_to_delayed_refs_rsv(struct btrfs_fs_info *fs_info,
 }
 
 /**
- * Refill based on our delayed refs usage
+ * btrfs_delayed_refs_rsv_refill - refill the delayed refs reservation
  *
  * @fs_info: the filesystem
  * @flush:   control how we can flush for this reservation.

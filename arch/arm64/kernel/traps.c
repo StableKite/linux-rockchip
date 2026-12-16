@@ -816,7 +816,21 @@ void do_sysinstr(unsigned long esr, struct pt_regs *regs)
 NOKPROBE_SYMBOL(do_sysinstr);
 
 static const char *esr_class_str[] = {
-	[0 ... ESR_ELx_EC_MAX]		= "UNRECOGNIZED EC",
+	/* Only the unallocated exception classes use the fallback label. */
+	[0x02] = "UNRECOGNIZED EC",
+	[0x0a ... 0x0b] = "UNRECOGNIZED EC",
+	[0x0f ... 0x10] = "UNRECOGNIZED EC",
+	[0x14] = "UNRECOGNIZED EC",
+	[0x1b] = "UNRECOGNIZED EC",
+	[0x1e] = "UNRECOGNIZED EC",
+	[0x23] = "UNRECOGNIZED EC",
+	[0x27] = "UNRECOGNIZED EC",
+	[0x29 ... 0x2b] = "UNRECOGNIZED EC",
+	[0x2d ... 0x2e] = "UNRECOGNIZED EC",
+	[0x36 ... 0x37] = "UNRECOGNIZED EC",
+	[0x39] = "UNRECOGNIZED EC",
+	[0x3b] = "UNRECOGNIZED EC",
+	[0x3d ... 0x3f] = "UNRECOGNIZED EC",
 	[ESR_ELx_EC_UNKNOWN]		= "Unknown/Uncategorized",
 	[ESR_ELx_EC_WFx]		= "WFI/WFE",
 	[ESR_ELx_EC_CP15_32]		= "CP15 MCR/MRC",
@@ -1110,6 +1124,9 @@ static struct break_hook kasan_break_hook = {
  * Initial handler for AArch64 BRK exceptions
  * This handler only used until debug_traps_init().
  */
+int __init early_brk64(unsigned long addr, unsigned long esr,
+			 struct pt_regs *regs);
+
 int __init early_brk64(unsigned long addr, unsigned long esr,
 		struct pt_regs *regs)
 {

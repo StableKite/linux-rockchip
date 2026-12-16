@@ -3,6 +3,7 @@
  * Copyright (c) 2025 Rockchip Electronics Co., Ltd.
  */
 
+#define RV1126B_FASTBOOT_EMMC_RAMDISK_C_MIB 20
 #include "arm64/rockchip/rv1126b-evb1-v11-fastboot-emmc-projector.dts"
 
 / {
@@ -16,8 +17,4 @@
 
 &ramdisk_r {
 	reg = <0x48c40000 (40 * 0x00100000)>;
-};
-
-&ramdisk_c {
-	reg = <0x4b440000 (20 * 0x00100000)>;
 };

@@ -1307,4 +1307,9 @@ extern int wl_cfgvendor_multista_set_primary_connection(struct wiphy *wiphy,
 #ifdef WL_CFGVENDOR_CUST_ADVLOG
 void wl_cfgvendor_custom_advlog_roam_log(void *plog, uint32 armcycle);
 #endif /* WL_CFGVENDOR_CUST_ADVLOG */
+struct bcm_cfg80211;
+char *wl_get_kernel_timestamp(void);
+struct net_device *wl_cfgvendor_get_ndev(struct bcm_cfg80211 *cfg, struct wireless_dev *wdev,
+	const char *data, unsigned long *out_addr);
+
 #endif /* _wl_cfgvendor_h_ */

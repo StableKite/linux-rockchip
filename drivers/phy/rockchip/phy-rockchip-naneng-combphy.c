@@ -631,6 +631,7 @@ static const struct rockchip_combphy_cfg rk3528_combphy_cfgs = {
 	.combphy_cfg	= rk3528_combphy_cfg,
 };
 
+#ifdef CONFIG_CPU_RK3562
 static int rk3562_combphy_cfg(struct rockchip_combphy_priv *priv)
 {
 	const struct rockchip_combphy_grfcfg *cfg = priv->cfg->grfcfg;
@@ -790,6 +791,8 @@ static const struct rockchip_combphy_cfg rk3562_combphy_cfgs = {
 	.combphy_cfg	= rk3562_combphy_cfg,
 	.force_det_out	= true,
 };
+
+#endif /* CONFIG_CPU_RK3562 */
 
 static int rk3568_combphy_cfg(struct rockchip_combphy_priv *priv)
 {
@@ -1441,6 +1444,7 @@ static const struct rockchip_combphy_cfg rk3588_combphy_cfgs = {
 	.force_det_out	= true,
 };
 
+#ifdef CONFIG_CPU_RV1126B
 static int rv1126b_combphy_cfg(struct rockchip_combphy_priv *priv)
 {
 	const struct rockchip_combphy_grfcfg *cfg = priv->cfg->grfcfg;
@@ -1559,6 +1563,8 @@ static const struct rockchip_combphy_cfg rv1126b_combphy_cfgs = {
 	.combphy_cfg	= rv1126b_combphy_cfg,
 	.force_det_out	= true,
 };
+
+#endif /* CONFIG_CPU_RV1126B */
 
 static const struct of_device_id rockchip_combphy_of_match[] = {
 #ifdef CONFIG_CPU_RK3528

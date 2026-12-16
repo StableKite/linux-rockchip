@@ -127,16 +127,11 @@ bool kbase_pm_is_mcu_desired(struct kbase_device *kbdev)
 	if (unlikely(kbdev->pm.backend.policy_change_clamp_state_to_off))
 		return false;
 
-	/* Check if Scheduler requires MCU to be ON */
 	if (kbdev->pm.backend.mcu_desired)
 		return true;
 
-	/* For always_on policy, the MCU needs to be kept on even if not required
-	 * by Scheduler.
-	 * But if System suspend or unload of Kbase is being done then the whole
-	 * GPU needs to be turned off. To know that check for the l2_desired flag.
-	 */
-	if (kbase_pm_no_mcu_core_pwroff(kbdev) && kbdev->pm.backend.l2_desired)
+	/* For always_on policy, the MCU needs to be kept on */
+	if (kbase_pm_no_mcu_core_pwroff(kbdev))
 		return true;
 
 #ifdef KBASE_PM_RUNTIME
@@ -748,8 +743,16 @@ bool kbase_pm_is_mcu_inactive(struct kbase_device *kbdev, enum kbase_mcu_state s
 }
 
 #ifdef KBASE_PM_RUNTIME
-
-void kbase_pm_enable_mcu_db_notification(struct kbase_device *kbdev)
+/**
+ * kbase_pm_enable_mcu_db_notification - Enable the Doorbell notification on
+ *                                       MCU side
+ *
+ * @kbdev: Pointer to the device.
+ *
+ * This function is called to re-enable the Doorbell notification on MCU side
+ * when MCU needs to beome active again.
+ */
+static void kbase_pm_enable_mcu_db_notification(struct kbase_device *kbdev)
 {
 	u32 val = kbase_reg_read32(kbdev, GPU_CONTROL_ENUM(MCU_CONTROL));
 
@@ -757,39 +760,6 @@ void kbase_pm_enable_mcu_db_notification(struct kbase_device *kbdev)
 
 	val &= ~MCU_CNTRL_DOORBELL_DISABLE_MASK;
 	kbase_reg_write32(kbdev, GPU_CONTROL_ENUM(MCU_CONTROL), val);
-}
-
-
-static void handle_sleep_initiate_state(struct kbase_device *kbdev)
-{
-	struct kbase_pm_backend_data *backend = &kbdev->pm.backend;
-
-	lockdep_assert_held(&kbdev->hwaccess_lock);
-
-	if (likely(test_bit(KBASE_GPU_SUPPORTS_FW_SLEEP_ON_IDLE, &backend->gpu_sleep_allowed))) {
-		bool db_notif_disabled = kbase_reg_read32(kbdev, GPU_CONTROL_ENUM(MCU_CONTROL)) &
-					 MCU_CNTRL_DOORBELL_DISABLE_MASK;
-
-		if (atomic_read(&kbdev->csf.scheduler.gpu_idle_timer_enabled) &&
-		    atomic_read(&kbdev->csf.scheduler.fw_soi_enabled)) {
-			if (unlikely(!db_notif_disabled))
-				goto pend_soi_sleep;
-			backend->mcu_state = KBASE_MCU_ON_PEND_SLEEP;
-			return;
-		}
-
-		WARN_ON_ONCE(db_notif_disabled);
-	}
-
-	/* SoI is disabled or unsupported, so send a sleep request to FW.*/
-	kbase_csf_firmware_trigger_mcu_sleep(kbdev);
-	backend->mcu_state = KBASE_MCU_ON_PEND_SLEEP;
-	return;
-pend_soi_sleep:
-	backend->exit_gpu_sleep_mode = true;
-	wake_up(&backend->gpu_in_desired_state_wait);
-	kbase_csf_scheduler_invoke_tick(kbdev);
-	backend->mcu_state = KBASE_MCU_ON_PEND_SOI_SLEEP;
 }
 
 /**
@@ -925,18 +895,6 @@ static bool hctl_shader_cores_power_down_done(struct kbase_device *kbdev, u64 sh
 }
 #endif /* MALI_USE_CSF */
 
-static void disable_gpu_idle_timer_no_db(struct kbase_device *kbdev)
-{
-	struct kbase_csf_global_iface *global_iface = &kbdev->csf.global_iface;
-
-	if (!atomic_read(&kbdev->csf.scheduler.gpu_idle_timer_enabled))
-		return;
-
-	kbase_csf_firmware_global_input_mask(global_iface, GLB_REQ, GLB_REQ_REQ_IDLE_DISABLE,
-					     GLB_REQ_IDLE_DISABLE_MASK);
-	atomic_set(&kbdev->csf.scheduler.gpu_idle_timer_enabled, false);
-}
-
 static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 {
 	struct kbase_pm_backend_data *backend = &kbdev->pm.backend;
@@ -969,11 +927,6 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 			if (kbase_pm_is_mcu_desired(kbdev) &&
 			    !backend->policy_change_clamp_state_to_off &&
 			    backend->l2_state == KBASE_L2_ON) {
-				/* Ensure that FW would not go to sleep immediately after
-				 * resumption.
-				 */
-				disable_gpu_idle_timer_no_db(kbdev);
-
 				kbase_csf_firmware_trigger_reload(kbdev);
 				backend->mcu_state = KBASE_MCU_PEND_ON_RELOAD;
 			}
@@ -1252,20 +1205,12 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 			break;
 #ifdef KBASE_PM_RUNTIME
 		case KBASE_MCU_ON_SLEEP_INITIATE:
-			if (!kbase_pm_is_mcu_desired(kbdev))
-				handle_sleep_initiate_state(kbdev);
-			else
+			if (!kbase_pm_is_mcu_desired(kbdev)) {
+				kbase_csf_firmware_trigger_mcu_sleep(kbdev);
+				backend->mcu_state = KBASE_MCU_ON_PEND_SLEEP;
+			} else
 				backend->mcu_state = KBASE_MCU_ON_HWCNT_ENABLE;
 			break;
-
-		case KBASE_MCU_ON_PEND_SOI_SLEEP:
-			if (kbase_pm_is_mcu_desired(kbdev)) {
-				/* Assume the transition is complete and prepare to goto ON state */
-				WARN_ON_ONCE(backend->l2_state != KBASE_L2_ON);
-				backend->mcu_state = KBASE_MCU_IN_SLEEP;
-				break;
-			}
-			fallthrough;
 
 		case KBASE_MCU_ON_PEND_SLEEP:
 			if (kbase_csf_firmware_is_mcu_in_sleep(kbdev)) {
@@ -1295,12 +1240,6 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 		case KBASE_MCU_IN_SLEEP:
 			if (kbase_pm_is_mcu_desired(kbdev) && backend->l2_state == KBASE_L2_ON) {
 				wait_mcu_as_inactive(kbdev);
-
-				/* Ensure that FW would not go to sleep immediately after
-				 * resumption.
-				 */
-				disable_gpu_idle_timer_no_db(kbdev);
-
 				KBASE_TLSTREAM_TL_KBASE_CSFFW_FW_REQUEST_WAKEUP(
 					kbdev, kbase_backend_get_cycle_cnt(kbdev));
 				kbase_pm_enable_mcu_db_notification(kbdev);
@@ -2507,9 +2446,6 @@ void kbase_pm_reset_complete(struct kbase_device *kbdev)
 	backend->in_reset = false;
 #if MALI_USE_CSF && defined(KBASE_PM_RUNTIME)
 	backend->gpu_wakeup_override = false;
-	backend->db_mirror_interrupt_enabled = false;
-	backend->gpu_sleep_mode_active = false;
-	backend->exit_gpu_sleep_mode = false;
 #endif
 	kbase_pm_update_state(kbdev);
 
@@ -3392,13 +3328,8 @@ static int kbase_pm_do_reset(struct kbase_device *kbdev)
 	rtdata.timed_out = false;
 
 	/* Create a timer to use as a timeout on the reset */
-#if KERNEL_VERSION(6, 13, 0) <= LINUX_VERSION_CODE
-	hrtimer_setup_on_stack(&rtdata.timer, kbasep_reset_timeout, CLOCK_MONOTONIC,
-			       HRTIMER_MODE_REL);
-#else
 	hrtimer_init_on_stack(&rtdata.timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	rtdata.timer.function = kbasep_reset_timeout;
-#endif
 
 	hrtimer_start(&rtdata.timer, HR_TIMER_DELAY_MSEC(RESET_TIMEOUT), HRTIMER_MODE_REL);
 
@@ -3556,7 +3487,6 @@ int kbase_pm_init_hw(struct kbase_device *kbdev, unsigned int flags)
 	kbase_amba_set_shareable_cache_support(kbdev);
 #if MALI_USE_CSF
 	kbase_backend_update_gpu_timestamp_offset(kbdev);
-	kbdev->csf.compute_progress_timeout_cc = 0;
 #endif
 
 	/* Sanity check protected mode was left after reset */

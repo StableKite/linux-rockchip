@@ -103,7 +103,7 @@ nfs41_callback_svc(void *vrqstp)
 	struct svc_rqst *rqstp = vrqstp;
 	struct svc_serv *serv = rqstp->rq_server;
 	struct rpc_rqst *req;
-	int error;
+	int error __maybe_unused; /* used by NFS debug output */
 	DEFINE_WAIT(wq);
 
 	set_freezable();

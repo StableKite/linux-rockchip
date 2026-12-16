@@ -669,8 +669,11 @@ void __warn(const char *file, int line, void *caller, unsigned taint,
 		pr_warn("WARNING: CPU: %d PID: %d at %pS\n",
 			raw_smp_processor_id(), current->pid, caller);
 
-	if (args)
-		vprintk(args->fmt, args->args);
+	if (args) {
+		struct va_format vaf = { .fmt = args->fmt, .va = &args->args };
+
+		printk("%pV", &vaf);
+	}
 
 	print_modules();
 
@@ -756,6 +759,8 @@ device_initcall(register_warn_debugfs);
 #endif
 
 #ifdef CONFIG_STACKPROTECTOR
+
+void __stack_chk_fail(void);
 
 /*
  * Called when gcc's -fstack-protector feature is used, and

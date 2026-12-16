@@ -17,7 +17,7 @@
 		target-path = "/";
 
 		__overlay__ {
-			w1: onewire@0 {
+			w1: onewire-gpio {
 				compatible = "w1-gpio";
 				gpios = <&gpio4 RK_PB1 GPIO_ACTIVE_HIGH>;
 				status = "okay";

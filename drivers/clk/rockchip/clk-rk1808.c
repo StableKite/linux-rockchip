@@ -132,7 +132,6 @@ static const struct rockchip_cpuclk_reg_data rk1808_cpuclk_data = {
 PNAME(mux_pll_p)		= { "xin24m", "xin32k"};
 PNAME(mux_usb480m_p)		= { "xin24m", "usb480m_phy", "xin32k" };
 PNAME(mux_gpll_cpll_p)		= { "gpll", "cpll" };
-PNAME(mux_gpll_cpll_apll_p)		= { "gpll", "cpll", "apll" };
 PNAME(mux_npu_p)		= { "clk_npu_div", "clk_npu_np5" };
 PNAME(mux_ddr_p)	= { "dpll_ddr", "gpll_ddr" };
 PNAME(mux_cpll_gpll_npll_p)		= { "cpll", "gpll", "npll" };

@@ -289,7 +289,9 @@ static int constrain_mask_params(struct snd_pcm_substream *substream,
 					&substream->runtime->hw_constraints;
 	struct snd_mask *m;
 	unsigned int k;
+#ifdef CONFIG_SND_DEBUG
 	struct snd_mask old_mask;
+#endif
 	int changed;
 
 	for (k = SNDRV_PCM_HW_PARAM_FIRST_MASK; k <= SNDRV_PCM_HW_PARAM_LAST_MASK; k++) {
@@ -301,8 +303,10 @@ static int constrain_mask_params(struct snd_pcm_substream *substream,
 		if (!(params->rmask & PARAM_MASK_BIT(k)))
 			continue;
 
+#ifdef CONFIG_SND_DEBUG
 		if (trace_hw_mask_param_enabled())
 			old_mask = *m;
+#endif
 
 		changed = snd_mask_refine(m, constrs_mask(constrs, k));
 		if (changed < 0)
@@ -325,7 +329,9 @@ static int constrain_interval_params(struct snd_pcm_substream *substream,
 					&substream->runtime->hw_constraints;
 	struct snd_interval *i;
 	unsigned int k;
+#ifdef CONFIG_SND_DEBUG
 	struct snd_interval old_interval;
+#endif
 	int changed;
 
 	for (k = SNDRV_PCM_HW_PARAM_FIRST_INTERVAL; k <= SNDRV_PCM_HW_PARAM_LAST_INTERVAL; k++) {
@@ -337,8 +343,10 @@ static int constrain_interval_params(struct snd_pcm_substream *substream,
 		if (!(params->rmask & PARAM_MASK_BIT(k)))
 			continue;
 
+#ifdef CONFIG_SND_DEBUG
 		if (trace_hw_interval_param_enabled())
 			old_interval = *i;
+#endif
 
 		changed = snd_interval_refine(i, constrs_interval(constrs, k));
 		if (changed < 0)
@@ -365,8 +373,10 @@ static int constrain_params_by_rules(struct snd_pcm_substream *substream,
 	unsigned int stamp;
 	struct snd_pcm_hw_rule *r;
 	unsigned int d;
+#ifdef CONFIG_SND_DEBUG
 	struct snd_mask old_mask;
 	struct snd_interval old_interval;
+#endif
 	bool again;
 	int changed, err = 0;
 
@@ -426,14 +436,18 @@ retry:
 		if (r->deps[d] < 0)
 			continue;
 
+#ifdef CONFIG_SND_DEBUG
 		if (trace_hw_mask_param_enabled()) {
 			if (hw_is_mask(r->var))
 				old_mask = *hw_param_mask(params, r->var);
 		}
+#endif
+#ifdef CONFIG_SND_DEBUG
 		if (trace_hw_interval_param_enabled()) {
 			if (hw_is_interval(r->var))
 				old_interval = *hw_param_interval(params, r->var);
 		}
+#endif
 
 		changed = r->func(params, r);
 		if (changed < 0) {
@@ -649,20 +663,26 @@ static int snd_pcm_hw_params_choose(struct snd_pcm_substream *pcm,
 		-1
 	};
 	const int *v;
+#ifdef CONFIG_SND_DEBUG
 	struct snd_mask old_mask;
 	struct snd_interval old_interval;
+#endif
 	int changed;
 
 	for (v = vars; *v != -1; v++) {
 		/* Keep old parameter to trace. */
+#ifdef CONFIG_SND_DEBUG
 		if (trace_hw_mask_param_enabled()) {
 			if (hw_is_mask(*v))
 				old_mask = *hw_param_mask(params, *v);
 		}
+#endif
+#ifdef CONFIG_SND_DEBUG
 		if (trace_hw_interval_param_enabled()) {
 			if (hw_is_interval(*v))
 				old_interval = *hw_param_interval(params, *v);
 		}
+#endif
 		if (*v != SNDRV_PCM_HW_PARAM_BUFFER_SIZE)
 			changed = snd_pcm_hw_param_first(pcm, params, *v, NULL);
 		else

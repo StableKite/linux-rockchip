@@ -538,42 +538,42 @@
 	polling-delay = <1000>;
 	polling-delay-passive = <2000>;
 	trips {
-		trip0: trip-point@0 {
+		trip0: trip-point0 {
 			temperature = <45000>;
 			hysteresis = <5000>;
 			type = "active";
 		};
-		trip1: trip-point@1 {
+		trip1: trip-point1 {
 			temperature = <50000>;
 			hysteresis = <5000>;
 			type = "active";
 		};
-		trip2: trip-point@2 {
+		trip2: trip-point2 {
 			temperature = <55000>;
 			hysteresis = <5000>;
 			type = "active";
 		};
-		trip3: trip-point@3 {
+		trip3: trip-point3 {
 			temperature = <60000>;
 			hysteresis = <5000>;
 			type = "active";
 		};
-		trip4: trip-point@4 {
+		trip4: trip-point4 {
 			temperature = <65000>;
 			hysteresis = <5000>;
 			type = "active";
 		};
-		trip5: trip-point@5 {
+		trip5: trip-point5 {
 			temperature = <70000>;
 			hysteresis = <5000>;
 			type = "active";
 		};
-		trip6: trip-point@6 {
+		trip6: trip-point6 {
 			temperature = <75000>;
 			hysteresis = <5000>;
 			type = "active";
 		};
-		pcritical: trip-point@7 {
+		pcritical: trip-point7 {
 			temperature = <80000>;
 			hysteresis = <1000>;
 			type = "active";
@@ -844,12 +844,8 @@
 		status = "okay";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				usbc1_role_sw: endpoint@0 {
+			port {
+				usbc1_role_sw: endpoint {
 					remote-endpoint = <&dwc3_1_role_switch>;
 				};
 			};
@@ -917,12 +913,8 @@
 		status = "okay";
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
-				usbc0_role_sw: endpoint@0 {
+			port {
+				usbc0_role_sw: endpoint {
 					remote-endpoint = <&dwc3_0_role_switch>;
 				};
 			};
@@ -991,10 +983,7 @@
 	dr_mode = "otg";
 	usb-role-switch;
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-		dwc3_0_role_switch: endpoint@0 {
-			reg = <0>;
+		dwc3_0_role_switch: endpoint {
 			remote-endpoint = <&usbc0_role_sw>;
 		};
 	};
@@ -1005,10 +994,7 @@
 	dr_mode = "otg";
 	usb-role-switch;
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-		dwc3_1_role_switch: endpoint@0 {
-			reg = <0>;
+		dwc3_1_role_switch: endpoint {
 			remote-endpoint = <&usbc1_role_sw>;
 		};
 	};
@@ -1160,8 +1146,6 @@
 	pinctrl-0 = <&fspim2_pins>;
 
 	spi_flash: spi-flash@0 {
-		#address-cells = <1>;
-		#size-cells = <0>;
 		compatible = "jedec,spi-nor";
 		reg = <0x0>;
 		spi-max-frequency = <50000000>;

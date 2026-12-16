@@ -1306,6 +1306,9 @@ typedef void (*xa_update_node_t)(struct xa_node *node);
 
 void xa_delete_node(struct xa_node *, xa_update_node_t);
 
+/* Shared by the radix-tree and XArray RCU release paths. */
+void radix_tree_node_rcu_free(struct rcu_head *head);
+
 /*
  * The xa_state is opaque to its users.  It contains various different pieces
  * of state involved in the current operation on the XArray.  It should be

@@ -5,6 +5,8 @@
 
 /dts-v1/;
 
+#define RK3308_RGB_HAS_OUTPUT_PORT
+
 #include "rk3308bs-evb-amic-v11.dts"
 #include "rk3308bs-evb-ext-mcu-v10.dtsi"
 

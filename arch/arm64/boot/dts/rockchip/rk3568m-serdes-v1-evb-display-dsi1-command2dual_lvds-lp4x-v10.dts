@@ -43,6 +43,8 @@
 };
 
 &dsi1 {
+	/delete-property/ #address-cells;
+	/delete-property/ #size-cells;
 	status = "okay";
 
 	ports {
@@ -96,11 +98,7 @@
 	pinctrl-0 = <&panel_reset_ser0_gpio &panel_enable_ser0_gpio>;
 
 	ports {
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		port@0 {
-			reg = <0>;
+		port {
 			rkx110_x120_in_dsi0: endpoint {
 				remote-endpoint = <&dsi0_out_rkx110_x120>;
 			};

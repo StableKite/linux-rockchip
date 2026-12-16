@@ -71,7 +71,7 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&key1_pin>;
 
-		button@1 {
+		button-1 {
 			debounce-interval = <50>;
 			gpios = <&gpio4 RK_PA0 GPIO_ACTIVE_LOW>;
 			label = "K1";
@@ -732,12 +732,13 @@
 };
 
 &reserved_memory {
-	linux,cma {
+	linux,cma@10000000 {
 		compatible = "shared-dma-pool";
 		inactive;
 		reusable;
 		reg = <0x0 0x10000000 0x0 0x00800000>;
 		linux,cma-default;
+		linux,cma-legacy-name = "linux,cma";
 	};
 
 	ramoops: ramoops@110000 {

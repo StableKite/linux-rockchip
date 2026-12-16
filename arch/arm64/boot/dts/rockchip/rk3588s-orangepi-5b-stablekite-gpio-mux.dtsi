@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/* GENERATED review-only board pad map; no pinmux/GPIO claims. */
+/* Source commit e53c988a482782ef85ff9b3559df5a3a4a63e093, board opi5b */
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+
+/ {
+    stablekite_gpio_mux: stablekite-gpio-mux {
+        compatible = "stablekite,gpio-mux-map-v1";
+        stablekite,board-id = "opi5b";
+        stablekite,board-model = "Orange Pi 5B";
+        stablekite,board-compatible = "rockchip,rk3588s-orangepi-5";
+        stablekite,source-commit = "e53c988a482782ef85ff9b3559df5a3a4a63e093";
+
+        profile-status-led {
+            stablekite,mode = "gpio";
+            stablekite,policy = "protected";
+            stablekite,pins = <1 2>;
+            stablekite,gpio-lines = <&gpio1 RK_PA2 GPIO_ACTIVE_HIGH>;
+        };
+        profile-sd-power {
+            stablekite,mode = "gpio";
+            stablekite,policy = "protected";
+            stablekite,pins = <4 13>;
+            stablekite,gpio-lines = <&gpio4 RK_PB5 GPIO_ACTIVE_LOW>;
+        };
+        profile-bt-reset {
+            stablekite,mode = "gpio";
+            stablekite,policy = "protected";
+            stablekite,pins = <3 6>;
+            stablekite,gpio-lines = <&gpio3 RK_PA6 GPIO_ACTIVE_HIGH>;
+        };
+        profile-wifi-power {
+            stablekite,mode = "gpio";
+            stablekite,policy = "protected";
+            stablekite,pins = <0 24>;
+            stablekite,gpio-lines = <&gpio0 RK_PD0 GPIO_ACTIVE_HIGH>;
+        };
+        profile-i2c6-m3 {
+            stablekite,mode = "i2c";
+            stablekite,policy = "protected";
+            stablekite,pins = <4 8 4 9>;
+            stablekite,gpio-lines = <&gpio4 RK_PB0 GPIO_ACTIVE_HIGH>, <&gpio4 RK_PB1 GPIO_ACTIVE_HIGH>;
+            stablekite,mux-group = "i2c6";
+        };
+        profile-pwm14-m1 {
+            stablekite,mode = "pwm";
+            stablekite,policy = "boot-only";
+            stablekite,pins = <4 10>;
+            stablekite,gpio-lines = <&gpio4 RK_PB2 GPIO_ACTIVE_HIGH>;
+            stablekite,mux-group = "pwm14";
+        };
+        profile-gpio4-b2 {
+            stablekite,mode = "gpio";
+            stablekite,policy = "gpio-review";
+            stablekite,pins = <4 10>;
+            stablekite,gpio-lines = <&gpio4 RK_PB2 GPIO_ACTIVE_HIGH>;
+        };
+        profile-spi0-m2 {
+            stablekite,mode = "spi";
+            stablekite,policy = "boot-only";
+            stablekite,pins = <1 9 1 10 1 11 1 12>;
+            stablekite,gpio-lines = <&gpio1 RK_PB1 GPIO_ACTIVE_HIGH>, <&gpio1 RK_PB2 GPIO_ACTIVE_HIGH>, <&gpio1 RK_PB3 GPIO_ACTIVE_HIGH>, <&gpio1 RK_PB4 GPIO_ACTIVE_HIGH>;
+            stablekite,mux-group = "spi0";
+        };
+        profile-gpio-spi0-m2 {
+            stablekite,mode = "gpio";
+            stablekite,policy = "gpio-review";
+            stablekite,pins = <1 9 1 10 1 11 1 12>;
+            stablekite,gpio-lines = <&gpio1 RK_PB1 GPIO_ACTIVE_HIGH>, <&gpio1 RK_PB2 GPIO_ACTIVE_HIGH>, <&gpio1 RK_PB3 GPIO_ACTIVE_HIGH>, <&gpio1 RK_PB4 GPIO_ACTIVE_HIGH>;
+        };
+    };
+};

@@ -2178,6 +2178,8 @@ static int __ocfs2_prepare_orphan_dir(struct inode *orphan_dir_inode,
  * @osb: ocfs2 file system
  * @ret_orphan_dir: Orphan dir inode - returned locked!
  * @blkno: Actual block number of the inode to be inserted into orphan dir.
+ * @name: buffer receiving the orphan directory entry name
+ * @dio: whether to prepare a direct-I/O orphan entry
  * @lookup: dir lookup result, to be passed back into functions like
  *          ocfs2_orphan_add
  *

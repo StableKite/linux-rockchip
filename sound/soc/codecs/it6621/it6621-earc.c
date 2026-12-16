@@ -540,6 +540,7 @@ static int it6621_read_cmdc_bulk(struct it6621_priv *priv, unsigned int devid,
 
 /**
  * it6621_set_latency - eARC TX Set latency request
+ * @priv: eARC device state
  *
  * @latency: latency in marco second, range from 0 to 250 ms.
  */
@@ -550,6 +551,7 @@ static void it6621_set_latency(struct it6621_priv *priv, unsigned int latency)
 
 /**
  * it6621_get_latency - Read eARC RX's Latency
+ * @priv: eARC device state
  *
  * @latency: latency in marco second, range from 0 to 250 ms.
  */
@@ -560,8 +562,9 @@ static int it6621_get_latency(struct it6621_priv *priv, unsigned int *latency)
 
 /**
  * it6621_reset_driver - should be set power down in ARC mode
+ * @priv: eARC device state
  *
- * @on: power on/down differential mode signal.
+ * @enabled: enable or disable the differential mode signal.
  */
 static void it6621_reset_driver(struct it6621_priv *priv, bool enabled)
 {

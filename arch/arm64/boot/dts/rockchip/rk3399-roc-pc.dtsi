@@ -6,7 +6,9 @@
 /dts-v1/;
 #include <dt-bindings/input/linux-event-codes.h>
 #include <dt-bindings/pwm/pwm.h>
+#define RK3399_EDP_SINGLE_INPUT
 #include "rk3399.dtsi"
+#undef RK3399_EDP_SINGLE_INPUT
 #include "rk3399-opp.dtsi"
 
 / {

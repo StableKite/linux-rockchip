@@ -1301,6 +1301,8 @@ struct linux_efi_memreserve {
 
 void __init efi_arch_mem_reserve(phys_addr_t addr, u64 size);
 
+struct attribute;
+umode_t efi_attr_is_visible(struct kobject *kobj, struct attribute *attr, int n);
 char *efi_systab_show_arch(char *str);
 
 /*

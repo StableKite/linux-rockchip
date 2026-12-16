@@ -729,11 +729,20 @@ int goodix_ts_irq_setup(struct goodix_ts_core *core_data);
 int goodix_ts_esd_init(struct goodix_ts_core *core);
 
 int goodix_ts_register_notifier(struct notifier_block *nb);
+int goodix_ts_unregister_notifier(struct notifier_block *nb);
+struct kobject *goodix_get_default_kobj(void);
+int goodix_start_later_init(struct goodix_ts_core *ts_core);
+int goodix_ts_stage2_init(struct goodix_ts_core *core_data);
+int goodix_ts_core_init(void);
+int goodix_ts_core_release(struct goodix_ts_core *core_data);
+void goodix_ts_dev_release(void);
+int goodix_i2c_write_trans_once(struct goodix_ts_device *dev, unsigned int reg,
+				unsigned char *data, unsigned int len);
 
 int goodix_ts_fb_notifier_callback(struct notifier_block *self,
 			unsigned long event, void *data);
 
-void goodix_msg_printf(const char *fmt, ...);
+__printf(1, 2) void goodix_msg_printf(const char *fmt, ...);
 #ifndef CONFIG_TOUCHSCREEN_GOODIX_GTX8_UPDATE
 static inline int goodix_do_fw_update(int mode)
 {

@@ -256,7 +256,7 @@ static int cuse_parse_one(char **pp, char *end, char **keyp, char **valp)
 }
 
 /**
- * cuse_parse_dev_info - parse device info
+ * cuse_parse_devinfo - parse device info
  * @p: device info string
  * @len: length of device info string
  * @devinfo: out parameter for parsed device info
@@ -309,6 +309,9 @@ struct cuse_init_args {
 
 /**
  * cuse_process_init_reply - finish initializing CUSE channel
+ * @fm: FUSE mount associated with the channel.
+ * @args: Arguments of the completed CUSE_INIT request.
+ * @error: Status of the request.
  *
  * This function creates the character device and sets up all the
  * required data structures for it.  Please read the comment at the

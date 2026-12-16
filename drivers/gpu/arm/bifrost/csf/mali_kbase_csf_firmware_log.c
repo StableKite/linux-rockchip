@@ -111,7 +111,7 @@ static ssize_t kbasep_csf_firmware_log_debugfs_read(struct file *file, char __us
 	unsigned int n_read;
 	unsigned long not_copied;
 	/* Limit reads to the kernel dump buffer size */
-	size_t mem = MIN(size, FIRMWARE_LOG_DUMP_BUF_SIZE);
+	size_t mem = MALI_MIN(size, FIRMWARE_LOG_DUMP_BUF_SIZE);
 	int ret;
 
 	struct firmware_trace_buffer *tb =

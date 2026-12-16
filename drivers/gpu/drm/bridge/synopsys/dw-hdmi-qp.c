@@ -3753,13 +3753,8 @@ static int dw_hdmi_connector_atomic_check(struct drm_connector *connector,
 	 * drm_display_mode and set phy status to enabled.
 	 */
 	if (!vmode->mpixelclock) {
-		struct dw_hdmi_qp *secondary = NULL;
 		u8 val;
 
-		if (hdmi->plat_data->left)
-			secondary = hdmi->plat_data->left;
-		else if (hdmi->plat_data->right)
-			secondary = hdmi->plat_data->right;
 		if (hdmi->plat_data->get_enc_in_encoding)
 			hdmi->hdmi_data.enc_in_encoding =
 				hdmi->plat_data->get_enc_in_encoding(data);

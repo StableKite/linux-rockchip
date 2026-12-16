@@ -52,6 +52,8 @@ unsigned long profile_pc(struct pt_regs *regs)
 }
 EXPORT_SYMBOL(profile_pc);
 
+void __init time_init(void);
+
 void __init time_init(void)
 {
 	u32 arch_timer_rate;

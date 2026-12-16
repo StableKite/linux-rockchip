@@ -3,6 +3,9 @@
  * Copyright (c) 2026 Rockchip Electronics Co., Ltd.
  */
 
+#ifndef RV1126B_FASTBOOT_EMMC_RAMDISK_C_MIB
+#define RV1126B_FASTBOOT_EMMC_RAMDISK_C_MIB 30
+#endif
 #include "rv1126b-evb1-v11-fastboot-emmc.dts"
 #include "rv1126b-evb1-v12.dtsi"
 
@@ -13,8 +16,4 @@
 
 &ramdisk_r {
 	reg = <0x48c40000 (60 * 0x00100000)>;
-};
-
-&ramdisk_c {
-	reg = <0x4c840000 (30 * 0x00100000)>;
 };

@@ -284,11 +284,7 @@
 		bus-format = <0>;
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 
 				sii9022_in_rgb: endpoint {
 					remote-endpoint = <&rgb_out_sii9022>;
@@ -463,11 +459,7 @@
 	ports {
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			rgb_out_sii9022: endpoint@0 {
-				reg = <0>;
+			rgb_out_sii9022: endpoint {
 				remote-endpoint = <&sii9022_in_rgb>;
 			};
 		};

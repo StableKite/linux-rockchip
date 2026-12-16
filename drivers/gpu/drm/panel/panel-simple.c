@@ -180,12 +180,17 @@ struct panel_desc {
 	/** @connector_type: LVDS, eDP, DSI, DPI, etc. */
 	int connector_type;
 
+	/** @init_seq: Commands sent when preparing the panel. */
 	struct panel_cmd_seq *init_seq;
+	/** @exit_seq: Commands sent when unpreparing the panel. */
 	struct panel_cmd_seq *exit_seq;
 
+	/** @cmd_type: Transport for the command sequences. */
 	enum panel_simple_cmd_type cmd_type;
 
+	/** @spi_read: Callback for reading a panel command over SPI. */
 	int (*spi_read)(struct device *dev, const u8 cmd, u8 *val);
+	/** @spi_write: Callback for writing a panel command over SPI. */
 	int (*spi_write)(struct device *dev, const u8 *data, size_t len, u8 type);
 };
 

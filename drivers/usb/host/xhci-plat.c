@@ -106,6 +106,7 @@ static int xhci_plat_start(struct usb_hcd *hcd)
 }
 
 #ifdef CONFIG_OF
+#ifndef CONFIG_ARCH_ROCKCHIP
 static const struct xhci_plat_priv xhci_plat_marvell_armada = {
 	.init_quirk = xhci_mvebu_mbus_init_quirk,
 };
@@ -125,6 +126,7 @@ static const struct xhci_plat_priv xhci_plat_renesas_rcar_gen3 = {
 static const struct xhci_plat_priv xhci_plat_brcm = {
 	.quirks = XHCI_RESET_ON_RESUME | XHCI_SUSPEND_RESUME_CLKS,
 };
+#endif
 
 static const struct of_device_id usb_xhci_of_match[] = {
 	{

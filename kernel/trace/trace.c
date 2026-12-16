@@ -3794,7 +3794,7 @@ static void test_can_verify(void)
  * warn and print "[UNSAFE MEMORY]" in place of the dereferenced string
  * pointer.
  */
-void trace_check_vprintf(struct trace_iterator *iter, const char *fmt,
+void __printf(2, 0) trace_check_vprintf(struct trace_iterator *iter, const char *fmt,
 			 va_list ap)
 {
 	const char *p = fmt;

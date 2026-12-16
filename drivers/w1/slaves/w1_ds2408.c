@@ -207,7 +207,13 @@ out:
 
 
 /**
- * Writing to the activity file resets the activity latches.
+ * activity_write - reset the activity latches via the activity attribute
+ * @filp: file associated with the write
+ * @kobj: 1-Wire slave device object
+ * @bin_attr: activity attribute
+ * @buf: data buffer for the trigger write
+ * @off: offset, required to be zero
+ * @count: length, required to be one byte
  */
 static ssize_t activity_write(struct file *filp, struct kobject *kobj,
 			      struct bin_attribute *bin_attr, char *buf,

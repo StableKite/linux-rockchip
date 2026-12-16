@@ -464,19 +464,11 @@ void nvp6158_coax_tx_16bit_cmd_send( nvp6158_coax_str *ps_coax_str )
 	NC_VIVO_CH_FORMATDEF vivofmt	= ps_coax_str->fmt_def;
 	NC_FORMAT_STANDARD format = NVP6158_GetFmtStd_from_Fmtdef(vivofmt);
 
-	unsigned char tx_bank		= 0x00;
-	unsigned char tx_cmd_addr	= 0x00;
-	unsigned char tx_shot_addr	= 0x00;
 	unsigned char command[32]	={0,};
 
 	// UP Stream get from coax table
-	NC_VD_COAX_Init_STR *CoaxVal = __NC_VD_COAX_InitFormat_Get(vivofmt);    // Get from Coax_Tx_Init Table
 	NC_VD_ACP_CMDDEF_STR *pCMD   = __NC_VD_ACP_Get_CommandFormat_Get(cmd);  // Get From Coax_Tx_Command Table
 	printk("[drv_coax]Ch: %d Command >>>>> %s\n", ch, pCMD->name );
-
-	tx_bank      = CoaxVal->tx_bank;
-	tx_cmd_addr  = CoaxVal->tx_cmd_addr;
-	tx_shot_addr = CoaxVal->tx_shot_addr;
 
 	// UP Stream command copy in coax command table
 	cmd_cnt = __NC_VD_COAX_16bit_Command_Copy( format, vivofmt, command, pCMD );

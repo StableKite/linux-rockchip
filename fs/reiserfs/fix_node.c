@@ -1932,10 +1932,10 @@ static int dc_check_balance_leaf(struct tree_balance *tb, int h)
 	 * contains node being balanced.  The mnemonic is that the
 	 * attempted change in node space used level is levbytes bytes.
 	 */
-	int levbytes;
+	int levbytes __maybe_unused; /* RFALSE diagnostic */
 
 	/* the maximal item size */
-	int maxsize, ret;
+	int maxsize __maybe_unused, ret;
 
 	/*
 	 * S0 is the node whose balance is currently being checked,

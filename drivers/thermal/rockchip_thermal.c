@@ -63,9 +63,7 @@ enum adc_sort_mode {
 
 #include "thermal_hwmon.h"
 
-/**
- * The max sensors is seven in rockchip SoCs.
- */
+/* A Rockchip SoC can provide up to seven TSADC sensors. */
 #define SOC_MAX_SENSORS	7
 
 struct phy_config {
@@ -103,6 +101,7 @@ struct chip_tsadc_table {
  * @tshut_polarity: the hardware-controlled active polarity (0:LOW 1:HIGH)
  * @phy_init: SoC special initialize tsadc phy method
  * @initialize: SoC special initialize tsadc controller method
+ * @suspend: Optional SoC-specific controller suspend callback.
  * @irq_ack: clear the interrupt
  * @control: enable/disable method for the tsadc controller
  * @get_temp: get the temperature
@@ -177,7 +176,7 @@ struct rockchip_thermal_sensor {
  * @pdev: platform device of thermal
  * @reset: the reset controller of tsadc
  * @sensors: array of thermal sensors
- * @clk: the bulk clk of tsadc, include controller clock and peripherals bus clock
+ * @clks: Bulk clock handles for the controller and peripheral bus.
  * @num_clks: the number of tsadc clks
  * @grf: the general register file will be used to do static set by software
  * @regs: the base address of tsadc controller
@@ -186,6 +185,7 @@ struct rockchip_thermal_sensor {
  * @pinctrl: the pinctrl of tsadc
  * @gpio_state: pinctrl select gpio function
  * @otp_state: pinctrl select otp out function
+ * @phy_cfg: Bias and offset settings for the sensor PHY.
  * @panic_nb: panic notifier block
  */
 struct rockchip_thermal_data {
@@ -211,8 +211,8 @@ struct rockchip_thermal_data {
 	struct notifier_block panic_nb;
 };
 
-/**
- * TSADC Sensor Register description:
+/*
+ * TSADC register layout.
  *
  * TSADCV2_* are used for RK3288 SoCs, the other chips can reuse it.
  * TSADCV3_* are used for newer SoCs than RK3288. (e.g: RK3228, RK3399)
@@ -386,6 +386,7 @@ struct tsadc_table {
 	int temp;
 };
 
+#ifdef CONFIG_CPU_RV1106
 static const struct tsadc_table rv1106_code_table[] = {
 	{0, MIN_TEMP},
 	{363, MIN_TEMP},
@@ -396,7 +397,9 @@ static const struct tsadc_table rv1106_code_table[] = {
 	{758, MAX_TEMP},
 	{TSADCV2_DATA_MASK, MAX_TEMP},
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1108
 static const struct tsadc_table rv1108_table[] = {
 	{0, MIN_TEMP},
 	{342, MIN_TEMP},
@@ -437,6 +440,7 @@ static const struct tsadc_table rv1108_table[] = {
 	{722, MAX_TEMP},
 	{TSADCV2_DATA_MASK, MAX_TEMP},
 };
+#endif
 
 static const struct tsadc_table rk1808_code_table[] = {
 	{0, MIN_TEMP},
@@ -479,6 +483,7 @@ static const struct tsadc_table rk1808_code_table[] = {
 	{TSADCV2_DATA_MASK, MAX_TEMP},
 };
 
+#if defined(CONFIG_CPU_RK322X) || defined(CONFIG_CPU_RK3366)
 static const struct tsadc_table rk3228_code_table[] = {
 	{0, MIN_TEMP},
 	{568, MIN_TEMP},
@@ -519,7 +524,9 @@ static const struct tsadc_table rk3228_code_table[] = {
 	{821, MAX_TEMP},
 	{TSADCV2_DATA_MASK, MAX_TEMP},
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3288
 static const struct tsadc_table rk3288_code_table[] = {
 	{TSADCV2_DATA_MASK, MIN_TEMP},
 	{3833, MIN_TEMP},
@@ -562,6 +569,7 @@ static const struct tsadc_table rk3288_code_table[] = {
 	{3195, MAX_TEMP},
 	{0, MAX_TEMP},
 };
+#endif
 
 static const struct tsadc_table rk3328_code_table[] = {
 	{0, MIN_TEMP},
@@ -606,6 +614,7 @@ static const struct tsadc_table rk3328_code_table[] = {
 	{TSADCV2_DATA_MASK, MAX_TEMP},
 };
 
+#ifdef CONFIG_CPU_RK3368
 static const struct tsadc_table rk3368_code_table[] = {
 	{0, MIN_TEMP},
 	{98, MIN_TEMP},
@@ -646,6 +655,7 @@ static const struct tsadc_table rk3368_code_table[] = {
 	{193, MAX_TEMP},
 	{TSADCV3_DATA_MASK, MAX_TEMP},
 };
+#endif
 
 static const struct tsadc_table rk3399_code_table[] = {
 	{0, MIN_TEMP},
@@ -688,6 +698,7 @@ static const struct tsadc_table rk3399_code_table[] = {
 	{TSADCV3_DATA_MASK, MAX_TEMP},
 };
 
+#ifdef CONFIG_CPU_RK3506
 static const struct tsadc_table rk3506_code_table[] = {
 	{0, MIN_TEMP},
 	{362, MIN_TEMP},
@@ -698,6 +709,7 @@ static const struct tsadc_table rk3506_code_table[] = {
 	{779, MAX_TEMP},
 	{TSADCV2_DATA_MASK, MAX_TEMP},
 };
+#endif
 
 static const struct tsadc_table rk3528_code_table[] = {
 	{0, MIN_TEMP},
@@ -740,6 +752,7 @@ static const struct tsadc_table rk3528_code_table[] = {
 	{TSADCV5_DATA_MASK, MAX_TEMP},
 };
 
+#ifdef CONFIG_CPU_RK3562
 static const struct tsadc_table rk3562_code_table[] = {
 	{0, MIN_TEMP},
 	{1385, MIN_TEMP},
@@ -780,6 +793,7 @@ static const struct tsadc_table rk3562_code_table[] = {
 	{1793, MAX_TEMP},
 	{TSADCV2_DATA_MASK, MAX_TEMP},
 };
+#endif
 
 static const struct tsadc_table rk3568_code_table[] = {
 	{0, MIN_TEMP},
@@ -1095,6 +1109,7 @@ static void rk_tsadcv5_initialize(struct regmap *grf, void __iomem *regs,
 			     GRF_TSADC_BANDGAP_CHOPPER_EN);
 }
 
+#ifdef CONFIG_CPU_RV1126
 static void rk_tsadcv6_initialize(struct regmap *grf, void __iomem *regs,
 				  enum tshut_polarity tshut_polarity)
 {
@@ -1104,6 +1119,7 @@ static void rk_tsadcv6_initialize(struct regmap *grf, void __iomem *regs,
 		regmap_write(grf, RV1126_GRF0_TSADC_CON,
 			     RV1126_GRF0_TSADC_TRM);
 }
+#endif
 
 static void rk_tsadcv7_initialize(struct regmap *grf, void __iomem *regs,
 				  enum tshut_polarity tshut_polarity)
@@ -1167,6 +1183,7 @@ static void rk_tsadcv8_initialize(struct regmap *grf, void __iomem *regs,
 			       regs + TSADCV2_AUTO_CON);
 }
 
+#ifdef CONFIG_CPU_RV1106
 static void rk_tsadcv9_initialize(struct regmap *grf, void __iomem *regs,
 				  enum tshut_polarity tshut_polarity)
 {
@@ -1195,6 +1212,7 @@ static void rk_tsadcv9_initialize(struct regmap *grf, void __iomem *regs,
 	writel_relaxed(TSADCV3_AUTO_Q_SEL_EN | (TSADCV3_AUTO_Q_SEL_EN << 16),
 		       regs + TSADCV2_AUTO_CON);
 }
+#endif
 
 static void rk_tsadcv10_initialize(struct regmap *grf, void __iomem *regs,
 				   enum tshut_polarity tshut_polarity)
@@ -1237,6 +1255,7 @@ static void rk_tsadcv11_initialize(struct regmap *grf, void __iomem *regs,
 	}
 }
 
+#ifdef CONFIG_CPU_RK3562
 static void rk_tsadcv12_initialize(struct regmap *grf, void __iomem *regs,
 				   enum tshut_polarity tshut_polarity)
 {
@@ -1267,7 +1286,9 @@ static void rk_tsadcv12_initialize(struct regmap *grf, void __iomem *regs,
 		usleep_range(100, 200);
 	}
 }
+#endif
 
+#ifdef CONFIG_CPU_RK3506
 static void rk_tsadcv13_initialize(struct regmap *grf, void __iomem *regs,
 				  enum tshut_polarity tshut_polarity)
 {
@@ -1294,7 +1315,9 @@ static void rk_tsadcv13_initialize(struct regmap *grf, void __iomem *regs,
 	writel_relaxed(TSADCV3_AUTO_Q_SEL_EN | TSADCV3_AUTO_Q_SEL_EN_MASK,
 		       regs + TSADCV2_AUTO_CON);
 }
+#endif
 
+#if defined(CONFIG_CPU_RK3538) || defined(CONFIG_CPU_RV1126B)
 static void rk_tsadcv14_initialize(struct regmap *grf, void __iomem *regs,
 				   enum tshut_polarity tshut_polarity)
 {
@@ -1313,12 +1336,16 @@ static void rk_tsadcv14_initialize(struct regmap *grf, void __iomem *regs,
 		writel_relaxed(TSADCV2_AUTO_TSHUT_POLARITY_MASK,
 			       regs + TSADCV2_AUTO_CON);
 }
+#endif
 
+#ifdef CONFIG_CPU_RK3506
 static void rk3506_tsadc_suspend(struct regmap *grf, void __iomem *regs)
 {
 	regmap_write(grf, RK3506_GRF_TSADC_CON, RV1106_VOGRF_TSADC_TSEN & 0xffff0000);
 }
+#endif
 
+#if defined(CONFIG_CPU_RK3288) || defined(CONFIG_CPU_RK3368)
 static void rk_tsadcv2_irq_ack(void __iomem *regs)
 {
 	u32 val;
@@ -1326,6 +1353,7 @@ static void rk_tsadcv2_irq_ack(void __iomem *regs)
 	val = readl_relaxed(regs + TSADCV2_INT_PD);
 	writel_relaxed(val & TSADCV2_INT_PD_CLEAR_MASK, regs + TSADCV2_INT_PD);
 }
+#endif
 
 static void rk_tsadcv3_irq_ack(void __iomem *regs)
 {
@@ -1413,6 +1441,7 @@ static int rk_tsadcv4_get_temp(const struct chip_tsadc_table *table,
 	return rk_tsadcv2_code_to_temp(table, val, temp);
 }
 
+#ifdef CONFIG_CPU_RV1126B
 static int rk_tsadc_limit_amplitude(int new_temp, bool enable)
 {
 	static int last_temp = INT_MAX;
@@ -1459,7 +1488,9 @@ static int rk_tsadcv5_get_temp(const struct chip_tsadc_table *table,
 
 	return 0;
 }
+#endif
 
+#ifdef CONFIG_CPU_RK3538
 static int rk_tsadcv6_get_temp(const struct chip_tsadc_table *table,
 			       int chn, void __iomem *regs, int *temp)
 {
@@ -1477,6 +1508,7 @@ static int rk_tsadcv6_get_temp(const struct chip_tsadc_table *table,
 
 	return 0;
 }
+#endif
 
 static int rk_tsadcv2_alarm_temp(const struct chip_tsadc_table *table,
 				 int chn, void __iomem *regs, int temp)
@@ -1539,6 +1571,7 @@ static int rk_tsadcv3_alarm_temp(const struct chip_tsadc_table *table,
 	return 0;
 }
 
+#if defined(CONFIG_CPU_RK3538) || defined(CONFIG_CPU_RV1126B)
 static int rk_tsadcv4_alarm_temp(const struct chip_tsadc_table *table,
 				 int chn, void __iomem *regs, int temp)
 {
@@ -1566,6 +1599,7 @@ static int rk_tsadcv4_alarm_temp(const struct chip_tsadc_table *table,
 
 	return 0;
 }
+#endif
 
 static int rk_tsadcv2_tshut_temp(const struct chip_tsadc_table *table,
 				 int chn, void __iomem *regs, int temp)
@@ -1605,6 +1639,7 @@ static int rk_tsadcv3_tshut_temp(const struct chip_tsadc_table *table,
 	return 0;
 }
 
+#if defined(CONFIG_CPU_RK3538) || defined(CONFIG_CPU_RV1126B)
 static int rk_tsadcv4_tshut_temp(const struct chip_tsadc_table *table,
 				 int chn, void __iomem *regs, int temp)
 {
@@ -1624,6 +1659,7 @@ static int rk_tsadcv4_tshut_temp(const struct chip_tsadc_table *table,
 
 	return 0;
 }
+#endif
 
 static void rk_tsadcv2_tshut_mode(struct regmap *grf, int chn,
 				  void __iomem *regs,
@@ -1643,6 +1679,7 @@ static void rk_tsadcv2_tshut_mode(struct regmap *grf, int chn,
 	writel_relaxed(val, regs + TSADCV2_INT_EN);
 }
 
+#ifdef CONFIG_CPU_RV1126
 static void rk_tsadcv3_tshut_mode(struct regmap *grf, int chn,
 				  void __iomem *regs,
 				  enum tshut_mode mode)
@@ -1666,6 +1703,7 @@ static void rk_tsadcv3_tshut_mode(struct regmap *grf, int chn,
 
 	writel_relaxed(val, regs + TSADCV2_INT_EN);
 }
+#endif
 
 static void rk_tsadcv4_tshut_mode(struct regmap *grf, int chn,
 				  void __iomem *regs,
@@ -1684,6 +1722,7 @@ static void rk_tsadcv4_tshut_mode(struct regmap *grf, int chn,
 	writel_relaxed(val_cru, regs + TSADCV3_HSHUT_CRU_INT_EN);
 }
 
+#ifdef CONFIG_CPU_RV1126
 static int rk_tsadcv1_get_trim_code(const struct chip_tsadc_table *table,
 				    int code, int trim_base, int trim_base_frac)
 {
@@ -1692,6 +1731,7 @@ static int rk_tsadcv1_get_trim_code(const struct chip_tsadc_table *table,
 
 	return code - base_code;
 }
+#endif
 
 static int rk_tsadcv2_get_trim_code(const struct chip_tsadc_table *table,
 				    int code, int trim_base, int trim_base_frac)
@@ -1734,6 +1774,7 @@ static int rk_tsadcv1_set_clk_rate(struct platform_device *pdev)
 	return 0;
 }
 
+#ifdef CONFIG_CPU_RV1126B
 static void rv1126b_tsadc_phy_init(struct device *dev, struct regmap *grf,
 				   void __iomem *reg, struct phy_config *phy_cfg)
 {
@@ -1764,7 +1805,9 @@ static void rv1126b_tsadc_phy_init(struct device *dev, struct regmap *grf,
 	regmap_write(grf, RV1126B_GRF_TSADC_CON1, RV1126B_UNLOCK_TRIGGER_MASK);
 	rk_tsadc_limit_amplitude(0, false);
 }
+#endif
 
+#ifdef CONFIG_CPU_RK3538
 static void rk3538_tsadc_phy_init(struct device *dev, struct regmap *grf,
 				   void __iomem *reg, struct phy_config *phy_cfg)
 {
@@ -1794,6 +1837,7 @@ static void rk3538_tsadc_phy_init(struct device *dev, struct regmap *grf,
 		     RV1126B_UNLOCK_TRIGGER | RV1126B_UNLOCK_TRIGGER_MASK);
 	regmap_write(grf, RK3538_PHPL_GRF_TSADC_CON1, RV1126B_UNLOCK_TRIGGER_MASK);
 }
+#endif
 
 static const struct rockchip_tsadc_chip px30_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
@@ -1842,6 +1886,7 @@ static const struct rockchip_tsadc_chip px30s_tsadc_data = {
 	},
 };
 
+#ifdef CONFIG_CPU_RV1106
 static const struct rockchip_tsadc_chip rv1106_tsadc_data = {
 	/* top, big_core0, big_core1, little_core, center, gpu, npu */
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
@@ -1863,7 +1908,9 @@ static const struct rockchip_tsadc_chip rv1106_tsadc_data = {
 		.mode = ADC_INCREMENT,
 	},
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1108
 static const struct rockchip_tsadc_chip rv1108_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
 	.chn_num = 1, /* one channel for tsadc */
@@ -1887,7 +1934,9 @@ static const struct rockchip_tsadc_chip rv1108_tsadc_data = {
 		.mode = ADC_INCREMENT,
 	},
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126
 static const struct rockchip_tsadc_chip rv1126_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
 	.chn_num = 1, /* one channel for tsadc */
@@ -1913,7 +1962,9 @@ static const struct rockchip_tsadc_chip rv1126_tsadc_data = {
 		.mode = ADC_INCREMENT,
 	},
 };
+#endif
 
+#ifdef CONFIG_CPU_RV1126B
 static const struct rockchip_tsadc_chip rv1126b_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
 	.chn_num = 1, /* one channel for tsadc */
@@ -1929,6 +1980,7 @@ static const struct rockchip_tsadc_chip rv1126b_tsadc_data = {
 	.set_tshut_temp = rk_tsadcv4_tshut_temp,
 	.set_tshut_mode = rk_tsadcv4_tshut_mode,
 };
+#endif
 
 static const struct rockchip_tsadc_chip rk1808_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
@@ -1954,6 +2006,7 @@ static const struct rockchip_tsadc_chip rk1808_tsadc_data = {
 	},
 };
 
+#ifdef CONFIG_CPU_RK322X
 static const struct rockchip_tsadc_chip rk3228_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
 	.chn_num = 1, /* one channel for tsadc */
@@ -1977,7 +2030,9 @@ static const struct rockchip_tsadc_chip rk3228_tsadc_data = {
 		.mode = ADC_INCREMENT,
 	},
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3288
 static const struct rockchip_tsadc_chip rk3288_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 1, /* cpu sensor is channel 1 */
 	.chn_id[SENSOR_GPU] = 2, /* gpu sensor is channel 2 */
@@ -2002,7 +2057,9 @@ static const struct rockchip_tsadc_chip rk3288_tsadc_data = {
 		.mode = ADC_DECREMENT,
 	},
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3308
 static const struct rockchip_tsadc_chip rk3308_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
 	.chn_id[SENSOR_GPU] = 1, /* gpu sensor is channel 1 */
@@ -2026,6 +2083,7 @@ static const struct rockchip_tsadc_chip rk3308_tsadc_data = {
 		.mode = ADC_INCREMENT,
 	},
 };
+#endif
 
 static const struct rockchip_tsadc_chip rk3308bs_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
@@ -2076,6 +2134,7 @@ static const struct rockchip_tsadc_chip rk3328_tsadc_data = {
 	},
 };
 
+#ifdef CONFIG_CPU_RK3366
 static const struct rockchip_tsadc_chip rk3366_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
 	.chn_id[SENSOR_GPU] = 1, /* gpu sensor is channel 1 */
@@ -2100,7 +2159,9 @@ static const struct rockchip_tsadc_chip rk3366_tsadc_data = {
 		.mode = ADC_INCREMENT,
 	},
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3368
 static const struct rockchip_tsadc_chip rk3368_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
 	.chn_id[SENSOR_GPU] = 1, /* gpu sensor is channel 1 */
@@ -2125,6 +2186,7 @@ static const struct rockchip_tsadc_chip rk3368_tsadc_data = {
 		.mode = ADC_INCREMENT,
 	},
 };
+#endif
 
 static const struct rockchip_tsadc_chip rk3399_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
@@ -2151,6 +2213,7 @@ static const struct rockchip_tsadc_chip rk3399_tsadc_data = {
 	},
 };
 
+#ifdef CONFIG_CPU_RK3506
 static const struct rockchip_tsadc_chip rk3506_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
 	.chn_num = 1, /* seven channels for tsadc */
@@ -2174,6 +2237,7 @@ static const struct rockchip_tsadc_chip rk3506_tsadc_data = {
 		.mode = ADC_INCREMENT,
 	},
 };
+#endif
 
 static const struct rockchip_tsadc_chip rk3528_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
@@ -2201,6 +2265,7 @@ static const struct rockchip_tsadc_chip rk3528_tsadc_data = {
 	},
 };
 
+#ifdef CONFIG_CPU_RK3538
 static const struct rockchip_tsadc_chip rk3538_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
 	.chn_num = 1, /* one channel for tsadc */
@@ -2216,7 +2281,9 @@ static const struct rockchip_tsadc_chip rk3538_tsadc_data = {
 	.set_tshut_temp = rk_tsadcv4_tshut_temp,
 	.set_tshut_mode = rk_tsadcv4_tshut_mode,
 };
+#endif
 
+#ifdef CONFIG_CPU_RK3562
 static const struct rockchip_tsadc_chip rk3562_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
 	.chn_num = 1, /* one channels for tsadc */
@@ -2242,6 +2309,7 @@ static const struct rockchip_tsadc_chip rk3562_tsadc_data = {
 		.mode = ADC_INCREMENT,
 	},
 };
+#endif
 
 static const struct rockchip_tsadc_chip rk3568_tsadc_data = {
 	.chn_id[SENSOR_CPU] = 0, /* cpu sensor is channel 0 */
@@ -2722,7 +2790,7 @@ rockchip_thermal_register_sensor(struct platform_device *pdev,
 }
 
 /**
- * Reset TSADC Controller, reset all tsadc registers.
+ * rockchip_thermal_reset_controller - Reset all TSADC registers.
  * @reset: the reset controller of tsadc
  */
 static void rockchip_thermal_reset_controller(struct reset_control *reset)

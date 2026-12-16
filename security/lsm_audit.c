@@ -190,7 +190,8 @@ static inline void print_ipv4_addr(struct audit_buffer *ab, __be32 addr,
 
 /**
  * dump_common_audit_data - helper to dump common audit data
- * @a : common audit data
+ * @ab: audit buffer receiving formatted output
+ * @a: common audit data
  *
  */
 static void dump_common_audit_data(struct audit_buffer *ab,

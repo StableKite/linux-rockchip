@@ -3,14 +3,14 @@
  * Copyright (c) 2022 Rockchip Electronics Co., Ltd.
  */
 
-/delete-node/ &cpu_l0;
-/delete-node/ &cpu_l1;
-/delete-node/ &cpu_l2;
-/delete-node/ &cpu_l3;
+/* Declare the LITTLE CPUs last to preserve the big-first enumeration order. */
+#define RK3588_CPU_SWAP
+#include "rk3588.dtsi"
+#undef RK3588_CPU_SWAP
 
 / {
 	cpus {
-		cpu_l0: cpu@0000 {
+		cpu_l0: cpu@0 {
 			device_type = "cpu";
 			compatible = "arm,cortex-a55";
 			reg = <0x0>;
@@ -30,7 +30,7 @@
 			dynamic-power-coefficient = <100>;
 		};
 
-		cpu_l1: cpu@0100 {
+		cpu_l1: cpu@100 {
 			device_type = "cpu";
 			compatible = "arm,cortex-a55";
 			reg = <0x100>;
@@ -48,7 +48,7 @@
 			next-level-cache = <&l2_cache_l1>;
 		};
 
-		cpu_l2: cpu@0200 {
+		cpu_l2: cpu@200 {
 			device_type = "cpu";
 			compatible = "arm,cortex-a55";
 			reg = <0x200>;
@@ -66,7 +66,7 @@
 			next-level-cache = <&l2_cache_l2>;
 		};
 
-		cpu_l3: cpu@0300 {
+		cpu_l3: cpu@300 {
 			device_type = "cpu";
 			compatible = "arm,cortex-a55";
 			reg = <0x300>;

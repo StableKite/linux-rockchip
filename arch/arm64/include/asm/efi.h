@@ -15,6 +15,9 @@
 #ifdef CONFIG_EFI
 extern void efi_init(void);
 
+/* EFI assembly wrapper reports firmware clobbering x18 via this helper. */
+asmlinkage efi_status_t efi_handle_corrupted_x18(efi_status_t s, const char *f);
+
 bool efi_runtime_fixup_exception(struct pt_regs *regs, const char *msg);
 #else
 #define efi_init()

@@ -3262,6 +3262,52 @@ static struct cyttsp5_hid_report *find_report_desc(struct cyttsp5_core_data *cd,
 	return report;
 }
 
+const char * const cyttsp5_tch_abs_string[] = {
+	[CY_TCH_X]	= "X",
+	[CY_TCH_Y]	= "Y",
+	[CY_TCH_P]	= "P",
+	[CY_TCH_T]	= "T",
+	[CY_TCH_E]	= "E",
+	[CY_TCH_O]	= "O",
+	[CY_TCH_TIP]	= "TIP",
+	[CY_TCH_MAJ]	= "MAJ",
+	[CY_TCH_MIN]	= "MIN",
+	[CY_TCH_OR]	= "OR",
+	[CY_TCH_NUM_ABS] = "INVALID",
+};
+
+const char * const cyttsp5_tch_hdr_string[] = {
+	[CY_TCH_TIME]	= "SCAN TIME",
+	[CY_TCH_NUM]	= "NUMBER OF RECORDS",
+	[CY_TCH_LO]	= "LARGE OBJECT",
+	[CY_TCH_NOISE]	= "NOISE EFFECT",
+	[CY_TCH_COUNTER] = "REPORT_COUNTER",
+	[CY_TCH_NUM_HDR] = "INVALID",
+};
+
+static const int cyttsp5_tch_abs_field_map[] = {
+	[CY_TCH_X]	= 0x00010030 /* HID_GD_X */,
+	[CY_TCH_Y]	= 0x00010031 /* HID_GD_Y */,
+	[CY_TCH_P]	= HID_DI_PRESSURE,
+	[CY_TCH_T]	= HID_DI_CONTACTID,
+	[CY_TCH_E]	= HID_CY_EVENTID,
+	[CY_TCH_O]	= HID_CY_TOUCHTYPE,
+	[CY_TCH_TIP]	= HID_DI_TIP,
+	[CY_TCH_MAJ]	= HID_CY_MAJORAXISLENGTH,
+	[CY_TCH_MIN]	= HID_CY_MINORAXISLENGTH,
+	[CY_TCH_OR]	= HID_CY_ORIENTATION,
+	[CY_TCH_NUM_ABS] = 0,
+};
+
+static const int cyttsp5_tch_hdr_field_map[] = {
+	[CY_TCH_TIME]	= HID_DI_SCANTIME,
+	[CY_TCH_NUM]	= HID_DI_CONTACTCOUNT,
+	[CY_TCH_LO]	= HID_CY_LARGEOBJECT,
+	[CY_TCH_NOISE]	= HID_CY_NOISEEFFECTS,
+	[CY_TCH_COUNTER] = HID_CY_REPORTCOUNTER,
+	[CY_TCH_NUM_HDR] = 0,
+};
+
 static int setup_report_descriptor(struct cyttsp5_core_data *cd)
 {
 	struct cyttsp5_sysinfo *si = &cd->sysinfo;
@@ -5168,7 +5214,9 @@ static ssize_t cyttsp5_drv_debug_store(struct device *dev,
 	unsigned long value;
 	int rc;
 	u8 return_data[8];
+#ifdef CYTTSP_WATCHDOG_DELAY_ENBALE
 	static u8 wd_disabled;
+#endif
 	u32 input_data[2];
 	int length;
 
@@ -5186,8 +5234,8 @@ static ssize_t cyttsp5_drv_debug_store(struct device *dev,
 	/* Start watchdog timer command */
 	if (value == CY_DBG_HID_START_WD) {
 		dev_info(dev, "%s: start watchdog (cd=%p)\n", __func__, cd);
-		wd_disabled = 0;
 #ifdef CYTTSP_WATCHDOG_DELAY_ENBALE
+		wd_disabled = 0;
 		cyttsp5_start_wd_timer(cd);
 #endif
 		goto cyttsp5_drv_debug_store_exit;
@@ -5199,7 +5247,9 @@ static ssize_t cyttsp5_drv_debug_store(struct device *dev,
 #endif
 	if (value == CY_DBG_HID_STOP_WD) {
 		dev_info(dev, "%s: stop watchdog (cd=%p)\n", __func__, cd);
+#ifdef CYTTSP_WATCHDOG_DELAY_ENBALE
 		wd_disabled = 1;
+#endif
 		goto cyttsp5_drv_debug_store_exit;
 	}
 
@@ -5238,11 +5288,15 @@ static ssize_t cyttsp5_drv_debug_store(struct device *dev,
 	case CY_DBG_HID_SET_POWER_ON:
 		dev_info(dev, "%s: hid_set_power_on (cd=%p)\n", __func__, cd);
 		cyttsp5_hid_cmd_set_power(cd, HID_POWER_ON);
+#ifdef CYTTSP_WATCHDOG_DELAY_ENBALE
 		wd_disabled = 0;
+#endif
 		break;
 	case CY_DBG_HID_SET_POWER_SLEEP:
 		dev_info(dev, "%s: hid_set_power_off (cd=%p)\n", __func__, cd);
+#ifdef CYTTSP_WATCHDOG_DELAY_ENBALE
 		wd_disabled = 1;
+#endif
 		cyttsp5_hid_cmd_set_power(cd, HID_POWER_SLEEP);
 		break;
 	case CY_DBG_HID_NULL:
@@ -5980,7 +6034,6 @@ static void cyttsp5_setup_fb_notifier(struct cyttsp5_core_data *cd)
 static int cyttsp5_setup_irq_gpio(struct cyttsp5_core_data *cd)
 {
 	struct device *dev = cd->dev;
-	unsigned long irq_flags;
 	int rc; //reg, val;
 
 	/* Initialize IRQ */
@@ -5993,13 +6046,6 @@ static int cyttsp5_setup_irq_gpio(struct cyttsp5_core_data *cd)
 
 	parade_debug(dev, DEBUG_LEVEL_1, "%s: initialize threaded irq=%d\n",
 		__func__, cd->irq);
-	if (cd->cpdata->level_irq_udelay > 0)
-		/* use level triggered interrupts */
-		irq_flags = IRQF_TRIGGER_LOW | IRQF_ONESHOT;
-	else
-		/* use edge triggered interrupts */
-		irq_flags = IRQF_TRIGGER_FALLING | IRQF_ONESHOT ;
-
 	rc = request_threaded_irq(cd->irq, NULL, cyttsp5_irq, IRQF_TRIGGER_LOW | IRQF_ONESHOT | IRQF_NO_SUSPEND,
 		dev_name(dev), cd);
 	if (rc < 0)

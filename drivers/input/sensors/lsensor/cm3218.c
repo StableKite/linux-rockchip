@@ -329,7 +329,6 @@ static int sensor_report_value(struct i2c_client *client)
 	struct sensor_private_data *sensor =
 	    (struct sensor_private_data *)i2c_get_clientdata(client);
 	int result = 0;
-	int index = 0;
 
 	/* clean interrupt flag and disable it during reading data */
 	if (sensor->pdata->irq_enable) {
@@ -339,7 +338,7 @@ static int sensor_report_value(struct i2c_client *client)
 
 	cm3218_read_lux(client, &result);
 	als_code = result;
-	index = light_report_value(sensor->input_dev, 200 * result);
+	light_report_value(sensor->input_dev, 200 * result);
 
 	/* enable interrupt after read data */
 	if (sensor->pdata->irq_enable) {

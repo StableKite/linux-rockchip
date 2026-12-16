@@ -100,7 +100,7 @@ void gt1x_irq_enable(void)
 }
 
 /**
- * gt1x_irq_enable - disable irq function.
+ * gt1x_irq_disable - disable the touchscreen IRQ.
  *
  */
 void gt1x_irq_disable(void)
@@ -156,7 +156,7 @@ static irqreturn_t gt1x_ts_irq_handler(int irq, void *dev_id)
  * @id: trackId
  * @x:  input x coordinate
  * @y:  input y coordinate
- * @w:  input pressure
+ * @size: input pressure and touch size
  * Return: none.
  */
 void gt1x_touch_down(s32 x, s32 y, s32 size, s32 id)
@@ -209,7 +209,7 @@ void gt1x_touch_up(s32 id)
 
 /**
  * gt1x_ts_work_func - Goodix touchscreen work function.
- * @iwork: work struct of gt1x_workqueue.
+ * @work: touchscreen work item.
  * Return: none.
  */
 static void gt1x_ts_work_func(struct work_struct *work)
@@ -298,7 +298,8 @@ exit_eint:
 
 static struct regulator *vdd_ana;
 /**
- * gt1x_parse_dt - parse platform infomation form devices tree.
+ * gt1x_parse_dt - parse platform information from the device tree.
+ * @dev: touchscreen device.
  */
 static int gt1x_parse_dt(struct device *dev)
 {
@@ -727,9 +728,9 @@ static struct early_suspend gt1x_early_suspend = {
 };
 #elif defined(CONFIG_PM)
 /**
- * gt1x_ts_suspend - i2c suspend callback function.
- * @dev: i2c device.
- * Return  0: succeed, -1: failed.
+ * gt1x_pm_suspend - suspend the touchscreen.
+ * @dev: touchscreen I2C device.
+ * Return: 0 on success or an error code.
  */
 static int gt1x_pm_suspend(struct device *dev)
 {
@@ -737,9 +738,9 @@ static int gt1x_pm_suspend(struct device *dev)
 }
 
 /**
- * gt1x_ts_resume - i2c resume callback function.
- * @dev: i2c device.
- * Return  0: succeed, -1: failed.
+ * gt1x_pm_resume - resume the touchscreen.
+ * @dev: touchscreen I2C device.
+ * Return: 0 on success or an error code.
  */
 static int gt1x_pm_resume(struct device *dev)
 {

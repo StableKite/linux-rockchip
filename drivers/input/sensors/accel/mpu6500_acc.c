@@ -123,18 +123,10 @@ static int sensor_active(struct i2c_client *client, int enable, int rate)
 static int sensor_init(struct i2c_client *client)
 {
 	int res = 0;
-	u8 read_data = 0;
 	struct sensor_private_data *sensor =
 	    (struct sensor_private_data *) i2c_get_clientdata(client);
 
-	read_data = sensor_read_reg(client, sensor->ops->id_reg);
-
-#if 0
-	if (read_data != sensor->ops->id_data) {
-		dev_err(&client->dev, "%s:check id err,read_data:%d,ops->id_data:%d\n", __func__, read_data, sensor->ops->id_data);
-		return -1;
-	}
-#endif
+	sensor_read_reg(client, sensor->ops->id_reg);
 
 	res = sensor_write_reg(client, MPU6500_PWR_MGMT_1, 0x80);
 	if (res) {
@@ -208,7 +200,6 @@ static int sensor_report_value(struct i2c_client *client)
 	short x, y, z;
 	struct sensor_axis axis;
 	u8 buffer[6] = {0};
-	char value = 0;
 
 	if (sensor->ops->read_len < 6) {
 		dev_err(&client->dev, "%s:lenth is error,len=%d\n", __func__, sensor->ops->read_len);
@@ -240,7 +231,7 @@ static int sensor_report_value(struct i2c_client *client)
 	mutex_unlock(&(sensor->data_mutex));
 
 	if ((sensor->pdata->irq_enable) && (sensor->ops->int_status_reg >= 0))
-		value = sensor_read_reg(client, sensor->ops->int_status_reg);
+		sensor_read_reg(client, sensor->ops->int_status_reg);
 
 	return ret;
 }

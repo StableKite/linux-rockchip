@@ -57,7 +57,7 @@
 #define USEC_PER_MSEC	1000
 #endif
 
-/**
+/*
  * WAR for CRWLPCIEGEN2-163, needed for all the chips at this point.
  * The PCIe core contains a 'snoop bus', that allows the logic in the PCIe core to read and write
  * to the PCIe configuration registers. When chip backplane reset hits, e.g. on driver unload, the

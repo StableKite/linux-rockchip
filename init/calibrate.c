@@ -258,6 +258,9 @@ static DEFINE_PER_CPU(unsigned long, cpu_loops_per_jiffy) = { 0 };
  * Architectures should override this function if a faster calibration
  * method is available.
  */
+/* Optional architecture override used by calibrate_delay(). */
+unsigned long calibrate_delay_is_known(void);
+
 unsigned long __attribute__((weak)) calibrate_delay_is_known(void)
 {
 	return 0;

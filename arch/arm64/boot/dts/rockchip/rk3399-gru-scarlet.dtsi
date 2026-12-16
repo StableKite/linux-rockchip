@@ -5,7 +5,13 @@
  * Copyright 2018 Google, Inc
  */
 
+#define RK3399_DSI1_HAS_OUTPUT_PORT
+#define RK3399_DSI0_HAS_OUTPUT_PORT
+#define RK3399_EDP_SINGLE_INPUT
 #include "rk3399-gru.dtsi"
+#undef RK3399_EDP_SINGLE_INPUT
+#undef RK3399_DSI0_HAS_OUTPUT_PORT
+#undef RK3399_DSI1_HAS_OUTPUT_PORT
 
 /{
 	chassis-type = "tablet";
@@ -628,6 +634,8 @@ camera: &i2c7 {
 };
 
 &mipi_dsi {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	status = "okay";
 	clock-master;
 
@@ -664,7 +672,7 @@ camera: &i2c7 {
 			port@1 {
 				reg = <1>;
 
-				mipi1_in_panel: endpoint@1 {
+				mipi1_in_panel: endpoint {
 					remote-endpoint = <&mipi1_out_panel>;
 				};
 			};

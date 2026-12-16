@@ -289,7 +289,7 @@ busy_exit:
 #if 0
 /**
  * fxgmac_phy_update_link - update the phy link status
- * @adapter: pointer to the device adapter structure
+ * @netdev: network interface.
  **/
 static void fxgmac_phy_update_link(struct net_device *netdev)
 {

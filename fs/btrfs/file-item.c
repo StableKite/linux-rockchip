@@ -25,7 +25,7 @@
 				       PAGE_SIZE))
 
 /**
- * Set inode's size according to filesystem options
+ * btrfs_inode_safe_disk_i_size_write - update the on-disk inode size
  *
  * @inode:      inode we want to update the disk_i_size for
  * @new_i_size: i_size we want to set to, 0 if we use i_size
@@ -66,7 +66,7 @@ out_unlock:
 }
 
 /**
- * Mark range within a file as having a new extent inserted
+ * btrfs_inode_set_file_extent_range - mark a range with a new backing extent
  *
  * @inode: inode being modified
  * @start: start file offset of the file extent we've inserted
@@ -94,7 +94,7 @@ int btrfs_inode_set_file_extent_range(struct btrfs_inode *inode, u64 start,
 }
 
 /**
- * Marks an inode range as not having a backing extent
+ * btrfs_inode_clear_file_extent_range - mark a range with no backing extent
  *
  * @inode: inode being modified
  * @start: start file offset of the file extent we've inserted
@@ -362,7 +362,7 @@ static int search_file_offset_in_bio(struct bio *bio, struct inode *inode,
 }
 
 /**
- * Lookup the checksum for the read bio in csum tree.
+ * btrfs_lookup_bio_sums - look up checksums for a read bio
  *
  * @inode: inode that the bio is for.
  * @bio: bio to look up.
@@ -632,7 +632,7 @@ fail:
 }
 
 /**
- * Calculate checksums of the data contained inside a bio
+ * btrfs_csum_one_bio - calculate checksums for a bio
  *
  * @inode:	 Owner of the data inside the bio
  * @bio:	 Contains the data to be checksummed

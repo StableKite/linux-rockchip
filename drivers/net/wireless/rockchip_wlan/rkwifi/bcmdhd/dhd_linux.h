@@ -39,6 +39,27 @@
 #include <dhd_log_dump.h>
 #endif
 #include <dhd.h>
+int dhd_change_mtu(dhd_pub_t *dhd, int new_mtu, int ifidx);
+int dhd_dev_init_ioctl(struct net_device *dev);
+int dhd_ioctl_entry_local(struct net_device *net, wl_ioctl_t *ioc, int cmd);
+int net_os_wake_lock_ctrl_timeout_enable(struct net_device *dev, int val);
+int net_os_wake_lock_rx_timeout_enable(struct net_device *dev, int val);
+void dhd_set_packet_filter(dhd_pub_t *dhd);
+void *dhd_get_conf(struct net_device *dev);
+uint8 *dhd_bssidx2bssid(dhd_pub_t *dhd, int idx);
+int32 dhd_role_to_nl80211_iftype(int32 role);
+bool dhd_is_static_ndev(dhd_pub_t *dhd, struct net_device *ndev);
+void dhd_dpc_enable(dhd_pub_t *dhd);
+void dhd_dpc_kill(dhd_pub_t *dhd);
+void dhd_dpc_tasklet_kill(dhd_pub_t *dhd);
+char *dhd_dbg_get_system_timestamp(void);
+char *dhd_log_dump_get_timestamp(void);
+int write_dump_to_file(dhd_pub_t *dhd, uint8 *buf, int size, char *fname);
+void dhd_force_collect_socram_during_wifi_onoff(dhd_pub_t *dhd);
+
+int dhd_get_platform_naming_for_nvram_clmblob_file(download_type_t component, char* file_name);
+
+
 #ifdef DHD_WMF
 #include <dhd_wmf_linux.h>
 #endif
@@ -596,7 +617,6 @@ int dhd_dbus_txdata(dhd_pub_t *dhdp, void *pktbuf);
 #endif
 void dhd_event_logtrace_enqueue(dhd_pub_t *dhdp, int ifidx, void *pktbuf);
 #if defined(SUPPORT_MULTIPLE_NVRAM) || defined(SUPPORT_MULTIPLE_CLMBLOB)
-int dhd_get_platform_naming_for_nvram_clmblob_file(download_type_t component, char* file_name);
 #ifdef USE_CID_CHECK
 void dhd_set_platform_ext_name_for_chip_version(char* chip_version);
 #endif /* USE_CID_CHECK */

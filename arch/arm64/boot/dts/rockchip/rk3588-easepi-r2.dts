@@ -1,6 +1,8 @@
 
 /dts-v1/;
 
+#define RK3588_CMA_FIXED
+
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/rk-input.h>
 #include <dt-bindings/pinctrl/rockchip.h>
@@ -269,12 +271,13 @@
 		ranges;
 
 		/* Reserve 256MB memory for hdmirx-controller@fdee0000 */
-		cma {
+		cma@10000000 {
 			compatible = "shared-dma-pool";
 			reusable;
 			reg = <0x00 0x10000000 0x00 0x8000000>;
 			size = <0x00 0x800000>;
 			linux,cma-default;
+			linux,cma-legacy-name = "cma";
 		};
 	};
 

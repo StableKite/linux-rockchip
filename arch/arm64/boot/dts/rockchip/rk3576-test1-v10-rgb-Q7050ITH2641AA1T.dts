@@ -6,8 +6,12 @@
 
 /dts-v1/;
 
+#define RK3576_RGB_HAS_OUTPUT_PORT
+
 #include <dt-bindings/display/media-bus-format.h>
+#define RK3576_EDP_SINGLE_INPUT
 #include "rk3576.dtsi"
+#undef RK3576_EDP_SINGLE_INPUT
 #include "rk3576-test1.dtsi"
 #include "rk3576-android.dtsi"
 

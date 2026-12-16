@@ -133,6 +133,7 @@ static void set_default_spectre(struct kvm *kvm)
 /**
  * kvm_arch_init_vm - initializes a VM data structure
  * @kvm:	pointer to the KVM struct
+ * @type: requested virtual machine type
  */
 int kvm_arch_init_vm(struct kvm *kvm, unsigned long type)
 {
@@ -1964,7 +1965,7 @@ static int kvm_hyp_init_protection(u32 hyp_va_bits)
 }
 
 /**
- * Inits Hyp-mode on all online CPUs
+ * init_hyp_mode - initialize Hyp-mode on all online CPUs
  */
 static int init_hyp_mode(void)
 {
@@ -2237,7 +2238,8 @@ void kvm_arch_irq_bypass_start(struct irq_bypass_consumer *cons)
 }
 
 /**
- * Initialize Hyp-mode and memory mappings on all CPUs.
+ * kvm_arch_init - initialize Hyp-mode and memory mappings on all CPUs
+ * @opaque: architecture initialization context (currently unused)
  */
 int kvm_arch_init(void *opaque)
 {

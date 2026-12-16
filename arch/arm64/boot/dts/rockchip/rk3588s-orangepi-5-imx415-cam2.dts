@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+#include "rk3588s-orangepi-5.dts"
+
+&i2c7 {
+	imx415_cam2: camera@1a {
+		compatible = "sony,imx415";
+		reg = <0x1a>;
+		clocks = <&cru CLK_MIPI_CAMARAOUT_M4>;
+		clock-names = "xvclk";
+		power-domains = <&power RK3588_PD_VI>;
+		pinctrl-names = "rockchip,camera_default";
+		pinctrl-0 = <&mipim0_camera4_clk>;
+		rockchip,grf = <&sys_grf>;
+		reset-gpios = <&gpio1 RK_PB2 GPIO_ACTIVE_LOW>;
+		power-gpios = <&gpio3 RK_PC1 GPIO_ACTIVE_LOW>;
+		rockchip,camera-module-index = <0>;
+		rockchip,camera-module-facing = "back";
+		rockchip,camera-module-name = "IMX415-CAM2-R109-V3";
+		rockchip,camera-module-lens-name = "default";
+		status = "okay";
+
+		port {
+			imx415_cam2_out: endpoint {
+				remote-endpoint = <&mipi_in_cam1>;
+				data-lanes = <1 2 3 4>;
+			};
+		};
+	};
+};
+
+&ov13855_out {
+	/delete-property/ remote-endpoint;
+};
+
+&mipi_in_cam1 {
+	remote-endpoint = <&imx415_cam2_out>;
+	data-lanes = <1 2 3 4>;
+};
+
+&csi2_dphy0_hw {
+	status = "okay";
+};
+
+&csi2_dcphy0 {
+	status = "okay";
+};
+
+&mipi0_csi2 {
+	status = "okay";
+};
+
+&rkcif_mipi_lvds {
+	status = "okay";
+};
+
+&rkcif_mipi_lvds_sditf {
+	status = "okay";
+};
+
+/* The unite ISP owns resources shared with both standalone ISP instances. */
+&rkisp0 {
+	status = "disabled";
+};
+
+&isp0_mmu {
+	status = "disabled";
+};
+
+&rkisp1 {
+	status = "disabled";
+};
+
+&isp1_mmu {
+	status = "disabled";
+};
+
+&rkisp_unite {
+	status = "okay";
+};
+
+&rkisp_unite_mmu {
+	status = "okay";
+};
+
+&rkisp0_vir0 {
+	rockchip,hw = <&rkisp_unite>;
+	status = "okay";
+};

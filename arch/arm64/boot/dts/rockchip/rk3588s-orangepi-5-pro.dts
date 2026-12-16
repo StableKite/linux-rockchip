@@ -244,14 +244,14 @@
 		pinctrl-0 =<&leds_rgb>;
 		status = "okay";
 
-		blue_led@1 {
+		led-blue {
 			gpios = <&gpio1 RK_PC6 GPIO_ACTIVE_HIGH>;
 			label = "blue_led";
 			linux,default-trigger = "heartbeat";
 			linux,default-trigger-delay-ms = <0>;
 		};
 
-		green_led@2 {
+		led-green {
 			gpios = <&gpio1 RK_PC2 GPIO_ACTIVE_HIGH>;
 			label = "green_led";
 			linux,default-trigger = "heartbeat";
@@ -908,8 +908,6 @@
 	pinctrl-0 = <&fspim0_pins>;
 
 	spi_flash: spi-flash@0 {
-		#address-cells = <1>;
-		#size-cells = <0>;
 		compatible = "jedec,spi-nor";
 		reg = <0x0>;
 		spi-max-frequency = <100000000>;

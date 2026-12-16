@@ -339,7 +339,7 @@ unsigned int nvp6158_g_vloss=0xFFFF;
 long nvp6158_native_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	unsigned int __user *argp = (unsigned int __user *)arg;
-	int cpy2usr_ret;
+	int ret = 0;
 	unsigned char i;
 	//unsigned char oCableDistance = 0;
 	video_equalizer_info_s s_eq_dist;
@@ -566,10 +566,13 @@ long nvp6158_native_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 			nvp6158_coax_rx_init(&coax_val);
 			break;
 		case IOC_VDEC_COAX_RX_DATA_READ:
-			if(copy_from_user(&coax_val, argp, sizeof(nvp6158_coax_str)))
-			printk(" IOC_VDEC_COAX_RX_DATA_READ error\n");
+			if (copy_from_user(&coax_val, argp, sizeof(nvp6158_coax_str))) {
+				ret = -EFAULT;
+				break;
+			}
 			nvp6158_coax_rx_data_get(&coax_val);
-			cpy2usr_ret = copy_to_user(argp, &coax_val, sizeof(nvp6158_coax_str));
+			if (copy_to_user(argp, &coax_val, sizeof(nvp6158_coax_str)))
+				ret = -EFAULT;
 			break;
 		case IOC_VDEC_COAX_RX_BUF_CLEAR:
 			if(copy_from_user(&coax_val, argp, sizeof(nvp6158_coax_str)))
@@ -583,73 +586,106 @@ long nvp6158_native_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 			break;
 		/*=============== Coaxial Protocol A-CP Option ===============*/
 		case IOC_VDEC_COAX_RT_NRT_MODE_CHANGE_SET:
-			if(copy_from_user(&coax_val, argp, sizeof(nvp6158_coax_str)))
-			printk(" IOC_VDEC_COAX_SHOT_SET error\n");
+			if (copy_from_user(&coax_val, argp, sizeof(nvp6158_coax_str))) {
+				ret = -EFAULT;
+				break;
+			}
 			nvp6158_coax_option_rt_nrt_mode_change_set(&coax_val);
-			cpy2usr_ret = copy_to_user(argp, &coax_val, sizeof(nvp6158_coax_str));
+			if (copy_to_user(argp, &coax_val, sizeof(nvp6158_coax_str)))
+				ret = -EFAULT;
 			break;
 		/*=========== Coaxial Protocol Firmware Update ==============*/
 		case IOC_VDEC_COAX_FW_ACP_HEADER_GET:
-			if(copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO)))
-				printk("IOC_VDEC_COAX_FW_READY_CMD_SET error\n");
+			if (copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO))) {
+				ret = -EFAULT;
+				break;
+			}
 			nvp6158_coax_fw_ready_header_check_from_isp_recv(&coax_fw_val);
-			cpy2usr_ret = copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO));
+			if (copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO)))
+				ret = -EFAULT;
 			break;
 		case IOC_VDEC_COAX_FW_READY_CMD_SET:
-			if(copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO)))
-				printk("IOC_VDEC_COAX_FW_READY_CMD_SET error\n");
+			if (copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO))) {
+				ret = -EFAULT;
+				break;
+			}
 			nvp6158_coax_fw_ready_cmd_to_isp_send(&coax_fw_val);
-			cpy2usr_ret = copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO));
+			if (copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO)))
+				ret = -EFAULT;
 			break;
 		case IOC_VDEC_COAX_FW_READY_ACK_GET:
-			if(copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO)))
-				printk("IOC_VDEC_COAX_FW_READY_ISP_STATUS_GET error\n");
+			if (copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO))) {
+				ret = -EFAULT;
+				break;
+			}
 			nvp6158_coax_fw_ready_cmd_ack_from_isp_recv(&coax_fw_val);
-			cpy2usr_ret = copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO));
+			if (copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO)))
+				ret = -EFAULT;
 			break;
 		case IOC_VDEC_COAX_FW_START_CMD_SET:
-			if(copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO)))
-				printk("IOC_VDEC_COAX_FW_START_CMD_SET error\n");
+			if (copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO))) {
+				ret = -EFAULT;
+				break;
+			}
 			nvp6158_coax_fw_start_cmd_to_isp_send(&coax_fw_val);
-			cpy2usr_ret = copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO));
+			if (copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO)))
+				ret = -EFAULT;
 			break;
 		case IOC_VDEC_COAX_FW_START_ACK_GET:
-			if(copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO)))
-				printk("IOC_VDEC_COAX_FW_START_CMD_SET error\n");
+			if (copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO))) {
+				ret = -EFAULT;
+				break;
+			}
 			nvp6158_coax_fw_start_cmd_ack_from_isp_recv(&coax_fw_val);
-			cpy2usr_ret = copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO));
+			if (copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO)))
+				ret = -EFAULT;
 			break;
 		case IOC_VDEC_COAX_FW_SEND_DATA_SET:
-			if(copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO)))
-				printk("IOC_VDEC_COAX_FW_START_CMD_SET error\n");
+			if (copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO))) {
+				ret = -EFAULT;
+				break;
+			}
 			nvp6158_coax_fw_one_packet_data_to_isp_send(&coax_fw_val);
-			cpy2usr_ret = copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO));
+			if (copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO)))
+				ret = -EFAULT;
 			break;
 		case IOC_VDEC_COAX_FW_SEND_ACK_GET:
-			if(copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO)))
-				printk("IOC_VDEC_COAX_FW_START_CMD_SET error\n");
+			if (copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO))) {
+				ret = -EFAULT;
+				break;
+			}
 			nvp6158_coax_fw_one_packet_data_ack_from_isp_recv(&coax_fw_val);
-			cpy2usr_ret = copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO));
+			if (copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO)))
+				ret = -EFAULT;
 			break;
 		case IOC_VDEC_COAX_FW_END_CMD_SET:
-			if(copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO)))
-				printk("IOC_VDEC_COAX_FW_START_CMD_SET error\n");
+			if (copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO))) {
+				ret = -EFAULT;
+				break;
+			}
 			nvp6158_coax_fw_end_cmd_to_isp_send(&coax_fw_val);
-			cpy2usr_ret = copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO));
+			if (copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO)))
+				ret = -EFAULT;
 			break;
 		case IOC_VDEC_COAX_FW_END_ACK_GET:
-			if(copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO)))
-				printk("IOC_VDEC_COAX_FW_START_CMD_SET error\n");
+			if (copy_from_user(&coax_fw_val, argp, sizeof(FIRMWARE_UP_FILE_INFO))) {
+				ret = -EFAULT;
+				break;
+			}
 			nvp6158_coax_fw_end_cmd_ack_from_isp_recv(&coax_fw_val);
-			cpy2usr_ret = copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO));
+			if (copy_to_user(argp, &coax_fw_val, sizeof(FIRMWARE_UP_FILE_INFO)))
+				ret = -EFAULT;
 			break;
 		/*=========== Coaxial Protocol Firmware Update END ==============*/
 		/*----------------------- MOTION ----------------------*/
 		case IOC_VDEC_MOTION_DETECTION_GET :
-			if(copy_from_user(&motion_set, argp, sizeof(motion_set)))
-				printk("IOC_VDEC_MOTION_SET error\n");
+			if (copy_from_user(&motion_set, argp, sizeof(motion_set))) {
+				ret = -EFAULT;
+				break;
+			}
 			nvp6158_motion_detection_get(&motion_set);
-			cpy2usr_ret = copy_to_user(argp, &motion_set, sizeof(motion_mode));
+			if (copy_to_user(argp, &motion_set, sizeof(motion_mode)))
+				ret = -EFAULT;
 		break;
 		case IOC_VDEC_MOTION_SET :
 			if(copy_from_user(&motion_set, argp, sizeof(motion_set)))
@@ -662,10 +698,13 @@ long nvp6158_native_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 			nvp6158_motion_pixel_onoff_set(&motion_set);
 		break;
 		case IOC_VDEC_MOTION_PIXEL_GET :
-			if(copy_from_user(&motion_set, argp, sizeof(motion_set)))
-				printk("IOC_VDEC_MOTION_Pixel_SET error\n");
+			if (copy_from_user(&motion_set, argp, sizeof(motion_set))) {
+				ret = -EFAULT;
+				break;
+			}
 			nvp6158_motion_pixel_onoff_get(&motion_set);
-			cpy2usr_ret = copy_to_user(argp, &motion_set, sizeof(motion_mode));
+			if (copy_to_user(argp, &motion_set, sizeof(motion_mode)))
+				ret = -EFAULT;
 			break;
 		case IOC_VDEC_MOTION_ALL_PIXEL_SET :
 			if(copy_from_user(&motion_set, argp, sizeof(motion_set)))
@@ -687,7 +726,7 @@ long nvp6158_native_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 			break;
 	}
 	up(&nvp6158_lock);
-	return 0;
+	return ret;
 }
 
 #ifdef TEST

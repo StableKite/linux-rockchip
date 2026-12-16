@@ -1909,6 +1909,8 @@ bool thread_group_exited(struct pid *pid)
 }
 EXPORT_SYMBOL(thread_group_exited);
 
+void abort(void);
+
 __weak void abort(void)
 {
 	BUG();

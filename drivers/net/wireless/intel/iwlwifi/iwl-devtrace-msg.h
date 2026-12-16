@@ -53,12 +53,14 @@ TRACE_EVENT(iwlwifi_dbg,
 	TP_STRUCT__entry(
 		__field(u32, level)
 		__string(function, function)
-		__vstring(msg, vaf->fmt, vaf->va)
+		__dynamic_array(char, msg,
+				min(snprintf(NULL, 0, "%pV", vaf) + 1,
+				    TRACE_EVENT_STR_MAX))
 	),
 	TP_fast_assign(
 		__entry->level = level;
 		__assign_str(function, function);
-		__assign_vstr(msg, vaf->fmt, vaf->va);
+		snprintf(__get_str(msg), __get_dynamic_array_len(msg), "%pV", vaf);
 	),
 	TP_printk("%s", __get_str(msg))
 );

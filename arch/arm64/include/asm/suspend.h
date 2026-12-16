@@ -37,6 +37,9 @@ struct sleep_stack_data {
 
 extern unsigned long *sleep_save_stash;
 
+/* Install the early-resume hardware breakpoint restore hook. */
+void cpu_suspend_set_dbg_restorer(int (*hw_bp_restore)(unsigned int));
+
 extern int cpu_suspend(unsigned long arg, int (*fn)(unsigned long));
 extern void cpu_resume(void);
 int __cpu_suspend_enter(struct sleep_stack_data *state);

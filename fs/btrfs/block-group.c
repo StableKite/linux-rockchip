@@ -305,7 +305,7 @@ struct btrfs_block_group *btrfs_next_block_group(
 }
 
 /**
- * Check if we can do a NOCOW write for a given extent.
+ * btrfs_inc_nocow_writers - acquire a NOCOW writer reference for an extent
  *
  * @fs_info:       The filesystem information object.
  * @bytenr:        Logical start address of the extent.
@@ -346,7 +346,7 @@ struct btrfs_block_group *btrfs_inc_nocow_writers(struct btrfs_fs_info *fs_info,
 }
 
 /**
- * Decrement the number of NOCOW writers in a block group.
+ * btrfs_dec_nocow_writers - release a NOCOW writer reference
  *
  * @bg:       The block group.
  *
@@ -1891,7 +1891,7 @@ static void set_avail_alloc_bits(struct btrfs_fs_info *fs_info, u64 flags)
 }
 
 /**
- * Map a physical disk address to a list of logical addresses
+ * btrfs_rmap_block - map a physical disk address to logical addresses
  *
  * @fs_info:       the filesystem
  * @chunk_start:   logical address of block group

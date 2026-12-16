@@ -14,6 +14,8 @@
 #include <linux/platform_device.h>
 #include <linux/soc/rockchip/rockchip_thunderboot.h>
 
+#include "rockchip_thunderboot_mmio.h"
+
 #define SFC_ICLR	0x08
 #define SFC_SR		0x24
 #define SFC_RAWISR	0x28
@@ -29,14 +31,17 @@ static int rk_tb_sfc_thread(void *p)
 	int ret = 0;
 	struct platform_device *pdev = p;
 	void __iomem *regs;
-	struct resource *res;
+	struct resource res;
 	struct device *dev = &pdev->dev;
 	u32 status;
 
-	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-	regs = ioremap(res->start, resource_size(res));
+	ret = rk_tb_controller_resource(pdev, "rockchip,rv1126b-fspi", &res);
+	if (ret)
+		return ret;
+
+	regs = ioremap(res.start, resource_size(&res));
 	if (!regs) {
-		dev_err(dev, "ioremap failed for resource %pR\n", res);
+		dev_err(dev, "ioremap failed for resource %pR\n", &res);
 		return -ENOMEM;
 	}
 

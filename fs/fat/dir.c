@@ -268,6 +268,12 @@ enum { PARSE_INVALID = 1, PARSE_NOT_LONGNAME, PARSE_EOF, };
 
 /**
  * fat_parse_long - Parse extended directory entry.
+ * @dir: directory inode
+ * @pos: current directory position
+ * @bh: buffer-head pointer for the directory entry
+ * @de: directory entry pointer
+ * @unicode: output buffer for the Unicode long name
+ * @nr_slots: number of directory slots occupied by the long name
  *
  * This function returns zero on success, negative value on error, or one of
  * the following:

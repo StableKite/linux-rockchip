@@ -167,7 +167,7 @@ dhd_flow_queue_register(flow_queue_t *queue, flow_queue_cb_t cb)
 	queue->cb = cb;
 }
 
-/**
+/*
  * Enqueue an 802.3 packet at the back of a flow ring's queue. From there, it will travel later on
  * to the flow ring itself.
  */
@@ -318,7 +318,7 @@ dhd_flow_ring_config_thresholds(dhd_pub_t *dhdp, uint16 flowid,
  * For prio2ac mapping, it will return 4, prio2ac[8] = { 0, 1, 1, 0, 2, 2, 3, 3 }
  * For prio2tid mapping, it will return 8, prio2tid[8] = { 0, 1, 2, 3, 4, 5, 6, 7 }
  */
-uint8
+static uint8
 dhd_num_prio_supported_per_flow_ring(dhd_pub_t *dhdp)
 {
 	uint8 prio_count = 0;
@@ -342,7 +342,7 @@ dhd_num_prio_supported_per_flow_ring(dhd_pub_t *dhdp)
 	return prio_count;
 }
 
-uint8
+static uint8
 dhd_get_max_multi_client_flow_rings(dhd_pub_t *dhdp)
 {
 	uint8 reserved_infra_sta_flow_rings = dhd_num_prio_supported_per_flow_ring(dhdp);
@@ -351,7 +351,7 @@ dhd_get_max_multi_client_flow_rings(dhd_pub_t *dhdp)
 	return max_multi_client_flow_rings;
 }
 
-int
+static int
 dhd_flowid_map_init(dhd_pub_t *dhdp, uint16 max_tx_flow_rings)
 {
 	uint16 max_normal_tx_flow_rings = max_tx_flow_rings;
@@ -392,7 +392,7 @@ dhd_flowid_map_init(dhd_pub_t *dhdp, uint16 max_tx_flow_rings)
 	return BCME_OK;
 }
 
-void
+static void
 dhd_flowid_map_deinit(dhd_pub_t *dhdp)
 {
 	if (dhdp->flowid_allocator) {
@@ -633,7 +633,7 @@ dhd_flow_rings_ifindex2role(dhd_pub_t *dhdp, uint8 ifindex)
 }
 
 #ifdef WLTDLS
-bool is_tdls_destination(dhd_pub_t *dhdp, uint8 *da)
+static bool is_tdls_destination(dhd_pub_t *dhdp, uint8 *da)
 {
 	unsigned long flags;
 	tdls_peer_node_t *cur = NULL;
@@ -1072,7 +1072,7 @@ dhd_flowid_debug_create(dhd_pub_t *dhdp, uint8 ifindex,
 	return dhd_flowid_lookup(dhdp, ifindex, prio, sa, da, flowid);
 }
 
-/**
+/*
  * Assign existing or newly created flowid to an 802.3 packet. This flowid is later on used to
  * select the flowring to send the packet to the dongle.
  */
@@ -1195,7 +1195,7 @@ dhd_flowid_free(dhd_pub_t *dhdp, uint8 ifindex, uint16 flowid)
 	           __FUNCTION__, flowid));
 } /* dhd_flowid_free */
 
-/**
+/*
  * Delete all Flow rings associated with the given interface. Is called when eg the dongle
  * indicates that a wireless link has gone down.
  */

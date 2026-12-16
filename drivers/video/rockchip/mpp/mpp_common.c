@@ -17,6 +17,7 @@
 #include <linux/iopoll.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/of_address.h>
 #include <linux/of_platform.h>
 #include <linux/of_irq.h>
 #include <linux/proc_fs.h>
@@ -27,6 +28,7 @@
 #include <linux/mfd/syscon.h>
 #include <linux/seq_file.h>
 #include <linux/slab.h>
+#include <linux/sizes.h>
 #include <linux/uaccess.h>
 #include <linux/nospec.h>
 
@@ -2158,12 +2160,87 @@ void mpp_reg_show_range(struct mpp_dev *mpp, u32 start, u32 end)
 		mpp_reg_show(mpp, offset);
 }
 
+static int mpp_shared_register_resource(struct device *dev, struct resource *res)
+{
+	struct device_node *node = dev->of_node;
+	const char *compatible, *status;
+	struct device_node *provider;
+	int ret;
+
+	if (!of_machine_is_compatible("rockchip,rk3399") &&
+	    !of_machine_is_compatible("rockchip,rk3399pro"))
+		return -EINVAL;
+	if (of_property_present(node, "reg") ||
+	    of_property_count_u32_elems(node, "rockchip,shared-registers") != 1)
+		return -EINVAL;
+
+	if (of_device_is_compatible(node, "rockchip,vpu-encoder-v2"))
+		compatible = "rockchip,rk3399-vpu";
+	else if (of_device_is_compatible(node, "rockchip,rkv-decoder-rk3399"))
+		compatible = "rockchip,rk3399-vdec";
+	else
+		return -EINVAL;
+
+	provider = of_parse_phandle(node, "rockchip,shared-registers", 0);
+	if (!provider)
+		return -EINVAL;
+
+	if (!of_device_is_compatible(provider, compatible)) {
+		ret = -EINVAL;
+	} else if (of_property_read_string(provider, "status", &status) ||
+		   strcmp(status, "disabled")) {
+		ret = -EBUSY;
+	} else {
+		ret = of_address_to_resource(provider, 0, res);
+	}
+	of_node_put(provider);
+	if (ret)
+		return ret;
+
+	if (resource_type(res) != IORESOURCE_MEM || res->end < res->start ||
+	    resource_size(res) < SZ_1K)
+		return -EINVAL;
+
+	res->name = NULL;
+	res->end = res->start + SZ_1K - 1;
+	return 0;
+}
+
+static int mpp_map_registers(struct mpp_dev *mpp, struct platform_device *pdev)
+{
+	struct device *dev = &pdev->dev;
+	struct resource shared, *res;
+	void __iomem *base;
+	int ret;
+
+	if (of_property_present(dev->of_node, "rockchip,shared-registers")) {
+		ret = mpp_shared_register_resource(dev, &shared);
+		if (ret)
+			return ret;
+		res = &shared;
+		base = devm_ioremap_resource(dev, res);
+		if (IS_ERR(base))
+			return PTR_ERR(base);
+	} else {
+		res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+		if (!res)
+			return -ENODEV;
+		/* Legacy RK3368 HEVC and VDPU resources overlap. */
+		base = devm_ioremap(dev, res->start, resource_size(res));
+		if (!base)
+			return -ENOMEM;
+	}
+
+	mpp->reg_base = base;
+	mpp->io_base = res->start;
+	return 0;
+}
+
 /* The device will do more probing work after this */
 int mpp_dev_probe(struct mpp_dev *mpp,
 		  struct platform_device *pdev)
 {
 	int ret;
-	struct resource *res = NULL;
 	struct device *dev = &pdev->dev;
 	struct device_node *np = dev->of_node;
 	struct mpp_hw_info *hw_info = mpp->var->hw_info;
@@ -2210,26 +2287,11 @@ int mpp_dev_probe(struct mpp_dev *mpp,
 		goto failed;
 	}
 
-	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-	if (!res) {
-		dev_err(&pdev->dev, "no memory resource defined\n");
-		ret = -ENODEV;
+	ret = mpp_map_registers(mpp, pdev);
+	if (ret) {
+		dev_err(dev, "failed to map codec registers: %d\n", ret);
 		goto failed;
 	}
-	/*
-	 * Tips: here can not use function devm_ioremap_resource. The resion is
-	 * that hevc and vdpu map the same register address region in rk3368.
-	 * However, devm_ioremap_resource will call function
-	 * devm_request_mem_region to check region. Thus, use function
-	 * devm_ioremap can avoid it.
-	 */
-	mpp->reg_base = devm_ioremap(dev, res->start, resource_size(res));
-	if (!mpp->reg_base) {
-		dev_err(dev, "ioremap failed for resource %pR\n", res);
-		ret = -ENOMEM;
-		goto failed;
-	}
-	mpp->io_base = res->start;
 
 	/*
 	 * TODO: here or at the device itself, some device does not

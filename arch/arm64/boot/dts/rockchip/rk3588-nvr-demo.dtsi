@@ -4,18 +4,21 @@
  *
  */
 
-#include "rk3588.dtsi"
+#include "rk3588-cpu-swap.dtsi"
 #include "rk3588-nvr.dtsi"
 #include "rk3588-rk806-single.dtsi"
 
 / {
 	i2s0_sound: i2s0-sound {
+		#address-cells = <1>;
+		#size-cells = <0>;
 		status = "okay";
 		compatible = "simple-audio-card";
 		simple-audio-card,format = "i2s";
 		simple-audio-card,mclk-fs = <256>;
 		simple-audio-card,name = "rockchip,es8311";
 		simple-audio-card,dai-link@0 {
+			reg = <0>;
 			format = "i2s";
 			cpu {
 				sound-dai = <&i2s0_8ch>;

@@ -3,7 +3,9 @@
  * Copyright (c) 2024 Rockchip Electronics Co., Ltd.
  */
 
+#define RK3576_EDP_SINGLE_INPUT
 #include "rk3576.dtsi"
+#undef RK3576_EDP_SINGLE_INPUT
 
 / {
 	compatible = "rockchip,rk3576s";

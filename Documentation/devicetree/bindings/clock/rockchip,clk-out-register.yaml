@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/clock/rockchip,clk-out-register.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip shared clock output gate register
+
+maintainers:
+  - StableKiteOS <stablekite@users.noreply.github.com>
+
+description: |
+  One 32-bit register can control several clock outputs independently.
+  The high half of the word carries the write mask. Each child provides
+  a separately gated clock and can have its own power domain.
+
+properties:
+  compatible:
+    items:
+      - const: rockchip,clk-out-register
+      - const: simple-mfd
+
+  reg:
+    maxItems: 1
+
+  '#address-cells':
+    const: 1
+
+  '#size-cells':
+    const: 0
+
+patternProperties:
+  '^clock@[0-9a-f]$':
+    type: object
+    additionalProperties: false
+
+    properties:
+      compatible:
+        const: rockchip,clk-out-bit
+
+      reg:
+        description: Gate bit position in the low half of the shared word.
+        maxItems: 1
+
+      clocks:
+        maxItems: 1
+
+      '#clock-cells':
+        const: 0
+
+      clock-output-names:
+        maxItems: 1
+
+      power-domains:
+        maxItems: 1
+
+      rockchip,bit-set-to-disable:
+        description: Setting the bit disables this clock output.
+        type: boolean
+
+    required:
+      - compatible
+      - reg
+      - clocks
+      - '#clock-cells'
+      - clock-output-names
+
+required:
+  - compatible
+  - reg
+  - '#address-cells'
+  - '#size-cells'
+
+additionalProperties: false

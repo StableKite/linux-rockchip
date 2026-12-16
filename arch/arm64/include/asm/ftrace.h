@@ -63,6 +63,12 @@ extern unsigned long ftrace_graph_call;
 
 extern void return_to_handler(void);
 
+#ifdef CONFIG_FUNCTION_GRAPH_TRACER
+/* Entry is called by the AArch64 function-graph tracing trampoline. */
+void prepare_ftrace_return(unsigned long self_addr, unsigned long *parent,
+			   unsigned long frame_pointer);
+#endif
+
 static inline unsigned long ftrace_call_adjust(unsigned long addr)
 {
 	/*

@@ -1579,7 +1579,7 @@ int wl_channel_to_frequency(u32 chan, chanspec_band_t band)
 	return 0; /* not supported */
 }
 
-int
+static int
 wl_get_sideband_num(chanspec_bw_t bw)
 {
 	int sb_cnt;
@@ -2267,7 +2267,7 @@ wl_wlfc_enable(struct bcm_cfg80211 *cfg, bool enable)
 #endif /* PROP_TXSTATUS_VSDB */
 }
 
-struct wireless_dev *
+static struct wireless_dev *
 wl_cfg80211_p2p_if_add(struct bcm_cfg80211 *cfg,
 	wl_iftype_t wl_iftype,
 	char const *name, u8 *mac_addr, s32 *ret_err)
@@ -3635,7 +3635,7 @@ fail:
 }
 #endif /* WLAIBSS_MCHAN */
 
-s32
+static s32
 wl_cfg80211_to_fw_iftype(wl_iftype_t iftype)
 {
 	s32 ret = BCME_ERROR;
@@ -5513,7 +5513,7 @@ exit:
 #endif /* MFP */
 
 #ifdef WL_FILS
-bool
+static bool
 wl_is_fils_supported(struct net_device *ndev)
 {
 	s32 err;
@@ -6098,7 +6098,7 @@ static bool wl_get_chan_isvht80(struct net_device *net, dhd_pub_t *dhd)
 }
 #endif /* CUSTOM_SET_CPUCORE || CONFIG_TCPACK_FASTTX */
 
-int wl_cfg80211_cleanup_mismatch_status(struct net_device *dev, struct bcm_cfg80211 *cfg,
+static int wl_cfg80211_cleanup_mismatch_status(struct net_device *dev, struct bcm_cfg80211 *cfg,
 	bool disassociate)
 {
 	scb_val_t scbval;
@@ -6315,7 +6315,7 @@ wl_config_roam_env_detection(struct bcm_cfg80211 *cfg, struct net_device *dev)
 }
 #endif /* ROAM_ENABLE && ROAMENV_DETECTION */
 
-s32
+static s32
 wl_do_preassoc_ops(struct bcm_cfg80211 *cfg,
 		struct net_device *dev, struct cfg80211_connect_params *sme)
 {
@@ -7095,7 +7095,7 @@ wl_pkt_mon_start(struct bcm_cfg80211 *cfg, struct net_device *dev)
 }
 #endif /* DBG_PKT_MON && BCMDONGLEHOST */
 
-void
+static void
 wl_conn_debug_info(struct bcm_cfg80211 *cfg, struct net_device *dev, wlcfg_assoc_info_t *info)
 {
 	struct wl_security *sec = wl_read_prof(cfg, dev, WL_PROF_SEC);
@@ -9428,7 +9428,7 @@ exit:
 #endif /* !OEM_ANDROID */
 
 #ifdef OEM_ANDROID
-void
+static void
 wl_apply_per_sta_static_settings(struct bcm_cfg80211 *cfg,
 		struct net_device *dev, bool suspend)
 {
@@ -9729,7 +9729,7 @@ wl_apply_per_sta_conn_suspend_settings(struct bcm_cfg80211 *cfg,
 	return BCME_OK;
 }
 
-void
+static void
 wl_apply_sta_role_settings(struct bcm_cfg80211 *cfg, bool suspend)
 {
 	struct net_info *iter, *next;
@@ -11391,7 +11391,7 @@ wl_cfg80211_change_bss(struct wiphy *wiphy,
 	return err;
 }
 
-void
+static void
 wl_init_listen_timer(struct bcm_cfg80211 *cfg)
 {
 	if (cfg->p2p) {
@@ -11917,7 +11917,7 @@ exit:
 }
 #endif /* WL_SUPPORT_ACS */
 
-/**
+/*
  * A connected STA typically cannot afford to go off-channel to collect
  * all form of stats like an AP sounding the air before going up, hence
  * a dedicated interface. And NL only uses that for the noise field of
@@ -12208,7 +12208,7 @@ wl_is_ccode_change_required(struct net_device *net,
 }
 #endif
 
-void
+static void
 wl_cfg80211_cleanup_connection(struct net_device *net, bool user_enforced)
 {
 	s32 ret = BCME_OK;
@@ -13951,7 +13951,7 @@ wl_cache_assoc_resp_ies(struct bcm_cfg80211 *cfg, struct net_device *ndev,
 	}
 }
 
-char *
+static char *
 wl_get_link_action_str(u16 link_action)
 {
 	switch (link_action) {
@@ -13972,7 +13972,7 @@ wl_get_link_action_str(u16 link_action)
 	}
 }
 
-char *
+static char *
 wl_get_assoc_state_str(u16 assoc_state)
 {
 	switch (assoc_state) {
@@ -14253,7 +14253,7 @@ wl_handle_assoc_fail(struct bcm_cfg80211 *cfg, wl_assoc_status_t *as, bool compl
 	return ret;
 }
 
-s32
+static s32
 wl_get_connected_bssid(struct bcm_cfg80211 *cfg, struct net_device *ndev, u8 *mac_addr)
 {
 	u8 bssid_dongle[ETH_ALEN] = {0};
@@ -14969,7 +14969,7 @@ wl_handle_assoc_events(struct bcm_cfg80211 *cfg,
 	return err;
 }
 
-void
+static void
 wl_handle_unexpected_assoc_states(struct bcm_cfg80211 *cfg,
 	struct wireless_dev *wdev, const wl_event_msg_t *e,
 	void *data, wl_assoc_state_t assoc_state)

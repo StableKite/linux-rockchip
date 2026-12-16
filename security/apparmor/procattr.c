@@ -17,14 +17,14 @@
 
 
 /**
- * aa_getprocattr - Return the profile information for @profile
- * @profile: the profile to print profile info about  (NOT NULL)
+ * aa_getprocattr - Return label information
+ * @label: label to print profile info about (NOT NULL)
  * @string: Returns - string containing the profile info (NOT NULL)
  *
- * Requires: profile != NULL
+ * Requires: label != NULL
  *
  * Creates a string containing the namespace_name://profile_name for
- * @profile.
+ * @label.
  *
  * Returns: size of string placed in @string else error code on failure
  */

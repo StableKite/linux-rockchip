@@ -1,6 +1,8 @@
 
 #include <osl.h>
 #include <dhd_linux.h>
+#include <dhd_plat.h>
+
 #include <linux/gpio.h>
 #ifdef BCMDHD_DTS
 #include <linux/of_gpio.h>

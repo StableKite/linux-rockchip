@@ -1,0 +1,11 @@
+Rockchip Thunder Boot storage helper
+
+The helper completes the early storage transfer before the regular
+controller driver takes over. Its compatible is rockchip,thunder-boot-mmc
+for eMMC or rockchip,thunder-boot-sfc for SPI NOR.
+
+Provide either the legacy reg property or rockchip,boot-controller, a single
+phandle to the physical controller. On RV1126B, the expected provider is
+rockchip,rv1126b-dw-mshc for eMMC and rockchip,rv1126b-fspi for SPI NOR. Its
+first register range supplies the 16 KiB aperture. The early helper and the
+normal controller keep their existing handoff and memory region properties.

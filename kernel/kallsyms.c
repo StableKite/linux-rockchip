@@ -659,6 +659,9 @@ struct kallsym_iter {
 	int show_value;
 };
 
+int arch_get_kallsym(unsigned int symnum, unsigned long *value,
+		     char *type, char *name);
+
 int __weak arch_get_kallsym(unsigned int symnum, unsigned long *value,
 			    char *type, char *name)
 {

@@ -429,4 +429,7 @@ void * dhd_bus_get_socram_buf(struct dhd_bus *bus, struct dhd_pub *dhdp);
 
 void dhd_bus_set_signature_path(struct dhd_bus *bus, char *sig_path);
 
+void dhd_set_bus_params(struct dhd_bus *bus);
+void dhd_bus_pktq_flush(dhd_pub_t *dhd);
+
 #endif /* _dhd_bus_h_ */

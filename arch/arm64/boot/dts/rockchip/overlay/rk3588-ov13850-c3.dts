@@ -49,14 +49,6 @@
 
 		__overlay__ {
 			status = "okay";
-
-			vm149c@c {
-				status = "okay";
-			};
-
-			ov13850@10 {
-				status = "okay";
-			};
 		};
 	};
 
@@ -86,6 +78,22 @@
 
 	fragment@9 {
 		target = <&isp1_mmu>;
+
+		__overlay__ {
+			status = "okay";
+		};
+	};
+
+	fragment@10 {
+		target-path = "/i2c@feaa0000/vm149c@c";
+
+		__overlay__ {
+			status = "okay";
+		};
+	};
+
+	fragment@11 {
+		target-path = "/i2c@feaa0000/ov13850@10";
 
 		__overlay__ {
 			status = "okay";

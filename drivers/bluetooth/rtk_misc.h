@@ -72,6 +72,7 @@
 extern int patch_add(struct usb_interface *intf);
 extern void patch_remove(struct usb_interface *intf);
 extern int download_patch(struct usb_interface *intf);
+int set_scan(struct usb_interface *intf);
 extern void print_event(struct sk_buff *skb);
 extern void print_command(struct sk_buff *skb);
 extern void print_acl(struct sk_buff *skb, int dataOut);
@@ -90,6 +91,5 @@ struct api_context {
 };
 
 int download_lps_patch(struct usb_interface *intf);
-int set_scan(struct usb_interface *intf);
 
 #endif

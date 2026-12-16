@@ -133,7 +133,9 @@ PNAME(mux_ddrclk_p)				= { "clk_ddrc_lpll_src",
 						    "clk_ddrc_gpll_src" };
 
 PNAME(mux_pll_src_vpll_cpll_gpll_p)		= { "vpll", "cpll", "gpll" };
+#ifndef RK3399_TWO_PLL_FOR_VOP
 PNAME(mux_pll_src_dmyvpll_cpll_gpll_p)		= { "dummy_vpll", "cpll", "gpll" };
+#endif /* !RK3399_TWO_PLL_FOR_VOP */
 
 #ifdef RK3399_TWO_PLL_FOR_VOP
 PNAME(mux_aclk_cci_p)				= { "dummy_cpll",

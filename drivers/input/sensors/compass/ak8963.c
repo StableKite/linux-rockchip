@@ -208,7 +208,6 @@ static int sensor_report_value(struct i2c_client *client)
 	unsigned char *stat;
 	unsigned char *stat2;
 	int ret = 0;
-	char value = 0;
 
 	mutex_lock(&sensor->data_mutex);
 	compass_report_value();
@@ -275,7 +274,7 @@ static int sensor_report_value(struct i2c_client *client)
 	mutex_unlock(&sensor->data_mutex);
 
 	if ((sensor->pdata->irq_enable) && (sensor->ops->int_status_reg >= 0))
-		value = sensor_read_reg(client, sensor->ops->int_status_reg);
+		sensor_read_reg(client, sensor->ops->int_status_reg);
 
 	ret = sensor_write_reg(client, sensor->ops->ctrl_reg, sensor->ops->ctrl_data);
 	if (ret) {

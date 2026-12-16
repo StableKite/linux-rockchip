@@ -6,7 +6,9 @@
  */
 
 /dts-v1/;
+#define RK3399_EDP_SINGLE_INPUT
 #include "rk3399.dtsi"
+#undef RK3399_EDP_SINGLE_INPUT
 #include "rk3399-opp.dtsi"
 #include <arm/rockchip-radxa-dalang-carrier.dtsi>
 #include "rk3399pro-vmarc-som.dtsi"

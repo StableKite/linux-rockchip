@@ -399,14 +399,14 @@
 		pinctrl-0 =<&leds_rgb>;
 		status = "okay";
 
-		blue_led@1 {
+		led-blue {
 			gpios = <&gpio0 RK_PC5 GPIO_ACTIVE_HIGH>;
 			label = "blue_led";
 			linux,default-trigger = "heartbeat";
 			linux,default-trigger-delay-ms = <0>;
 		};
 
-		green_led@2 {
+		led-green {
 			gpios = <&gpio0 RK_PC6 GPIO_ACTIVE_HIGH>;
 			label = "green_led";
 			linux,default-trigger = "heartbeat";
@@ -444,6 +444,8 @@
 };
 
 &dsi0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	status = "disabled";
 	//rockchip,lane-rate = <1000>;
 	dsi0_panel: panel@0 {
@@ -453,11 +455,7 @@
 		backlight = <&backlight>;
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_dsi: endpoint {
 					remote-endpoint = <&dsi_out_panel>;
 				};
@@ -479,6 +477,8 @@
 };
 
 &dsi1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	status = "disabled";
 	//rockchip,lane-rate = <1000>;
 	dsi1_panel: panel@0 {
@@ -488,11 +488,7 @@
 		backlight = <&backlight>;
 
 		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@0 {
-				reg = <0>;
+			port {
 				panel_in_dsi1: endpoint {
 					remote-endpoint = <&dsi1_out_panel>;
 				};
@@ -603,6 +599,7 @@
 };
 
 &rknpu {
+	rockchip,sram = <&rknpu_sram>;
 	rknpu-supply = <&vdd_npu_s0>;
 	mem-supply = <&vdd_npu_mem_s0>;
 	status = "okay";
@@ -617,6 +614,7 @@
 };
 
 &rkvdec0 {
+	/delete-property/ rockchip,sram;
 	status = "okay";
 };
 
@@ -625,6 +623,7 @@
 };
 
 &rkvdec1 {
+	/delete-property/ rockchip,sram;
 	status = "okay";
 };
 
@@ -1243,8 +1242,6 @@
 	pinctrl-0 = <&fspim2_pins>;
 
 	spi_flash: spi-flash@0 {
-		#address-cells = <1>;
-		#size-cells = <0>;
 		compatible = "jedec,spi-nor";
 		reg = <0x0>;
 		spi-max-frequency = <100000000>;
@@ -1362,3 +1359,15 @@
 	status = "okay";
 };
 
+/*
+ * StableKite: system SRAM belongs to RKNPU. The existing RKVDEC driver
+ * backs its reserved RCB IOVAs with DDR when rockchip,sram is absent.
+ */
+&syssram {
+	/delete-node/ rkvdec-sram@0;
+	/delete-node/ rkvdec-sram@78000;
+
+	rknpu_sram: rknpu-sram@0 {
+		reg = <0x0 0xef000>;
+	};
+};

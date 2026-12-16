@@ -671,7 +671,7 @@ static struct file_operations fxgmac_dbg_netdev_ops_fops = {
 
 /**
  * fxgmac_dbg_adapter_init - setup the debugfs directory for the adapter
- * @adapter: the adapter that is starting up
+ * @pdata: adapter private data.
  **/
 void fxgmac_dbg_adapter_init(struct fxgmac_pdata *pdata)
 {
@@ -692,7 +692,7 @@ void fxgmac_dbg_adapter_init(struct fxgmac_pdata *pdata)
 
 /**
  * fxgmac_dbg_adapter_exit - clear out the adapter's debugfs entries
- * @adapter: board private structure
+ * @pdata: adapter private data.
  **/
 void fxgmac_dbg_adapter_exit(struct fxgmac_pdata *pdata)
 {
@@ -702,7 +702,8 @@ void fxgmac_dbg_adapter_exit(struct fxgmac_pdata *pdata)
 }
 
 /**
- * fxgmac_dbg_init - start up debugfs for the driver
+ * fxgmac_dbg_init - start up debugfs for the driver.
+ * @pdata: adapter private data.
  **/
 void fxgmac_dbg_init(struct fxgmac_pdata *pdata)
 {
@@ -749,7 +750,8 @@ void fxgmac_dbg_init(struct fxgmac_pdata *pdata)
 }
 
 /**
- * fxgmac_dbg_exit - clean out the driver's debugfs entries
+ * fxgmac_dbg_exit - clean out the driver's debugfs entries.
+ * @pdata: adapter private data.
  **/
 void fxgmac_dbg_exit(struct fxgmac_pdata *pdata)
 {

@@ -19,6 +19,9 @@
 #include <asm/page.h>
 #include "internal.h"
 
+/* Weak arch override may be supplied by platform code. */
+void arch_report_meminfo(struct seq_file *m);
+
 void __attribute__((weak)) arch_report_meminfo(struct seq_file *m)
 {
 }

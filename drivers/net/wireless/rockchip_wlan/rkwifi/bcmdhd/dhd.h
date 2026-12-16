@@ -2961,21 +2961,27 @@ extern void dhd_vif_sendup(struct dhd_info *dhd, int ifidx, uchar *cp, int len);
 
 /* Send packet to dongle via data channel */
 extern int dhd_sendpkt(dhd_pub_t *dhdp, int ifidx, void *pkt);
+int dhd_sendup(dhd_pub_t *dhdp, int ifidx, void *pkt);
+void dhd_rx_emerge_enqueue(dhd_pub_t *dhd, void *pkt);
+void *dhd_rx_emerge_dequeue(dhd_pub_t *dhd);
+
+
 
 /* send up locally generated event */
 extern void dhd_sendup_event_common(dhd_pub_t *dhdp, wl_event_msg_t *event, void *data);
 /* Send event to host */
 extern void dhd_sendup_event(dhd_pub_t *dhdp, wl_event_msg_t *event, void *data);
+int wl_event_process(dhd_pub_t *dhd, int *ifidx, void *pktdata, uint pktlen,
+	void **data_ptr, void *raw_event);
+
 #ifdef LOG_INTO_TCPDUMP
 extern void dhd_sendup_log(dhd_pub_t *dhdp, void *data, int len);
 #endif /* LOG_INTO_TCPDUMP */
 #if defined(SHOW_LOGTRACE) && defined(EWP_EDL)
 void dhd_sendup_info_buf(dhd_pub_t *dhdp, uint8 *msg);
 #endif
-#if defined(WIFI_TURNON_USE_HALINIT)
-extern int dhd_open(struct net_device *net);
-#endif /* WIFI_TURNON_USE_HALINIT */
 #if defined(LINUX) || defined(linux)
+extern int dhd_open(struct net_device *net);
 extern int dhd_stop(struct net_device *net);
 #endif /* LINUX */
 extern int dhd_bus_devreset(dhd_pub_t *dhdp, uint8 flag);
@@ -3082,6 +3088,8 @@ static INLINE int dhd_os_busbusy_wait_bitmask(dhd_pub_t *pub, uint *var,
 struct dhd_sta;
 extern bool dhd_sta_associated(dhd_pub_t *dhdp, uint32 bssidx, uint8 *mac);
 extern struct dhd_sta *dhd_find_sta(void *pub, int ifidx, void *ea);
+struct dhd_sta *dhd_add_sta(void *pub, int ifidx, void *ea);
+
 extern struct dhd_sta *dhd_findadd_sta(void *pub, int ifidx, void *ea);
 extern void dhd_del_all_sta(void *pub, int ifidx);
 extern void dhd_del_sta(void *pub, int ifidx, void *ea);
@@ -3879,6 +3887,8 @@ typedef struct wl_io_pport {
 	dhd_pub_t *dhd_pub;
 	uint ifidx;
 } wl_io_pport_t;
+uint wl_get_port_num(wl_io_pport_t *io_pport);
+
 
 typedef struct wl_evt_pport {
 	dhd_pub_t *dhd_pub;

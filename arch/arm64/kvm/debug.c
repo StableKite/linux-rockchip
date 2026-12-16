@@ -24,7 +24,8 @@
 static DEFINE_PER_CPU(u64, mdcr_el2);
 
 /**
- * save/restore_guest_debug_regs
+ * save_guest_debug_regs - preserve debug state before changing it
+ * @vcpu: virtual CPU whose guest registers are saved
  *
  * For some debug operations we need to tweak some guest registers. As
  * a result we need to save the state of those registers before we
@@ -142,7 +143,8 @@ void kvm_arm_vcpu_init_debug(struct kvm_vcpu *vcpu)
 }
 
 /**
- * kvm_arm_reset_debug_ptr - reset the debug ptr to point to the vcpu state
+ * kvm_arm_reset_debug_ptr - set the debug pointer back to the vCPU state
+ * @vcpu: virtual CPU whose debug pointer is reset
  */
 
 void kvm_arm_reset_debug_ptr(struct kvm_vcpu *vcpu)

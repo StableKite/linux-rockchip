@@ -840,7 +840,8 @@ error_remove_files:
 	return err;
 }
 
-static int __exit smsc47m1_remove(struct platform_device *pdev)
+#ifdef MODULE
+static int smsc47m1_remove(struct platform_device *pdev)
 {
 	struct smsc47m1_data *data = platform_get_drvdata(pdev);
 
@@ -849,6 +850,8 @@ static int __exit smsc47m1_remove(struct platform_device *pdev)
 
 	return 0;
 }
+
+#endif
 
 static struct platform_driver smsc47m1_driver = {
 	.driver = {

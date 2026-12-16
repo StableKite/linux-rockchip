@@ -1446,18 +1446,6 @@
 	freq_0 = <1056>;
 };
 
-&power {
-	pd_pipe@RK3568_PD_PIPE {
-		reg = <RK3568_PD_PIPE>;
-		clocks = <&cru PCLK_PIPE>;
-		pm_qos = <&qos_pcie2x1>,
-			 <&qos_sata1>,
-			 <&qos_sata2>,
-			 <&qos_usb3_0>,
-			 <&qos_usb3_1>;
-	};
-};
-
 &rkisp {
 	rockchip,iq-feature = /bits/ 64 <0x1BFBF7FE67FF>;
 };

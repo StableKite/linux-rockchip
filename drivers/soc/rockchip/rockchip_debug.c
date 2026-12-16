@@ -524,7 +524,7 @@ static int rockchip_hardlock_notify(struct notifier_block *nb,
 	u64 pmpcsr;
 	int el;
 	u32 pu = 0;
-	void *pc = NULL;
+	void *pc __maybe_unused = NULL;
 	void __iomem *base;
 	unsigned long edpcsr;
 	unsigned long cpu = event;

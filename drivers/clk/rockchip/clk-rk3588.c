@@ -429,9 +429,6 @@ static const struct rockchip_cpuclk_reg_data rk3588_cpulclk_data = {
 };
 
 PNAME(mux_pll_p)			= { "xin24m", "xin32k" };
-PNAME(mux_armclkl_p)			= { "xin24m", "gpll", "lpll" };
-PNAME(mux_armclkb01_p)			= { "xin24m", "gpll", "b0pll",};
-PNAME(mux_armclkb23_p)			= { "xin24m", "gpll", "b1pll",};
 PNAME(b0pll_b1pll_lpll_gpll_p)		= { "b0pll", "b1pll", "lpll", "gpll" };
 PNAME(gpll_24m_p)			= { "gpll", "xin24m" };
 PNAME(gpll_aupll_p)			= { "gpll", "aupll" };

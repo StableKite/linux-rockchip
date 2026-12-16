@@ -142,7 +142,7 @@
 		#size-cells = <0>;
 		status = "okay";
 
-		serdes_panel: serdes-panel {
+		serdes_panel: serdes-panel@0 {
 			compatible = "rockchip,serdes-panel";
 			reg = <0>;
 			status = "okay";

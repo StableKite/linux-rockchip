@@ -1144,7 +1144,7 @@ static void balance_leaf_new_nodes_paste_whole(struct tree_balance *tb,
 {
 	struct buffer_head *tbS0 = PATH_PLAST_BUFFER(tb->tb_path);
 	int n = B_NR_ITEMS(tbS0);
-	int leaf_mi;
+	int leaf_mi __maybe_unused; /* RFALSE debug consistency check */
 	struct item_head *pasted;
 	struct buffer_info bi;
 

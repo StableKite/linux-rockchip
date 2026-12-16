@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note
 /*
  *
- * (C) COPYRIGHT 2018-2024 ARM Limited. All rights reserved.
+ * (C) COPYRIGHT 2018-2023 ARM Limited. All rights reserved.
  *
  * This program is free software and is provided to you under the terms of the
  * GNU General Public License version 2 as published by the Free Software
@@ -276,7 +276,7 @@ static void kbasep_hwcnt_accumulator_disable(struct kbase_hwcnt_context *hctx, b
 		goto disable;
 
 	/* Try and accumulate before disabling */
-	errcode = hctx->iface->dump_request(accum->backend);
+	errcode = hctx->iface->dump_request(accum->backend, &dump_time_ns);
 	if (errcode)
 		goto disable;
 
@@ -285,7 +285,7 @@ static void kbasep_hwcnt_accumulator_disable(struct kbase_hwcnt_context *hctx, b
 		goto disable;
 
 	errcode = hctx->iface->dump_get(accum->backend, &accum->accum_buf, &accum->enable_map,
-					accum->accumulated, &dump_time_ns);
+					accum->accumulated);
 	if (errcode)
 		goto disable;
 
@@ -422,7 +422,7 @@ static int kbasep_hwcnt_accumulator_dump(struct kbase_hwcnt_context *hctx, u64 *
 	/* Initiate the dump if the backend is enabled. */
 	if ((state == ACCUM_STATE_ENABLED) && cur_map_any_enabled) {
 		if (dump_buf) {
-			errcode = hctx->iface->dump_request(accum->backend);
+			errcode = hctx->iface->dump_request(accum->backend, &dump_time_ns);
 			dump_requested = true;
 		} else {
 			dump_time_ns = hctx->iface->timestamp_ns(accum->backend);
@@ -486,7 +486,7 @@ static int kbasep_hwcnt_accumulator_dump(struct kbase_hwcnt_context *hctx, u64 *
 		if (dump_requested) {
 			WARN_ON(state != ACCUM_STATE_ENABLED);
 			errcode = hctx->iface->dump_get(accum->backend, dump_buf, cur_map,
-							dump_written, &dump_time_ns);
+							dump_written);
 			if (errcode)
 				goto error;
 			dump_written = true;
@@ -599,9 +599,6 @@ int kbase_hwcnt_accumulator_acquire(struct kbase_hwcnt_context *hctx,
 		return errcode;
 	}
 
-	/* Inform the backend that counter collection has been enabled. */
-	hctx->iface->acquire(hctx->accum.backend);
-
 	spin_lock_irqsave(&hctx->state_lock, flags);
 
 	WARN_ON(hctx->disable_count == 0);
@@ -648,9 +645,6 @@ void kbase_hwcnt_accumulator_release(struct kbase_hwcnt_accumulator *accum)
 	kbasep_hwcnt_context_disable(hctx, false);
 
 	mutex_unlock(&hctx->accum_lock);
-
-	/* Inform the backend that counter collection has been disabled. */
-	hctx->iface->release(hctx->accum.backend);
 
 	kbasep_hwcnt_accumulator_term(hctx);
 
