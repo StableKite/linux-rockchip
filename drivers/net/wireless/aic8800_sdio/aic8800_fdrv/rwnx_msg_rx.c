@@ -1,4 +1,4 @@
-/**
+/*
  ****************************************************************************************
  *
  * @file rwnx_msg_rx.c
@@ -1499,7 +1499,7 @@ static msg_cb_fct *msg_hdlrs[] = {
 #endif /* CONFIG_RWNX_FULLMAC */
 };
 
-/**
+/*
  *
  */
 void rwnx_rx_handle_msg(struct rwnx_hw *rwnx_hw, struct ipc_e2a_msg *msg)

@@ -1,4 +1,4 @@
-/**
+/*
  * aicwf_bus.c
  *
  * bus function declarations
@@ -260,13 +260,11 @@ static bool aicwf_another_ptk_1(struct rx_buff *buffer)
 #else
 static bool aicwf_another_ptk(struct sk_buff *skb)
 {
-	u8 *data;
 	u16 aggr_len = 0;
 
 	if (skb->data == NULL || skb->len == 0) {
 		return false;
 	}
-	data = skb->data;
 	aggr_len = (*skb->data | (*(skb->data + 1) << 8));
 	if (aggr_len == 0) {
 		return false;

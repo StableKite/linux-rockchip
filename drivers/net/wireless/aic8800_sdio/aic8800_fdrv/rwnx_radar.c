@@ -1,4 +1,4 @@
-/**
+/*
 ******************************************************************************
  *
  * @file rwnx_radar.c
@@ -30,9 +30,10 @@
 
 /**
  * struct radar_types - contains array of patterns defined for one DFS domain
- * @domain: DFS regulatory domain
- * @num_radar_types: number of radar types to follow
- * @radar_types: radar types array
+ * @spec_riu: Specifications for the RIU chain
+ * @spec_fcu: Specifications for the FCU chain
+ * @region: DFS regulatory domain
+ * @num_radar_types: Number of detector specifications per chain
  */
 struct radar_types {
 	enum nl80211_dfs_regions region;
@@ -41,7 +42,7 @@ struct radar_types {
 	const struct radar_detector_specs *spec_fcu;
 };
 
-/**
+/*
  * Type of radar waveform:
  * RADAR_WAVEFORM_SHORT : waveform defined by
  *  - pulse width
@@ -248,6 +249,7 @@ struct pri_sequence {
 
 /**
  * struct pulse_elem - elements in pulse queue
+ * @head: List node in the pulse queue
  * @ts: time stamp in usecs
  */
 struct pulse_elem {
@@ -257,6 +259,7 @@ struct pulse_elem {
 
 /**
  * struct pri_detector - PRI detector element for a dedicated radar type
+ * @ops: Detector operations
  * @head:
  * @rs: detector specs for this detector element
  * @last_ts: last pulse time stamp considered for this element in usecs
@@ -296,7 +299,7 @@ struct pri_detector_ops {
 /******************************************************************************
  * PRI (pulse repetition interval) sequence detection
  *****************************************************************************/
-/**
+/*
  * Singleton Pulse and Sequence Pools
  *
  * Instances of pri_sequence and pulse_elem are kept in singleton pools to
@@ -430,6 +433,7 @@ void pulse_queue_check_window(struct pri_detector *pde)
 
 /**
  * pulse_queue_enqueue - Queue one pulse
+ * @ts: Pulse timestamp in microseconds
  * @pde: pointer on pri_detector
  *
  * Add one pulse to the list. If the maximum number of pulses
@@ -463,7 +467,10 @@ bool pulse_queue_enqueue(struct pri_detector *pde, u64 ts)
  **************************************************************************/
 /**
  * pde_get_multiple() - get number of multiples considering a given tolerance
- * @return factor if abs(val - factor*fraction) <= tolerance, 0 otherwise
+ * @val: Measured interval
+ * @fraction: Candidate base interval
+ * @tolerance: Maximum allowed error
+ * Return: factor if abs(val - factor*fraction) <= tolerance, 0 otherwise
  */
 static
 u32 pde_get_multiple(u32 val, u32 fraction, u32 tolerance)
@@ -743,7 +750,7 @@ struct pri_sequence *pde_short_add_pulse(struct pri_detector *pde,
 
 
 
-/**
+/*
  * pri detector ops to detect short radar waveform
  * A Short waveform is defined by :
  *   The width of pulses.
@@ -877,7 +884,7 @@ struct pri_sequence *pde_long_add_pulse(struct pri_detector *pde,
 	return NULL;
 }
 
-/**
+/*
  * pri detector ops to detect long radar waveform
  */
 static struct pri_detector_ops pri_detector_long = {
@@ -897,7 +904,7 @@ static struct pri_detector_ops pri_detector_long = {
  * @radar_type: index of radar pattern
  * @freq: Frequency of the pri detector
  */
-struct pri_detector *pri_detector_init(struct dfs_pattern_detector *dpd,
+static struct pri_detector *pri_detector_init(struct dfs_pattern_detector *dpd,
 									   u16 radar_type, u16 freq)
 {
 	struct pri_detector *pde;
@@ -1030,7 +1037,7 @@ static void dfs_pattern_detector_reset(struct dfs_pattern_detector *dpd)
 }
 
 /**
- * dfs_pattern_detector_reset() - delete all channel detectors
+ * dfs_pattern_detector_exit() - delete all channel detectors
  *
  * @dpd: dfs_pattern_detector
  */
@@ -1139,8 +1146,8 @@ static bool dfs_pattern_detector_add_pulse(struct dfs_pattern_detector *dpd,
 
 /**
  * get_dfs_domain_radar_types() - get radar types for a given DFS domain
- * @param domain DFS domain
- * @return radar_types ptr on success, NULL if DFS domain is not supported
+ * @region: DFS regulatory region to look up
+ * Return: radar_types ptr on success, NULL if DFS domain is not supported
  */
 static const struct radar_types *
 get_dfs_domain_radar_types(enum nl80211_dfs_regions region)
@@ -1170,6 +1177,7 @@ static u16 get_dfs_max_radar_types(void)
 
 /**
  * dfs_pattern_detector_set_domain - set DFS domain
+ * @chain: Radar receiver chain
  *
  * @dpd: dfs_pattern_detector
  * @region: DFS region
@@ -1212,9 +1220,10 @@ bool dfs_pattern_detector_set_domain(struct dfs_pattern_detector *dpd,
 
 /**
  * dfs_pattern_detector_init - Initialize dfs_pattern_detector
+ * @chain: Radar receiver chain
  *
  * @region: DFS region
- * @return: pointer on dfs_pattern_detector
+ * Return: pointer on dfs_pattern_detector
  *
  */
 static struct dfs_pattern_detector *

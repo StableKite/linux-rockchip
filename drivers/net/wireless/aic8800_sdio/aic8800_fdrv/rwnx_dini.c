@@ -1,4 +1,4 @@
-/**
+/*
  ******************************************************************************
  *
  * @file rwnx_dini.c - Add support for dini platform
@@ -97,11 +97,11 @@ static void dini_set_bar4_win(u32 low, u32 high, struct rwnx_dini *rwnx_dini)
 }
 
 
-/**
+/*
  * Enable User Interrupts of CFPGA that trigger PCIe IRQs on PCIE_10
  * and request the corresponding IRQ line
  */
-int rwnx_cfpga_irq_enable(struct rwnx_hw *rwnx_hw)
+static int rwnx_cfpga_irq_enable(struct rwnx_hw *rwnx_hw)
 {
 	struct rwnx_plat *rwnx_plat = rwnx_hw->plat;
 	struct rwnx_dini *rwnx_dini = (struct rwnx_dini *)rwnx_plat->priv;
@@ -121,11 +121,11 @@ int rwnx_cfpga_irq_enable(struct rwnx_hw *rwnx_hw)
 	return ret;
 }
 
-/**
+/*
  * Disable User Interrupts of CFPGA that trigger PCIe IRQs on PCIE_10
  * and free the corresponding IRQ line
  */
-int rwnx_cfpga_irq_disable(struct rwnx_hw *rwnx_hw)
+static int rwnx_cfpga_irq_disable(struct rwnx_hw *rwnx_hw)
 {
 	struct rwnx_plat *rwnx_plat = rwnx_hw->plat;
 	struct rwnx_dini *rwnx_dini = (struct rwnx_dini *)rwnx_plat->priv;
@@ -219,10 +219,10 @@ static int rwnx_dini_get_config_reg(struct rwnx_plat *rwnx_plat, const u32 **lis
 /**
  * rwnx_dini_platform_init - Initialize the DINI platform
  *
- * @pci_dev PCI device
- * @rwnx_plat Pointer on struct rwnx_stat * to be populated
+ * @pci_dev: PCI device
+ * @rwnx_plat: Pointer on struct rwnx_stat * to be populated
  *
- * @return 0 on success, < 0 otherwise
+ * Return: 0 on success, < 0 otherwise
  *
  * Allocate and initialize a rwnx_plat structure for the dini platform.
  */

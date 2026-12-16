@@ -29,7 +29,7 @@ static struct wlan_driver_wake_reason_cnt_t wake_reason_cnt = {
 };
 #endif
 
-int aic_dev_start_mkeep_alive(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
+static int aic_dev_start_mkeep_alive(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
 			u8 mkeep_alive_id, u8 *ip_pkt, u16 ip_pkt_len, u8 *src_mac, u8 *dst_mac, u32 period_msec)
 {
 	u8 *data, *pos;
@@ -57,7 +57,7 @@ int aic_dev_start_mkeep_alive(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif
 	return 0;
 }
 
-int aic_dev_stop_mkeep_alive(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif, u8 mkeep_alive_id)
+static int aic_dev_stop_mkeep_alive(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif, u8 mkeep_alive_id)
 {
 	int  res = -1;
 
@@ -471,9 +471,9 @@ out_put_fail:
 static int aicwf_vendor_logger_start_logging(struct wiphy *wiphy, struct wireless_dev *wdev,
 	const void *data, int len)
 {
-	int ret = 0, rem, type, intval, size, i;
+	int ret = 0, rem, type, i;
 	const struct nlattr *iter;
-	struct wifi_ring_buffer_status rb;
+	struct wifi_ring_buffer_status rb = {};
 
 	nla_for_each_attr(iter, data, len, rem) {
 		type = nla_type(iter);
@@ -485,13 +485,11 @@ static int aicwf_vendor_logger_start_logging(struct wiphy *wiphy, struct wireles
 			rb.flags = nla_get_u32(iter);
 			break;
 		case LOGGER_ATTRIBUTE_LOG_TIME_INTVAL:
-			intval = nla_get_u32(iter);
-			break;
 		case LOGGER_ATTRIBUTE_LOG_MIN_DATA_SIZE:
-			size = nla_get_u32(iter);
 			break;
 		case LOGGER_ATTRIBUTE_RING_NAME:
-			strcpy(rb.name, nla_data(iter));
+			if (nla_strscpy(rb.name, iter, sizeof(rb.name)) < 0)
+				return -EINVAL;
 			break;
 		default:
 			AICWFDBG(LOGERROR, "%s(%d), Unknown type: %d\n", __func__, __LINE__, type);

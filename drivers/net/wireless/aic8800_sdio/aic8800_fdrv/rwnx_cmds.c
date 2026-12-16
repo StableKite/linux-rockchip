@@ -1,4 +1,4 @@
-/**
+/*
  ******************************************************************************
  *
  * rwnx_cmds.c
@@ -15,6 +15,7 @@
 
 #include "rwnx_cmds.h"
 #include "rwnx_defs.h"
+#include "rwnx_msg_tx.h"
 #include "rwnx_strs.h"
 //#define CREATE_TRACE_POINTS
 #include "rwnx_events.h"
@@ -24,12 +25,11 @@
 #else
 #include "aicwf_usb.h"
 #endif
-/**
+/*
  *
  */
 extern int aicwf_sdio_writeb(struct aic_sdio_dev *sdiodev, uint regaddr, u8 val);
 
-void rwnx_cmd_free(struct rwnx_cmd *cmd);
 
 static void cmd_dump(const struct rwnx_cmd *cmd)
 {
@@ -38,7 +38,7 @@ static void cmd_dump(const struct rwnx_cmd *cmd)
 		   cmd->reqid, cmd->reqid != (lmac_msg_id_t)-1 ? RWNX_ID2STR(cmd->reqid) : "none");
 }
 
-/**
+/*
  *
  */
 static void cmd_complete(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
@@ -62,7 +62,6 @@ static void cmd_complete(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
 
 int cmd_mgr_queue_force_defer(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
 {
-	bool defer_push = false;
 
 	RWNX_DBG(RWNX_FN_ENTRY_STR);
 #ifdef CREATE_TRACE_POINTS
@@ -90,7 +89,6 @@ int cmd_mgr_queue_force_defer(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd
 	#endif
 
 	cmd->flags |= RWNX_CMD_FLAG_WAIT_PUSH;
-	defer_push = true;
 
 	if (cmd->flags & RWNX_CMD_FLAG_REQ_CFM)
 		cmd->flags |= RWNX_CMD_FLAG_WAIT_CFM;
@@ -244,7 +242,7 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
 	return 0;
 }
 
-/**
+/*
  *
  */
 static int cmd_mgr_llind(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
@@ -290,7 +288,7 @@ static int cmd_mgr_llind(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
 	return 0;
 }
 
-void cmd_mgr_task_process(struct work_struct *work)
+static void cmd_mgr_task_process(struct work_struct *work)
 {
 	struct rwnx_cmd_mgr *cmd_mgr = container_of(work, struct rwnx_cmd_mgr, cmdWork);
 	struct rwnx_cmd *cur, *next = NULL;
@@ -371,7 +369,7 @@ static int cmd_mgr_run_callback(struct rwnx_hw *rwnx_hw, struct rwnx_cmd *cmd,
 	return res;
 }
 
-/**
+/*
  *
 
  */
@@ -427,7 +425,7 @@ static int cmd_mgr_msgind(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd_e2amsg *
 	return 0;
 }
 
-/**
+/*
  *
  */
 static void cmd_mgr_print(struct rwnx_cmd_mgr *cmd_mgr)

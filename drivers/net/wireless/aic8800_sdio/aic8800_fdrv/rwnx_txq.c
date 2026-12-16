@@ -1,4 +1,4 @@
-/**
+/*
  ******************************************************************************
  *
  * @file rwnx_txq.c
@@ -77,6 +77,8 @@ static inline struct rwnx_sta *rwnx_txq_2_sta(struct rwnx_txq *txq)
  *****************************************************************************/
 /**
  * rwnx_txq_init - Initialize a TX queue
+ * @tid: Traffic identifier for station queues
+ * @sta: Station associated with the queue
  *
  * @txq: TX queue to be initialized
  * @idx: TX queue index
@@ -153,7 +155,7 @@ static void rwnx_txq_init(struct rwnx_txq *txq, int idx, u8 status,
  * @rwnx_hw: main driver data
  * @txq: txq to flush
  */
-void rwnx_txq_flush(struct rwnx_hw *rwnx_hw, struct rwnx_txq *txq)
+static void rwnx_txq_flush(struct rwnx_hw *rwnx_hw, struct rwnx_txq *txq)
 {
 	struct sk_buff *skb;
 
@@ -321,7 +323,7 @@ void rwnx_txq_unk_vif_init(struct rwnx_vif *rwnx_vif)
 }
 
 /**
- * rwnx_txq_tdls_vif_deinit - Deinitialize TXQ for unknown STA linked to a vif
+ * rwnx_txq_unk_vif_deinit - Deinitialize TXQ for unknown STA linked to a vif
  *
  * @rwnx_vif: Pointer on VIF
  */
@@ -334,9 +336,9 @@ void rwnx_txq_unk_vif_deinit(struct rwnx_vif *rwnx_vif)
 }
 
 /**
- * rwnx_init_unk_txq - Initialize TX queue for the transmission on a offchannel
+ * rwnx_txq_offchan_init - Initialize TX queue for the transmission on a offchannel
  *
- * @vif: Interface for which the queue has to be initialized
+ * @rwnx_vif: Interface for which the queue has to be initialized
  *
  * NOTE: Offchannel txq is only active for the duration of the ROC
  */
@@ -358,9 +360,9 @@ void rwnx_txq_offchan_init(struct rwnx_vif *rwnx_vif)
 }
 
 /**
- * rwnx_deinit_offchan_txq - Deinitialize TX queue for offchannel
+ * rwnx_txq_offchan_deinit - Deinitialize TX queue for offchannel
  *
- * @vif: Interface that manages the STA
+ * @rwnx_vif: Interface that manages the STA
  *
  * This function deintialize txq for one STA.
  * Any buffer stuck in a queue will be freed.
@@ -521,7 +523,7 @@ void rwnx_txq_stop(struct rwnx_txq *txq, u16 reason)
 /**
  * rwnx_txq_sta_start - Start all the TX queue linked to a STA
  *
- * @sta: STA whose TX queues must be re-started
+ * @rwnx_sta: STA whose TX queues must be re-started
  * @reason: Reason why the TX queue are restarted (among RWNX_TXQ_STOP_xxx)
  * @rwnx_hw: Driver main data
  *
@@ -553,9 +555,9 @@ void rwnx_txq_sta_start(struct rwnx_sta *rwnx_sta, u16 reason
 
 
 /**
- * rwnx_stop_sta_txq - Stop all the TX queue linked to a STA
+ * rwnx_txq_sta_stop - Stop all the TX queue linked to a STA
  *
- * @sta: STA whose TX queues must be stopped
+ * @rwnx_sta: STA whose TX queues must be stopped
  * @reason: Reason why the TX queue are stopped (among RWNX_TX_STOP_xxx)
  * @rwnx_hw: Driver main data
  *
@@ -656,7 +658,7 @@ static inline void rwnx_txq_vif_for_each_sta(struct rwnx_hw *rwnx_hw, struct rwn
  * rwnx_txq_vif_start - START TX queues of all STA associated to the vif
  *                      and vif's TXQ
  *
- * @vif: Interface to start
+ * @rwnx_vif: Interface to start
  * @reason: Start reason (RWNX_TXQ_STOP_CHAN or RWNX_TXQ_STOP_VIF_PS)
  * @rwnx_hw: Driver main data
  *
@@ -700,8 +702,8 @@ end:
 /**
  * rwnx_txq_vif_stop - STOP TX queues of all STA associated to the vif
  *
- * @vif: Interface to stop
- * @arg: Stop reason (RWNX_TXQ_STOP_CHAN or RWNX_TXQ_STOP_VIF_PS)
+ * @rwnx_vif: Interface to stop
+ * @reason: Stop reason (RWNX_TXQ_STOP_CHAN or RWNX_TXQ_STOP_VIF_PS)
  * @rwnx_hw: Driver main data
  *
  * Iterate over all the STA associated to the vif and stop them for the
@@ -738,7 +740,7 @@ end:
 #ifdef CONFIG_RWNX_FULLMAC
 
 /**
- * rwnx_start_offchan_txq - START TX queue for offchannel frame
+ * rwnx_txq_offchan_start - START TX queue for offchannel frame
  *
  * @rwnx_hw: Driver main data
  */
@@ -761,7 +763,7 @@ void rwnx_txq_offchan_start(struct rwnx_hw *rwnx_hw)
 }
 
 /**
- * rwnx_switch_vif_sta_txq - Associate TXQ linked to a STA to a new vif
+ * rwnx_txq_sta_switch_vif - Associate TXQ linked to a STA to a new vif
  *
  * @sta: STA whose txq must be switched
  * @old_vif: Vif currently associated to the STA (may no longer be active)
@@ -1195,7 +1197,7 @@ end:
  * rwnx_hwq_process - Process one HW queue list
  *
  * @rwnx_hw: Driver main data
- * @hw_queue: HW queue index to process
+ * @hwq: HW queue index to process
  *
  * The function will iterate over all the TX queues linked in this HW queue
  * list. For each TX queue, push as many buffers as possible in the HW queue.
@@ -1216,12 +1218,10 @@ end:
  *
  * To be called with tx_lock hold
  */
-#define ALL_HWQ_MASK  ((1 << CONFIG_USER_MAX) - 1)
-
 void rwnx_hwq_process(struct rwnx_hw *rwnx_hw, struct rwnx_hwq *hwq)
 {
 	struct rwnx_txq *txq, *next;
-	int user, credit_map = 0;
+	int user;
 	bool mu_enable;
 #ifdef CREATE_TRACE_POINTS
 	trace_process_hw_queue(hwq);
@@ -1229,8 +1229,6 @@ void rwnx_hwq_process(struct rwnx_hw *rwnx_hw, struct rwnx_hwq *hwq)
 	hwq->need_processing = false;
 
 	mu_enable = rwnx_txq_take_mu_lock(rwnx_hw);
-	if (!mu_enable)
-		credit_map = ALL_HWQ_MASK - 1;
 
 	list_for_each_entry_safe(txq, next, &hwq->list, sched_list) {
 		struct rwnx_txhdr *txhdr = NULL;

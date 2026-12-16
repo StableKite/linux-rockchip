@@ -1,4 +1,4 @@
-/**
+/*
  ******************************************************************************
  *
  * @file rwnx_v7.c - Support for v7 platform
@@ -105,10 +105,10 @@ static int rwnx_v7_get_config_reg(struct rwnx_plat *rwnx_plat, const u32 **list)
 /**
  * rwnx_v7_platform_init - Initialize the DINI platform
  *
- * @pci_dev PCI device
- * @rwnx_plat Pointer on struct rwnx_stat * to be populated
+ * @pci_dev: PCI device
+ * @rwnx_plat: Pointer on struct rwnx_stat * to be populated
  *
- * @return 0 on success, < 0 otherwise
+ * Return: 0 on success, < 0 otherwise
  *
  * Allocate and initialize a rwnx_plat structure for the dini platform.
  */

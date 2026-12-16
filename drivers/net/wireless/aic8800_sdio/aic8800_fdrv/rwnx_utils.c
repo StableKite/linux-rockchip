@@ -1,4 +1,4 @@
-/**
+/*
  * rwnx_utils.c
  *
  * IPC utility function definitions
@@ -14,8 +14,7 @@
 #include "rwnx_prof.h"
 #include "ipc_host.h"
 
-extern int get_testmode(void);
-extern void get_fw_path(char* fw_path);
+#include "../aic_sdio_transport.h"
 extern int testmode;
 extern char aic_fw_path[200];
 

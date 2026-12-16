@@ -1,4 +1,4 @@
-/**
+/*
  * sdio_host.c
  *
  * SDIO host function declarations
@@ -13,7 +13,7 @@
 #include "rwnx_platform.h"
 #include "aicwf_debug.h"
 
-/**
+/*
  ****************************************************************************************
  */
 void aicwf_sdio_host_init(struct sdio_host_env_tag *env,
@@ -29,31 +29,7 @@ void aicwf_sdio_host_init(struct sdio_host_env_tag *env,
 	env->pthis = pthis;
 }
 
-/**
- ****************************************************************************************
- */
-volatile struct txdesc_host *aicwf_sdio_host_txdesc_get(struct sdio_host_env_tag *env, const int queue_idx)
-{
-	// struct ipc_shared_env_tag *shared_env_ptr = env->shared;
-	volatile struct txdesc_host *txdesc_free = NULL;
-	uint32_t used_idx = env->txdesc_used_idx[queue_idx];
-	uint32_t free_idx = env->txdesc_free_idx[queue_idx];
-
-	// ASSERT_ERR(queue_idx < SDIO_TXQUEUE_CNT);
-	// ASSERT_ERR((free_idx - used_idx) <= SDIO_TXDESC_CNT);
-
-	// Check if a free descriptor is available
-	if (free_idx != (used_idx + SDIO_TXDESC_CNT)) {
-		// Get the pointer to the first free descriptor
-		// txdesc_free = shared_env_ptr->txdesc[queue_idx] + (free_idx % IPC_TXDESC_CNT);
-	} else {
-		txdesc_free = NULL;
-	}
-
-	return txdesc_free;
-}
-
-/**
+/*
  ****************************************************************************************
  */
 void aicwf_sdio_host_txdesc_push(struct sdio_host_env_tag *env, const int queue_idx, const uint64_t host_id)
@@ -68,7 +44,7 @@ void aicwf_sdio_host_txdesc_push(struct sdio_host_env_tag *env, const int queue_
 		env->txdesc_free_idx[queue_idx] = 0;
 }
 
-/**
+/*
  ****************************************************************************************
  */
 void aicwf_sdio_host_tx_cfm_handler(struct sdio_host_env_tag *env, u32 *data)
