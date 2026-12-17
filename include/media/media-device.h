@@ -71,10 +71,12 @@ struct media_entity_notify {
  *	       or delete objects from the request before req_queue exits.
  */
 struct media_device_ops {
+#ifdef CONFIG_MEDIA_CONTROLLER_REQUEST_LIFETIME
 	struct module *owner;
 	void (*get)(struct media_device *mdev);
 	void (*put)(struct media_device *mdev);
 	int (*req_check)(struct media_device *mdev);
+#endif
 	int (*link_notify)(struct media_link *link, u32 flags,
 			   unsigned int notification);
 	struct media_request *(*req_alloc)(struct media_device *mdev);

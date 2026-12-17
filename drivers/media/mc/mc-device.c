@@ -738,8 +738,10 @@ int __must_check __media_device_register(struct media_device *mdev,
 	struct media_devnode *devnode;
 	int ret;
 
+#ifdef CONFIG_MEDIA_CONTROLLER_REQUEST_LIFETIME
 	if (mdev->ops && WARN_ON(!!mdev->ops->get != !!mdev->ops->put))
 		return -EINVAL;
+#endif
 
 	devnode = kzalloc(sizeof(*devnode), GFP_KERNEL);
 	if (!devnode)

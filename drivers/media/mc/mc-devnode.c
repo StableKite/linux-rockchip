@@ -45,6 +45,7 @@ static dev_t media_dev_t;
 static DEFINE_MUTEX(media_devnode_lock);
 static DECLARE_BITMAP(media_devnode_nums, MEDIA_NUM_DEVICES);
 
+#ifdef CONFIG_MEDIA_CONTROLLER_REQUEST_LIFETIME
 struct media_device *
 media_devnode_get_media(struct media_devnode *devnode,
 			void (**put)(struct media_device *mdev))
@@ -64,6 +65,7 @@ media_devnode_get_media(struct media_devnode *devnode,
 
 	return mdev;
 }
+#endif
 
 /* Called when the last user of the media device exits. */
 static void media_devnode_release(struct device *cd)

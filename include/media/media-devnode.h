@@ -139,9 +139,19 @@ void media_devnode_unregister_prepare(struct media_devnode *devnode);
  */
 void media_devnode_unregister(struct media_devnode *devnode);
 
+#ifdef CONFIG_MEDIA_CONTROLLER_REQUEST_LIFETIME
 struct media_device *
 media_devnode_get_media(struct media_devnode *devnode,
 			void (**put)(struct media_device *mdev));
+#else
+static inline struct media_device *
+media_devnode_get_media(struct media_devnode *devnode,
+			void (**put)(struct media_device *mdev))
+{
+	*put = NULL;
+	return devnode->media_dev;
+}
+#endif
 
 /**
  * media_devnode_data - returns a pointer to the &media_devnode
