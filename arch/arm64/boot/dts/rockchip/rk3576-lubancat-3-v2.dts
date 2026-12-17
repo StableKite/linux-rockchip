@@ -2419,11 +2419,8 @@
 	status = "disabled";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp_vir2: endpoint@0 {
-			reg = <0>;
+		isp_vir2: endpoint {
 			remote-endpoint = <&mipi2_lvds_sditf>;
 		};
 	};

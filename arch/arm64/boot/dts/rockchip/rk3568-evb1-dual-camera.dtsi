@@ -218,11 +218,8 @@
 	status = "okay";
 	/* gc2053-ir->dphy2->isp_vir0 */
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp_in1: endpoint@0 {
-			reg = <0>;
+		isp_in1: endpoint {
 			remote-endpoint = <&dphy2_out>;
 		};
 	};

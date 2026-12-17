@@ -246,11 +246,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidphy0_out: endpoint@0 {
-				reg = <0>;
+			csidphy0_out: endpoint {
 				remote-endpoint = <&isp0_in>;
 			};
 		};
@@ -1048,11 +1045,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp0_in: endpoint@0 {
-			reg = <0>;
+		isp0_in: endpoint {
 			remote-endpoint = <&csidphy0_out>;
 		};
 	};

@@ -125,11 +125,8 @@
 	status = "disabled";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp0_in: endpoint@0 {
-			reg = <0>;
+		isp0_in: endpoint {
 			remote-endpoint = <&dphy0_out>;
 		};
 	};

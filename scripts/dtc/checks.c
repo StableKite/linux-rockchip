@@ -1255,23 +1255,22 @@ WARNING(avoid_default_addr_size, check_avoid_default_addr_size, NULL,
 static void check_avoid_unnecessary_addr_size(struct check *c, struct dt_info *dti,
 					      struct node *node)
 {
-	struct property *prop;
 	struct node *child;
-	bool has_reg = false;
+	bool has_child = false;
 
 	if (!node->parent || node->addr_cells < 0 || node->size_cells < 0)
 		return;
 
-	if (get_property(node, "ranges") || !node->children)
+	if (get_property(node, "ranges"))
 		return;
 
 	for_each_child(node, child) {
-		prop = get_property(child, "reg");
-		if (prop)
-			has_reg = true;
+		if (get_property(child, "reg"))
+			return;
+		has_child = true;
 	}
 
-	if (!has_reg)
+	if (has_child)
 		FAIL(c, dti, node, "unnecessary #address-cells/#size-cells without \"ranges\" or child \"reg\" property");
 }
 WARNING(avoid_unnecessary_addr_size, check_avoid_unnecessary_addr_size, NULL, &avoid_default_addr_size);
@@ -1290,18 +1289,46 @@ static bool node_is_disabled(struct node *node)
 	return false;
 }
 
+/* Firmware can fill a zero base and size before boot. */
+static bool is_unassigned_reserved_memory(struct node *node, int tuple_len)
+{
+	struct property *reg = get_property(node, "reg");
+	int i;
+
+	if (!reg || reg->val.len != tuple_len)
+		return false;
+
+	for (i = 0; i < tuple_len; i++)
+		if (reg->val.val[i])
+			return false;
+
+	return true;
+}
+
 static void check_unique_unit_address_common(struct check *c,
 						struct dt_info *dti,
 						struct node *node,
 						bool disable_check)
 {
 	struct node *childa;
+	int placeholder_len = 0;
 
 	if (node->addr_cells < 0 || node->size_cells < 0)
 		return;
 
 	if (!node->children)
 		return;
+
+	if (node->parent == dti->dt && streq(node->name, "reserved-memory") &&
+	    node->addr_cells == node->parent->addr_cells &&
+	    node->size_cells == node->parent->size_cells &&
+	    node->addr_cells >= 1 && node->addr_cells <= 2 &&
+	    node->size_cells >= 1 && node->size_cells <= 2) {
+		struct property *ranges = get_property(node, "ranges");
+
+		if (ranges && !ranges->val.len)
+			placeholder_len = (node->addr_cells + node->size_cells) * sizeof(cell_t);
+	}
 
 	for_each_child(node, childa) {
 		struct node *childb;
@@ -1321,8 +1348,15 @@ static void check_unique_unit_address_common(struct check *c,
 			if (disable_check && node_is_disabled(childb))
 				continue;
 
-			if (streq(addr_a, addr_b))
-				FAIL(c, dti, childb, "duplicate unit-address (also used in node %s)", childa->fullpath);
+			if (!streq(addr_a, addr_b))
+				continue;
+
+			if (placeholder_len && !addr_a[strspn(addr_a, "0")] &&
+			    (is_unassigned_reserved_memory(childa, placeholder_len) ||
+			     is_unassigned_reserved_memory(childb, placeholder_len)))
+				continue;
+
+			FAIL(c, dti, childb, "duplicate unit-address (also used in node %s)", childa->fullpath);
 		}
 	}
 }
@@ -1819,10 +1853,23 @@ static void check_graph_child_address(struct check *c, struct dt_info *dti,
 				      struct node *node)
 {
 	int cnt = 0;
-	struct node *child;
+	struct node *child, *ancestor;
 
 	if (node->bus != &graph_ports_bus && node->bus != &graph_port_bus)
 		return;
+
+	/* A fragment can add a child to an existing graph in the base tree. */
+	if (dti->dtsflags & DTSF_PLUGIN) {
+		for (ancestor = node; ancestor->parent; ancestor = ancestor->parent) {
+			struct node *fragment = ancestor->parent;
+
+			if (fragment->parent == dti->dt &&
+			    streq(ancestor->name, "__overlay__") &&
+			    (get_property(fragment, "target") ||
+			     get_property(fragment, "target-path")))
+				return;
+		}
+	}
 
 	for_each_child(node, child) {
 		struct property *prop = get_property(child, "reg");
