@@ -307,9 +307,14 @@ static struct attribute *aicbsp_attributes[] = {
 	NULL,
 };
 
-static struct attribute_group aicbsp_attribute_group = {
+static const struct attribute_group aicbsp_attribute_group = {
 	.name  = "aicbsp_info",
 	.attrs = aicbsp_attributes,
+};
+
+static const struct attribute_group *aicbsp_attribute_groups[] = {
+	&aicbsp_attribute_group,
+	NULL,
 };
 
 int testmode = AICBSP_CPMODE_DEFAULT;
@@ -320,37 +325,49 @@ module_param(adap_test, int, 0660);
 
 static int __init aicbsp_init(void)
 {
+	struct platform_device *pdev;
 	int ret;
 	printk("%s\n", __func__);
 	printk("RELEASE_DATE:%s\r\n", RELEASE_DATE);
 
 	aicbsp_info.cpmode = testmode;
 
-	aicbsp_resv_mem_init();
+	ret = aicbsp_resv_mem_init();
+	if (ret)
+		return ret;
+	mutex_init(&aicbsp_power_lock);
 	ret = platform_driver_register(&aicbsp_driver);
 	if (ret) {
 		pr_err("register platform driver failed: %d\n", ret);
-		return ret;
+		goto clear_state;
 	}
 
-	aicbsp_pdev = platform_device_alloc("aic-bsp", -1);
-	ret = platform_device_add(aicbsp_pdev);
+	pdev = platform_device_alloc("aic-bsp", PLATFORM_DEVID_NONE);
+	if (!pdev) {
+		ret = -ENOMEM;
+		goto unregister_driver;
+	}
+	pdev->dev.groups = aicbsp_attribute_groups;
+	ret = platform_device_add(pdev);
 	if (ret) {
 		pr_err("register platform device failed: %d\n", ret);
-		return ret;
+		goto put_device;
 	}
+	aicbsp_pdev = pdev;
 
-	ret = sysfs_create_group(&(aicbsp_pdev->dev.kobj), &aicbsp_attribute_group);
-	if (ret) {
-		pr_err("register sysfs create group failed!\n");
-		return ret;
-	}
-
-	mutex_init(&aicbsp_power_lock);
 #ifdef CONFIG_PLATFORM_ROCKCHIP
 	aicbsp_set_subsys(AIC_BLUETOOTH, AIC_PWR_ON);
 #endif
 	return 0;
+
+put_device:
+	platform_device_put(pdev);
+unregister_driver:
+	platform_driver_unregister(&aicbsp_driver);
+clear_state:
+	mutex_destroy(&aicbsp_power_lock);
+	aicbsp_resv_mem_deinit();
+	return ret;
 }
 
 void aicbsp_sdio_exit(void);
@@ -363,8 +380,8 @@ static void __exit aicbsp_exit(void)
     	aicbsp_sdio_exit();
     }
 #endif
-	sysfs_remove_group(&(aicbsp_pdev->dev.kobj), &aicbsp_attribute_group);
-	platform_device_del(aicbsp_pdev);
+	platform_device_unregister(aicbsp_pdev);
+	aicbsp_pdev = NULL;
 	platform_driver_unregister(&aicbsp_driver);
 	mutex_destroy(&aicbsp_power_lock);
 	aicbsp_resv_mem_deinit();
