@@ -13,6 +13,7 @@
 #include <linux/of_address.h>
 #include <linux/of_device.h>
 #include <linux/of_irq.h>
+#include <linux/pm_runtime.h>
 #include <linux/regmap.h>
 #include <linux/reset.h>
 
@@ -193,6 +194,9 @@ void sun4i_tcon_set_status(struct sun4i_tcon *tcon,
 	bool is_lvds = false;
 	int channel;
 
+	if (READ_ONCE(tcon->bus_irq_disabled))
+		return;
+
 	switch (encoder->encoder_type) {
 	case DRM_MODE_ENCODER_LVDS:
 		is_lvds = true;
@@ -226,6 +230,9 @@ void sun4i_tcon_set_status(struct sun4i_tcon *tcon,
 void sun4i_tcon_enable_vblank(struct sun4i_tcon *tcon, bool enable)
 {
 	u32 mask, val = 0;
+
+	if (READ_ONCE(tcon->bus_irq_disabled))
+		return;
 
 	DRM_DEBUG_DRIVER("%sabling VBLANK interrupt\n", enable ? "En" : "Dis");
 
@@ -589,20 +596,65 @@ static void sun4i_tcon0_mode_set_rgb(struct sun4i_tcon *tcon,
 	regmap_write(tcon->regs, SUN4I_TCON0_IO_TRI_REG, 0);
 }
 
-static void sun4i_tcon1_mode_set(struct sun4i_tcon *tcon,
-				 const struct drm_display_mode *mode)
+static void sun4i_tcon_bus_clk_disable(void *data)
+{
+	struct sun4i_tcon *tcon = data;
+
+	if (!tcon->bus_clock_enabled)
+		return;
+
+	clk_disable_unprepare(tcon->clk);
+	tcon->bus_clock_enabled = false;
+}
+
+static int sun4i_tcon1_reset(struct sun4i_tcon *tcon)
+{
+	int reset_ret, clk_ret;
+
+	if (!tcon->bus_irq_disabled) {
+		WRITE_ONCE(tcon->bus_irq_disabled, true);
+		disable_irq(tcon->irq);
+	}
+
+	/* A733 resets the timing block while its bus clock is gated. */
+	sun4i_tcon_bus_clk_disable(tcon);
+	reset_ret = reset_control_reset(tcon->lcd_rst);
+	clk_ret = clk_prepare_enable(tcon->clk);
+	if (!clk_ret)
+		tcon->bus_clock_enabled = true;
+
+	return reset_ret ? reset_ret : clk_ret;
+}
+
+static int sun4i_tcon1_mode_set(struct sun4i_tcon *tcon,
+			       const struct drm_display_mode *mode,
+			       bool cvbs)
 {
 	unsigned int bp, hsync, vsync, vtotal;
 	u8 clk_delay;
 	u32 val;
+	int ret;
 
 	WARN_ON(!tcon->quirks->has_channel_1);
 
-	/* Configure the dot clock */
-	clk_set_rate(tcon->sclk1, mode->crtc_clock * 1000);
+	if (tcon->quirks->basic1_vtotal) {
+		ret = sun4i_tcon1_reset(tcon);
+		if (ret)
+			return ret;
+	}
+
+	/* CVBS derives its pixel clock from the TV encoder clock. */
+	if (!cvbs) {
+		ret = clk_set_rate(tcon->sclk1, mode->crtc_clock * 1000);
+		if (ret && tcon->quirks->basic1_vtotal)
+			return ret;
+	}
 
 	/* Adjust clock delay */
-	clk_delay = sun4i_tcon_get_clk_delay(mode, 1);
+	if (cvbs)
+		clk_delay = clamp(mode->vtotal - mode->vdisplay - 5, 0, 31);
+	else
+		clk_delay = sun4i_tcon_get_clk_delay(mode, 1);
 	regmap_update_bits(tcon->regs, SUN4I_TCON1_CTL_REG,
 			   SUN4I_TCON1_CTL_CLK_DELAY_MASK,
 			   SUN4I_TCON1_CTL_CLK_DELAY(clk_delay));
@@ -616,15 +668,22 @@ static void sun4i_tcon1_mode_set(struct sun4i_tcon *tcon,
 			   SUN4I_TCON1_CTL_INTERLACE_ENABLE,
 			   val);
 
+	vtotal = mode->vtotal;
+	if (!(mode->flags & DRM_MODE_FLAG_INTERLACE))
+		vtotal = vtotal * 2;
+
 	/* Set the input resolution */
 	regmap_write(tcon->regs, SUN4I_TCON1_BASIC0_REG,
 		     SUN4I_TCON1_BASIC0_X(mode->crtc_hdisplay) |
 		     SUN4I_TCON1_BASIC0_Y(mode->crtc_vdisplay));
 
-	/* Set the upscaling resolution */
-	regmap_write(tcon->regs, SUN4I_TCON1_BASIC1_REG,
-		     SUN4I_TCON1_BASIC1_X(mode->crtc_hdisplay) |
-		     SUN4I_TCON1_BASIC1_Y(mode->crtc_vdisplay));
+	/* Set the upscaling resolution (or extended vtotal on A733) */
+	if (tcon->quirks->basic1_vtotal)
+		regmap_write(tcon->regs, SUN4I_TCON1_BASIC1_REG, vtotal);
+	else
+		regmap_write(tcon->regs, SUN4I_TCON1_BASIC1_REG,
+			     SUN4I_TCON1_BASIC1_X(mode->crtc_hdisplay) |
+			     SUN4I_TCON1_BASIC1_Y(mode->crtc_vdisplay));
 
 	/* Set the output resolution */
 	regmap_write(tcon->regs, SUN4I_TCON1_BASIC2_REG,
@@ -656,10 +715,6 @@ static void sun4i_tcon1_mode_set(struct sun4i_tcon *tcon,
 	 * To work around this, we will always use vtotal, and
 	 * multiply by two only if we're not in interlace.
 	 */
-	vtotal = mode->vtotal;
-	if (!(mode->flags & DRM_MODE_FLAG_INTERLACE))
-		vtotal = vtotal * 2;
-
 	/* Set vertical display timings */
 	regmap_write(tcon->regs, SUN4I_TCON1_BASIC4_REG,
 		     SUN4I_TCON1_BASIC4_V_TOTAL(vtotal) |
@@ -697,16 +752,42 @@ static void sun4i_tcon1_mode_set(struct sun4i_tcon *tcon,
 		regmap_write(tcon->regs, SUN4I_TCON1_IO_POL_REG, val);
 	}
 
+	if (cvbs) {
+		/* The H616 vendor CVBS path disables CEU and tri-states RGB pads. */
+		regmap_write(tcon->regs, SUN4I_TCON_CEU_CTL_REG, 0);
+		regmap_write(tcon->regs, SUN4I_TCON0_IO_TRI_REG,
+			     GENMASK(23, 0) | BIT(26) | BIT(27));
+	}
+
+	if (tcon->quirks->has_pixel_depth) {
+		regmap_write(tcon->regs, SUN4I_TCON0_IO_TRI_REG, 0);
+		regmap_write(tcon->regs, SUN4I_TCON1_DATA_IO_POL0_REG, 0);
+		regmap_write(tcon->regs, SUN4I_TCON1_DATA_IO_POL1_REG, 0);
+		regmap_write(tcon->regs, SUN4I_TCON1_DATA_IO_TRI0_REG, 0);
+		regmap_write(tcon->regs, SUN4I_TCON1_DATA_IO_TRI1_REG, 0);
+		regmap_write(tcon->regs, SUN4I_TCON1_PIXEL_DEPTH_REG,
+			     SUN4I_TCON1_PIXEL_DEPTH_8BIT);
+	}
+
 	/* Map output pins to channel 1 */
 	regmap_update_bits(tcon->regs, SUN4I_TCON_GCTL_REG,
 			   SUN4I_TCON_GCTL_IOMAP_MASK,
 			   SUN4I_TCON_GCTL_IOMAP_TCON1);
+
+	if (tcon->bus_irq_disabled) {
+		WRITE_ONCE(tcon->bus_irq_disabled, false);
+		enable_irq(tcon->irq);
+	}
+
+	return 0;
 }
 
-void sun4i_tcon_mode_set(struct sun4i_tcon *tcon,
-			 const struct drm_encoder *encoder,
-			 const struct drm_display_mode *mode)
+int sun4i_tcon_mode_set(struct sun4i_tcon *tcon,
+			const struct drm_encoder *encoder,
+			const struct drm_display_mode *mode)
 {
+	int ret;
+
 	switch (encoder->encoder_type) {
 	case DRM_MODE_ENCODER_DSI:
 		/* DSI is tied to special case of CPU interface */
@@ -721,12 +802,22 @@ void sun4i_tcon_mode_set(struct sun4i_tcon *tcon,
 		break;
 	case DRM_MODE_ENCODER_TVDAC:
 	case DRM_MODE_ENCODER_TMDS:
-		sun4i_tcon1_mode_set(tcon, mode);
+		if (tcon->quirks->hdmi_pad)
+			regmap_update_bits(tcon->regs, SUN4I_TCON_GCTL_REG,
+					   SUN4I_TCON_GCTL_PAD_SEL,
+					   encoder->encoder_type == DRM_MODE_ENCODER_TMDS ?
+					   SUN4I_TCON_GCTL_PAD_SEL : 0);
+		ret = sun4i_tcon1_mode_set(tcon, mode, tcon->quirks->hdmi_pad &&
+					  encoder->encoder_type == DRM_MODE_ENCODER_TVDAC);
+		if (ret)
+			return ret;
 		sun4i_tcon_set_mux(tcon, 1, encoder);
 		break;
 	default:
 		DRM_DEBUG_DRIVER("Unknown encoder type, doing nothing...\n");
 	}
+
+	return 0;
 }
 EXPORT_SYMBOL(sun4i_tcon_mode_set);
 
@@ -778,10 +869,25 @@ static irqreturn_t sun4i_tcon_handler(int irq, void *private)
 static int sun4i_tcon_init_clocks(struct device *dev,
 				  struct sun4i_tcon *tcon)
 {
-	tcon->clk = devm_clk_get_enabled(dev, "ahb");
+	int ret;
+
+	if (tcon->quirks->basic1_vtotal)
+		tcon->clk = devm_clk_get(dev, "ahb");
+	else
+		tcon->clk = devm_clk_get_enabled(dev, "ahb");
 	if (IS_ERR(tcon->clk)) {
 		dev_err(dev, "Couldn't get the TCON bus clock\n");
 		return PTR_ERR(tcon->clk);
+	}
+
+	if (tcon->quirks->basic1_vtotal) {
+		ret = clk_prepare_enable(tcon->clk);
+		if (ret)
+			return ret;
+		tcon->bus_clock_enabled = true;
+		ret = devm_add_action_or_reset(dev, sun4i_tcon_bus_clk_disable, tcon);
+		if (ret)
+			return ret;
 	}
 
 	if (tcon->quirks->has_channel_0) {
@@ -820,6 +926,7 @@ static int sun4i_tcon_init_irq(struct device *dev,
 		return ret;
 	}
 
+	tcon->irq = irq;
 	return 0;
 }
 
@@ -1127,23 +1234,32 @@ static int sun4i_tcon_bind(struct device *dev, struct device *master,
 	tcon->id = engine->id;
 	tcon->quirks = of_device_get_match_data(dev);
 
+	if (tcon->quirks->has_power_domain) {
+		pm_runtime_enable(dev);
+		ret = pm_runtime_resume_and_get(dev);
+		if (ret < 0)
+			goto err_pm_disable;
+	}
+
 	tcon->lcd_rst = devm_reset_control_get(dev, "lcd");
 	if (IS_ERR(tcon->lcd_rst)) {
 		dev_err(dev, "Couldn't get our reset line\n");
-		return PTR_ERR(tcon->lcd_rst);
+		ret = PTR_ERR(tcon->lcd_rst);
+		goto err_pm_put;
 	}
 
 	if (tcon->quirks->needs_edp_reset) {
 		edp_rstc = devm_reset_control_get_shared(dev, "edp");
 		if (IS_ERR(edp_rstc)) {
 			dev_err(dev, "Couldn't get edp reset line\n");
-			return PTR_ERR(edp_rstc);
+			ret = PTR_ERR(edp_rstc);
+			goto err_pm_put;
 		}
 
 		ret = reset_control_deassert(edp_rstc);
 		if (ret) {
 			dev_err(dev, "Couldn't deassert edp reset line\n");
-			return ret;
+			goto err_pm_put;
 		}
 	}
 
@@ -1151,7 +1267,7 @@ static int sun4i_tcon_bind(struct device *dev, struct device *master,
 	ret = reset_control_reset(tcon->lcd_rst);
 	if (ret) {
 		dev_err(dev, "Couldn't deassert our reset line\n");
-		return ret;
+		goto err_pm_put;
 	}
 
 	if (tcon->quirks->supports_lvds) {
@@ -1165,7 +1281,8 @@ static int sun4i_tcon_bind(struct device *dev, struct device *master,
 		tcon->lvds_rst = devm_reset_control_get_optional(dev, "lvds");
 		if (IS_ERR(tcon->lvds_rst)) {
 			dev_err(dev, "Couldn't get our reset line\n");
-			return PTR_ERR(tcon->lvds_rst);
+			ret = PTR_ERR(tcon->lvds_rst);
+			goto err_pm_put;
 		} else if (tcon->lvds_rst) {
 			has_lvds_rst = true;
 			reset_control_reset(tcon->lvds_rst);
@@ -1187,7 +1304,8 @@ static int sun4i_tcon_bind(struct device *dev, struct device *master,
 					has_lvds_alt = false;
 				} else {
 					dev_err(dev, "Couldn't get the LVDS PLL\n");
-					return PTR_ERR(tcon->lvds_pll);
+					ret = PTR_ERR(tcon->lvds_pll);
+					goto err_pm_put;
 				}
 			} else {
 				has_lvds_alt = true;
@@ -1287,6 +1405,12 @@ err_free_dotclock:
 		sun4i_dclk_free(tcon);
 err_assert_reset:
 	reset_control_assert(tcon->lcd_rst);
+err_pm_put:
+	if (tcon->quirks->has_power_domain)
+		pm_runtime_put_sync(dev);
+err_pm_disable:
+	if (tcon->quirks->has_power_domain)
+		pm_runtime_disable(dev);
 	return ret;
 }
 
@@ -1298,6 +1422,10 @@ static void sun4i_tcon_unbind(struct device *dev, struct device *master,
 	list_del(&tcon->list);
 	if (tcon->quirks->has_channel_0)
 		sun4i_dclk_free(tcon);
+	if (tcon->quirks->has_power_domain) {
+		pm_runtime_put_sync(dev);
+		pm_runtime_disable(dev);
+	}
 }
 
 static const struct component_ops sun4i_tcon_ops = {
@@ -1440,6 +1568,7 @@ static int sun8i_r40_tcon_tv_set_mux(struct sun4i_tcon *tcon,
 		}
 	}
 
+	put_device(&pdev->dev);
 	return 0;
 }
 
@@ -1538,6 +1667,22 @@ static const struct sun4i_tcon_quirks sun20i_d1_lcd_quirks = {
 	.set_mux		= sun8i_r40_tcon_tv_set_mux,
 };
 
+static const struct sun4i_tcon_quirks sun50i_h616_tv_quirks = {
+	.has_channel_1		= true,
+	.polarity_in_ch0	= true,
+	.hdmi_pad		= true,
+	.set_mux		= sun8i_r40_tcon_tv_set_mux,
+};
+
+static const struct sun4i_tcon_quirks sun60i_a733_tv_quirks = {
+	.has_channel_1		= true,
+	.polarity_in_ch0	= true,
+	.basic1_vtotal		= true,
+	.has_power_domain	= true,
+	.has_pixel_depth	= true,
+	.set_mux		= sun8i_r40_tcon_tv_set_mux,
+};
+
 /* sun4i_drv uses this list to check if a device node is a TCON */
 const struct of_device_id sun4i_tcon_of_table[] = {
 	{ .compatible = "allwinner,sun4i-a10-tcon", .data = &sun4i_a10_quirks },
@@ -1557,6 +1702,8 @@ const struct of_device_id sun4i_tcon_of_table[] = {
 	{ .compatible = "allwinner,sun9i-a80-tcon-tv", .data = &sun9i_a80_tcon_tv_quirks },
 	{ .compatible = "allwinner,sun20i-d1-tcon-lcd", .data = &sun20i_d1_lcd_quirks },
 	{ .compatible = "allwinner,sun20i-d1-tcon-tv", .data = &sun8i_r40_tv_quirks },
+	{ .compatible = "allwinner,sun50i-h616-tcon-tv", .data = &sun50i_h616_tv_quirks },
+	{ .compatible = "allwinner,sun60i-a733-tcon-tv", .data = &sun60i_a733_tv_quirks },
 	{ }
 };
 MODULE_DEVICE_TABLE(of, sun4i_tcon_of_table);

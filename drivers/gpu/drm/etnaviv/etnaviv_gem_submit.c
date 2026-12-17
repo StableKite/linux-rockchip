@@ -367,6 +367,9 @@ static void submit_cleanup(struct kref *kref)
 
 	if (submit->cmdbuf.suballoc)
 		etnaviv_cmdbuf_free(&submit->cmdbuf);
+	if (submit->vip_weights)
+		etnaviv_gem_mapping_unreference(submit->vip_weights);
+	etnaviv_vip_cmd_cleanup(submit);
 
 	if (submit->mmu_context)
 		etnaviv_iommu_context_put(submit->mmu_context);
@@ -423,6 +426,7 @@ int etnaviv_ioctl_gem_submit(struct drm_device *dev, void *data,
 	struct ww_acquire_ctx ticket;
 	int out_fence_fd = -1;
 	void *stream;
+	bool vip;
 	int ret;
 
 	if (args->pipe >= ETNA_MAX_PIPES)
@@ -431,6 +435,10 @@ int etnaviv_ioctl_gem_submit(struct drm_device *dev, void *data,
 	gpu = priv->gpu[args->pipe];
 	if (!gpu)
 		return -ENXIO;
+
+	vip = etnaviv_gpu_is_a733_vip9000(gpu);
+	if (vip && (args->exec_state != ETNA_PIPE_3D || args->nr_pmrs))
+		return -EOPNOTSUPP;
 
 	if (args->stream_size % 4) {
 		DRM_ERROR("non-aligned cmdstream buffer size: %u\n",
@@ -519,10 +527,12 @@ int etnaviv_ioctl_gem_submit(struct drm_device *dev, void *data,
 		goto err_submit_ww_acquire;
 	}
 
-	ret = etnaviv_cmdbuf_init(priv->cmdbuf_suballoc, &submit->cmdbuf,
-				  ALIGN(args->stream_size, 8) + 8);
-	if (ret)
-		goto err_submit_put;
+	if (!vip) {
+		ret = etnaviv_cmdbuf_init(priv->cmdbuf_suballoc, &submit->cmdbuf,
+					  ALIGN(args->stream_size, 8) + 8, 0);
+		if (ret)
+			goto err_submit_put;
+	}
 
 	submit->ctx = file->driver_priv;
 	submit->mmu_context = etnaviv_iommu_context_get(submit->ctx->mmu);
@@ -568,11 +578,21 @@ int etnaviv_ioctl_gem_submit(struct drm_device *dev, void *data,
 	if (ret)
 		goto err_submit_job;
 
+	if (vip) {
+		ret = etnaviv_vip_cmd_prepare(submit, priv->cmdbuf_suballoc,
+					      stream, args->stream_size / 4);
+		if (ret)
+			goto err_submit_job;
+		/* The scheduler consumes the private FE stream after dependencies. */
+		stream = NULL;
+	}
+
 	ret = submit_perfmon_validate(submit, args->exec_state, pmrs);
 	if (ret)
 		goto err_submit_job;
 
-	memcpy(submit->cmdbuf.vaddr, stream, args->stream_size);
+	if (!vip)
+		memcpy(submit->cmdbuf.vaddr, stream, args->stream_size);
 
 	ret = submit_lock_objects(submit, &ticket);
 	if (ret)

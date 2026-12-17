@@ -22,7 +22,9 @@
 #include <media/videobuf2-v4l2.h>
 #include <media/videobuf2-dma-contig.h>
 
+#include <linux/clk.h>
 #include <linux/iopoll.h>
+#include <linux/kref.h>
 #include <linux/platform_device.h>
 #include <linux/workqueue.h>
 
@@ -117,13 +119,38 @@ struct cedrus_buffer {
 	} codec;
 };
 
+struct cedrus_a733_input {
+	void *cpu;
+	dma_addr_t dma;
+	size_t size;
+};
+
+struct cedrus_a733_dma_buffer {
+	struct list_head entry;
+	void *cpu;
+	dma_addr_t dma;
+	size_t size;
+	unsigned long attrs;
+};
+
+struct cedrus_a733_dma_state {
+	/* Serializes allocation, release and transfer to the fault owner. */
+	struct mutex lock;
+	struct list_head workspace;
+	struct cedrus_a733_dma_buffer *capture[VB2_MAX_FRAME];
+	bool retained;
+};
+
 struct cedrus_ctx {
 	struct v4l2_fh			fh;
 	struct cedrus_dev		*dev;
+	struct list_head		a733_entry;
 
 	struct v4l2_pix_format		src_fmt;
 	struct v4l2_pix_format		dst_fmt;
 	enum cedrus_codec		current_codec;
+	struct cedrus_a733_input	*a733_input;
+	struct cedrus_a733_dma_state	*a733_dma;
 
 	struct v4l2_ctrl_handler	hdl;
 	struct v4l2_ctrl		**ctrls;
@@ -176,6 +203,8 @@ struct cedrus_dec_ops {
 struct cedrus_variant {
 	unsigned int	capabilities;
 	unsigned int	mod_rate;
+	u32		ve_mode_ddr;
+	bool		a733;
 };
 
 struct cedrus_dev {
@@ -196,11 +225,23 @@ struct cedrus_dev {
 	struct clk		*mod_clk;
 	struct clk		*ahb_clk;
 	struct clk		*ram_clk;
+	struct clk_bulk_data	a733_clks[5];
+	bool			a733;
+	bool			irq_enabled;
+	struct mutex		a733_completion_lock;
+	struct cedrus_a733_input	*a733_retained_input;
+	struct cedrus_a733_dma_state	*a733_retained_dma;
+	struct list_head	a733_contexts;
+	struct kref		a733_ref;
+	bool			a733_media_initialized;
+	bool			a733_online;
+	int			irq;
 
 	struct reset_control	*rstc;
 
 	unsigned int		capabilities;
 
+	u32			ve_mode_ddr;
 	struct delayed_work	watchdog_work;
 };
 
@@ -219,7 +260,7 @@ static inline u32 cedrus_read(struct cedrus_dev *dev, u32 reg)
 	return readl(dev->base + reg);
 }
 
-static inline u32 cedrus_wait_for(struct cedrus_dev *dev, u32 reg, u32 flag)
+static inline int cedrus_wait_for(struct cedrus_dev *dev, u32 reg, u32 flag)
 {
 	u32 value;
 
@@ -227,21 +268,35 @@ static inline u32 cedrus_wait_for(struct cedrus_dev *dev, u32 reg, u32 flag)
 			(value & flag) == 0, 10, 1000);
 }
 
-static inline dma_addr_t cedrus_buf_addr(struct vb2_buffer *buf,
-					 struct v4l2_pix_format *pix_fmt,
-					 unsigned int plane)
+static inline dma_addr_t cedrus_src_buf_addr(struct cedrus_ctx *ctx, struct vb2_buffer *buf)
 {
-	dma_addr_t addr = vb2_dma_contig_plane_dma_addr(buf, 0);
+	return ctx->dev->a733 ? ctx->a733_input->dma : vb2_dma_contig_plane_dma_addr(buf, 0);
+}
 
-	return addr + (pix_fmt ? (dma_addr_t)pix_fmt->bytesperline *
-	       pix_fmt->height * plane : 0);
+static inline size_t cedrus_src_buf_size(struct cedrus_ctx *ctx, struct vb2_buffer *buf)
+{
+	return ctx->dev->a733 ? ctx->src_fmt.sizeimage : vb2_plane_size(buf, 0);
 }
 
 static inline dma_addr_t cedrus_dst_buf_addr(struct cedrus_ctx *ctx,
 					     struct vb2_buffer *buf,
 					     unsigned int plane)
 {
-	return buf ? cedrus_buf_addr(buf, &ctx->dst_fmt, plane) : 0;
+	dma_addr_t addr;
+
+	if (!buf)
+		return 0;
+	if (ctx->a733_dma) {
+		struct cedrus_a733_dma_buffer *frame = ctx->a733_dma->capture[buf->index];
+
+		if (!frame)
+			return 0;
+		addr = frame->dma;
+	} else {
+		addr = vb2_dma_contig_plane_dma_addr(buf, 0);
+	}
+
+	return addr + (dma_addr_t)ctx->dst_fmt.bytesperline * ctx->dst_fmt.height * plane;
 }
 
 static inline void cedrus_write_ref_buf_addr(struct cedrus_ctx *ctx,
@@ -271,5 +326,16 @@ vb2_to_cedrus_buffer(const struct vb2_buffer *p)
 
 void *cedrus_find_control_data(struct cedrus_ctx *ctx, u32 id);
 u32 cedrus_get_num_of_controls(struct cedrus_ctx *ctx, u32 id);
+int cedrus_a733_input_alloc(struct cedrus_ctx *ctx);
+void cedrus_a733_input_free(struct cedrus_ctx *ctx);
+void cedrus_a733_dma_retain(struct cedrus_ctx *ctx);
+int cedrus_a733_dma_init(struct cedrus_ctx *ctx);
+void cedrus_a733_dma_cleanup(struct cedrus_ctx *ctx);
+int cedrus_a733_capture_prepare(struct cedrus_ctx *ctx, struct vb2_buffer *vb);
+int cedrus_a733_capture_publish(struct cedrus_ctx *ctx, struct vb2_buffer *vb);
+void *cedrus_dma_alloc(struct cedrus_ctx *ctx, size_t size, dma_addr_t *dma, unsigned long attrs);
+void cedrus_dma_free(struct cedrus_ctx *ctx, size_t size, void *cpu, dma_addr_t dma,
+		     unsigned long attrs);
+void cedrus_a733_workspace_cleanup(struct cedrus_ctx *ctx);
 
 #endif

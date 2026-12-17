@@ -1,4 +1,4 @@
-/**
+/*
  ******************************************************************************
  *
  * @file rwnx_tx.c
@@ -759,7 +759,7 @@ static inline bool rwnx_amsdu_is_aggregable(struct sk_buff *skb)
 /**
  * rwnx_amsdu_del_subframe_header - remove AMSDU header
  *
- * amsdu_txhdr: amsdu tx descriptor
+ * @amsdu_txhdr: amsdu tx descriptor
  *
  * Move back the ethernet header at the "beginning" of the data buffer.
  * (which has been moved in @rwnx_amsdu_add_subframe_header)
@@ -786,9 +786,9 @@ static void rwnx_amsdu_del_subframe_header(struct rwnx_amsdu_txhdr *amsdu_txhdr)
 /**
  * rwnx_amsdu_add_subframe_header - Add AMSDU header and link subframe
  *
- * @rwnx_hw Driver main data
- * @skb Buffer to aggregate
- * @sw_txhdr Tx descriptor for the first A-MSDU subframe
+ * @rwnx_hw: Driver main data
+ * @skb: Buffer to aggregate
+ * @sw_txhdr: Tx descriptor for the first A-MSDU subframe
  *
  * return 0 on sucess, -1 otherwise
  *
@@ -906,10 +906,10 @@ static int rwnx_amsdu_add_subframe_header(struct rwnx_hw *rwnx_hw,
 /**
  * rwnx_amsdu_add_subframe - Add this buffer as an A-MSDU subframe if possible
  *
- * @rwnx_hw Driver main data
- * @skb Buffer to aggregate if possible
- * @sta Destination STA
- * @txq sta's txq used for this buffer
+ * @rwnx_hw: Driver main data
+ * @skb: Buffer to aggregate if possible
+ * @sta: Destination STA
+ * @txq: sta's txq used for this buffer
  *
  * Tyr to aggregate the buffer in an A-MSDU. If it succeed then the
  * buffer is added as a new A-MSDU subframe with AMSDU and LLC/SNAP
@@ -1364,7 +1364,7 @@ free:
 }
 #endif
 
-/**
+/*
  * netdev_tx_t (*ndo_start_xmit)(struct sk_buff *skb,
  *                               struct net_device *dev);
  *	Called when a packet needs to be transmitted.
@@ -1390,7 +1390,6 @@ netdev_tx_t rwnx_start_xmit(struct sk_buff *skb, struct net_device *dev)
 	int hdr_pads;
 
 	u16 frame_len;
-	u16 frame_oft;
 	u8 tid;
 
 	struct ethhdr eth_t;
@@ -1545,16 +1544,6 @@ netdev_tx_t rwnx_start_xmit(struct sk_buff *skb, struct net_device *dev)
 	}
 
 	/* Fill-in TX descriptor */
-	frame_oft = sizeof(struct rwnx_txhdr) - offsetof(struct rwnx_txhdr, hw_hdr)
-				+ hdr_pads;// + sizeof(*eth);
-#if 0
-#ifdef CONFIG_RWNX_SPLIT_TX_BUF
-	desc->host.packet_addr[0] = sw_txhdr->dma_addr + frame_oft;
-	desc->host.packet_cnt = 1;
-#else
-	desc->host.packet_addr = sw_txhdr->dma_addr + frame_oft;
-#endif
-#endif
 	desc->host.hostid = sw_txhdr->dma_addr;
 
 	spin_lock_bh(&rwnx_hw->tx_lock);
@@ -1604,7 +1593,7 @@ int rwnx_start_mgmt_xmit(struct rwnx_vif *vif, struct rwnx_sta *sta,
 	struct rwnx_sw_txhdr *sw_txhdr;
 	struct txdesc_api *desc;
 	struct sk_buff *skb;
-	u16 frame_len, headroom, frame_oft;
+	u16 frame_len, headroom;
 	u8 *data;
 	int nx_off_chan_txq_idx = NX_OFF_CHAN_TXQ_IDX;
 	struct rwnx_txq *txq;
@@ -1755,15 +1744,6 @@ int rwnx_start_mgmt_xmit(struct rwnx_vif *vif, struct rwnx_sta *sta,
 		return -EBUSY;
 	}
 
-	frame_oft = sizeof(struct rwnx_txhdr) - offsetof(struct rwnx_txhdr, hw_hdr);
-#if 0
-#ifdef CONFIG_RWNX_SPLIT_TX_BUF
-	desc->host.packet_addr[0] = sw_txhdr->dma_addr + frame_oft;
-	desc->host.packet_cnt = 1;
-#else
-	desc->host.packet_addr = sw_txhdr->dma_addr + frame_oft;
-#endif
-#endif
 	desc->host.hostid = sw_txhdr->dma_addr;
 
 	//----------------------------------------------------------------------
@@ -1778,6 +1758,8 @@ int rwnx_start_mgmt_xmit(struct rwnx_vif *vif, struct rwnx_sta *sta,
 
 /**
  * rwnx_txdatacfm - FW callback for TX confirmation
+ * @pthis: Driver state passed to the confirmation callback
+ * @host_id: Host identifier for the completed TX buffer
  *
  * called with tx_lock hold
  */

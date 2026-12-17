@@ -12,6 +12,7 @@
 
 #include <linux/anon_inodes.h>
 #include <linux/file.h>
+#include <linux/module.h>
 #include <linux/refcount.h>
 
 #include <media/media-device.h>
@@ -62,6 +63,9 @@ static void media_request_release(struct kref *kref)
 	struct media_request *req =
 		container_of(kref, struct media_request, kref);
 	struct media_device *mdev = req->mdev;
+#ifdef CONFIG_MEDIA_CONTROLLER_REQUEST_LIFETIME
+	struct module *owner = mdev->ops->owner;
+#endif
 
 	dev_dbg(mdev->dev, "request: release %s\n", req->debug_str);
 
@@ -74,6 +78,12 @@ static void media_request_release(struct kref *kref)
 		mdev->ops->req_free(req);
 	else
 		kfree(req);
+
+#ifdef CONFIG_MEDIA_CONTROLLER_REQUEST_LIFETIME
+	if (mdev->ops->put)
+		mdev->ops->put(mdev);
+	module_put(owner);
+#endif
 }
 
 void media_request_put(struct media_request *req)
@@ -133,6 +143,16 @@ static long media_request_ioctl_queue(struct media_request *req)
 	 */
 	mutex_lock(&mdev->req_queue_mutex);
 
+#ifdef CONFIG_MEDIA_CONTROLLER_REQUEST_LIFETIME
+	if (mdev->ops->req_check) {
+		ret = mdev->ops->req_check(mdev);
+		if (ret) {
+			mutex_unlock(&mdev->req_queue_mutex);
+			return ret;
+		}
+	}
+#endif
+
 	media_request_get(req);
 
 	spin_lock_irqsave(&req->lock, flags);
@@ -189,8 +209,21 @@ static long media_request_ioctl_reinit(struct media_request *req)
 {
 	struct media_device *mdev = req->mdev;
 	unsigned long flags;
+#ifdef CONFIG_MEDIA_CONTROLLER_REQUEST_LIFETIME
+	int ret;
+#endif
 
 	mutex_lock(&mdev->req_queue_mutex);
+
+#ifdef CONFIG_MEDIA_CONTROLLER_REQUEST_LIFETIME
+	if (mdev->ops->req_check) {
+		ret = mdev->ops->req_check(mdev);
+		if (ret) {
+			mutex_unlock(&mdev->req_queue_mutex);
+			return ret;
+		}
+	}
+#endif
 
 	spin_lock_irqsave(&req->lock, flags);
 	if (req->state != MEDIA_REQUEST_STATE_IDLE &&
@@ -292,6 +325,9 @@ EXPORT_SYMBOL_GPL(media_request_get_by_fd);
 
 int media_request_alloc(struct media_device *mdev, int *alloc_fd)
 {
+#ifdef CONFIG_MEDIA_CONTROLLER_REQUEST_LIFETIME
+	struct module *owner = mdev->ops->owner;
+#endif
 	struct media_request *req;
 	struct file *filp;
 	int fd;
@@ -301,12 +337,29 @@ int media_request_alloc(struct media_device *mdev, int *alloc_fd)
 	if (WARN_ON(!mdev->ops->req_alloc ^ !mdev->ops->req_free))
 		return -ENOMEM;
 
+#ifdef CONFIG_MEDIA_CONTROLLER_REQUEST_LIFETIME
+	if (mdev->ops->req_check) {
+		mutex_lock(&mdev->req_queue_mutex);
+		ret = mdev->ops->req_check(mdev);
+		mutex_unlock(&mdev->req_queue_mutex);
+		if (ret)
+			return ret;
+	}
+
+	if (!try_module_get(owner))
+		return -ENODEV;
+	if (mdev->ops->get)
+		mdev->ops->get(mdev);
+#endif
+
 	if (mdev->ops->req_alloc)
 		req = mdev->ops->req_alloc(mdev);
 	else
 		req = kzalloc(sizeof(*req), GFP_KERNEL);
-	if (!req)
-		return -ENOMEM;
+	if (!req) {
+		ret = -ENOMEM;
+		goto err_put_mdev;
+	}
 
 	fd = get_unused_fd_flags(O_CLOEXEC);
 	if (fd < 0) {
@@ -349,6 +402,13 @@ err_free_req:
 		mdev->ops->req_free(req);
 	else
 		kfree(req);
+
+err_put_mdev:
+#ifdef CONFIG_MEDIA_CONTROLLER_REQUEST_LIFETIME
+	if (mdev->ops->put)
+		mdev->ops->put(mdev);
+	module_put(owner);
+#endif
 
 	return ret;
 }

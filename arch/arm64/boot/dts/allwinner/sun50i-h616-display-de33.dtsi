@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+#include <dt-bindings/clock/sun8i-de2.h>
+#include <dt-bindings/clock/sun8i-tcon-top.h>
+#include <dt-bindings/reset/sun8i-de2.h>
+
+/ {
+	display-engine {
+		compatible = "allwinner,sun50i-h616-display-engine";
+		allwinner,pipelines = <&mixer0>;
+	};
+};
+
+&{/soc} {
+	bus@1000000 {
+		compatible = "allwinner,sun50i-h616-de33", "allwinner,sun50i-a64-de2";
+		reg = <0x1000000 0x400000>;
+		allwinner,sram = <&de33_sram 1>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges = <0 0x1000000 0x400000>;
+
+		display_clocks: clock@8000 {
+			compatible = "allwinner,sun50i-h616-de33-clk";
+			reg = <0x8000 0x100>;
+			clocks = <&ccu CLK_BUS_DE>, <&ccu CLK_DE>;
+			clock-names = "bus", "mod";
+			resets = <&ccu RST_BUS_DE>;
+			#clock-cells = <1>;
+			#reset-cells = <1>;
+		};
+
+		mixer0: mixer@100000 {
+			compatible = "allwinner,sun50i-h616-de33-mixer-0";
+			reg = <0x100000 0x100000>, <0x8100 0x40>, <0x280000 0x20000>;
+			reg-names = "layers", "top", "display";
+			clocks = <&display_clocks CLK_BUS_MIXER0>, <&display_clocks CLK_MIXER0>;
+			clock-names = "bus", "mod";
+			resets = <&display_clocks RST_MIXER0>;
+			iommus = <&iommu 0>;
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@1 {
+					reg = <1>;
+
+					mixer0_out_top: endpoint {
+						remote-endpoint = <&top_in_mixer0>;
+					};
+				};
+			};
+		};
+	};
+
+	tcon_top: tcon-top@6510000 {
+		compatible = "allwinner,sun50i-h616-tcon-top";
+		reg = <0x06510000 0x1000>;
+		clocks = <&ccu CLK_BUS_TCON_TOP>, <&ccu CLK_TCON_TV0>,
+			 <&ccu CLK_TVE0>, <&ccu CLK_TCON_TV1>;
+		clock-names = "bus", "tcon-tv0", "tve0", "tcon-tv1";
+		clock-output-names = "tcon-top-tv0", "tcon-top-tv1";
+		resets = <&ccu RST_BUS_TCON_TOP>;
+		#clock-cells = <1>;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+
+				top_in_mixer0: endpoint {
+					remote-endpoint = <&mixer0_out_top>;
+				};
+			};
+
+			port@1 {
+				reg = <1>;
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				top_out_tv0: endpoint@2 {
+					reg = <2>;
+					remote-endpoint = <&tcon_tv0_in>;
+				};
+			};
+		};
+	};
+
+	tcon_tv0: lcd-controller@6515000 {
+		compatible = "allwinner,sun50i-h616-tcon-tv";
+		reg = <0x06515000 0x1000>;
+		interrupts = <GIC_SPI 66 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&ccu CLK_BUS_TCON_TV0>, <&tcon_top CLK_TCON_TOP_TV0>;
+		clock-names = "ahb", "tcon-ch1";
+		resets = <&ccu RST_BUS_TCON_TV0>;
+		reset-names = "lcd";
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+
+				tcon_tv0_in: endpoint {
+					remote-endpoint = <&top_out_tv0>;
+				};
+			};
+
+			port@1 {
+				reg = <1>;
+
+				tcon_tv0_out: endpoint {
+				};
+			};
+		};
+	};
+};

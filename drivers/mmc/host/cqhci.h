@@ -283,6 +283,11 @@ struct cqhci_host_ops {
 	u32 (*read_l)(struct cqhci_host *host, int reg);
 	void (*enable)(struct mmc_host *mmc);
 	void (*disable)(struct mmc_host *mmc, bool recovery);
+#ifdef CONFIG_MMC_SUNXI_CQE
+	/* With submissions stopped, prove the DMA engine can no longer use descriptors. */
+	int (*quiesce)(struct mmc_host *mmc);
+	u32 (*update_cfg)(struct mmc_host *mmc, u32 cfg);
+#endif
 	void (*update_dcmd_desc)(struct mmc_host *mmc, struct mmc_request *mrq,
 				 u64 *data);
 	void (*pre_enable)(struct mmc_host *mmc);

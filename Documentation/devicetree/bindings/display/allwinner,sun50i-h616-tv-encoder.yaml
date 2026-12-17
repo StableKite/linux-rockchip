@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/display/allwinner,sun50i-h616-tv-encoder.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Allwinner H616 composite TV encoder
+
+maintainers:
+  - Linux Sunxi Mailing List <linux-sunxi@lists.linux.dev>
+
+properties:
+  compatible:
+    const: allwinner,sun50i-h616-tv-encoder
+
+  reg:
+    items:
+      - description: TVE TOP registers including DAC0
+      - description: TV encoder registers
+
+  reg-names:
+    items:
+      - const: top
+      - const: encoder
+
+  clocks:
+    items:
+      - description: TVE TOP bus clock
+      - description: Encoder bus clock
+      - description: Encoder module clock
+
+  clock-names:
+    items:
+      - const: top
+      - const: bus
+      - const: mod
+
+  resets:
+    items:
+      - description: TVE TOP reset line
+      - description: Encoder reset line
+
+  reset-names:
+    items:
+      - const: top
+      - const: encoder
+
+  nvmem-cells:
+    maxItems: 1
+    description: SID cell containing the DAC calibration for DAC0 and DAC1
+
+  nvmem-cell-names:
+    const: calibration
+
+  port:
+    $ref: /schemas/graph.yaml#/properties/port
+    description: Input from a TV timing controller
+
+required:
+  - compatible
+  - reg
+  - reg-names
+  - clocks
+  - clock-names
+  - resets
+  - reset-names
+  - nvmem-cells
+  - nvmem-cell-names
+  - port
+
+additionalProperties: false

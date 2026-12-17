@@ -4463,6 +4463,9 @@ int ufshcd_config_pwr_mode(struct ufs_hba *hba,
 	ret = ufshcd_vops_pwr_change_notify(hba, PRE_CHANGE,
 					desired_pwr_mode, &final_params);
 
+	if (ret && (hba->quirks & UFSHCD_QUIRK_STRICT_VARIANT_SETUP))
+		return ret;
+
 	if (ret)
 		memcpy(&final_params, desired_pwr_mode, sizeof(final_params));
 
@@ -4771,7 +4774,11 @@ static int ufshcd_link_startup(struct ufs_hba *hba)
 
 link_startup:
 	do {
-		ufshcd_vops_link_startup_notify(hba, PRE_CHANGE);
+		ret = ufshcd_vops_link_startup_notify(hba, PRE_CHANGE);
+		if (ret && (hba->quirks & UFSHCD_QUIRK_STRICT_VARIANT_SETUP)) {
+			ufshcd_update_evt_hist(hba, UFS_EVT_LINK_STARTUP_FAIL, (u32)ret);
+			goto out;
+		}
 
 		ret = ufshcd_dme_link_startup(hba);
 

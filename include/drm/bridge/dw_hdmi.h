@@ -339,6 +339,15 @@ struct dw_hdmi_cec_wake_ops {
 struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 			      const struct dw_hdmi_plat_data *plat_data);
 void dw_hdmi_remove(struct dw_hdmi *hdmi);
+enum dw_hdmi_bind_flags {
+	DW_HDMI_BIND_FORCE_LOGO = 1U << 0,
+	DW_HDMI_BIND_I2S_AUDIO_ONLY = 1U << 1,
+};
+
+struct dw_hdmi *dw_hdmi_bind_with_flags(struct platform_device *pdev,
+				      struct drm_encoder *encoder,
+				      struct dw_hdmi_plat_data *plat_data,
+				      unsigned int flags);
 void dw_hdmi_unbind(struct dw_hdmi *hdmi);
 struct dw_hdmi *dw_hdmi_bind(struct platform_device *pdev,
 			     struct drm_encoder *encoder,
@@ -372,6 +381,8 @@ void dw_hdmi_phy_gen1_reset(struct dw_hdmi *hdmi);
 void dw_hdmi_phy_gen2_pddq(struct dw_hdmi *hdmi, u8 enable);
 void dw_hdmi_phy_gen2_txpwron(struct dw_hdmi *hdmi, u8 enable);
 void dw_hdmi_phy_gen2_reset(struct dw_hdmi *hdmi);
+
+void dw_hdmi_phy_enable_svsret(struct dw_hdmi *hdmi, u8 enable);
 
 enum drm_connector_status dw_hdmi_phy_read_hpd(struct dw_hdmi *hdmi,
 					       void *data);

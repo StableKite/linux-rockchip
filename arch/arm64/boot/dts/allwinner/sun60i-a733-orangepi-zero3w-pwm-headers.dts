@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
+
+#include "sun60i-a733-orangepi-zero3w.dts"
+
+&pio {
+	pwm0_pb4_pin: pwm0-pb4-pin {
+		pins = "PB4";
+		function = "pwm0";
+		allwinner,pinmux = <2>;
+	};
+
+	pwm0_pd_pins: pwm0-pd-pins {
+		pins = "PD1", "PD2", "PD3", "PD4";
+		function = "pwm0";
+		allwinner,pinmux = <7>;
+	};
+};
+
+&pwm0 {
+	pinctrl-0 = <&pwm0_fan_pin>, <&pwm0_pb4_pin>, <&pwm0_pd_pins>;
+};

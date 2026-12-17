@@ -91,8 +91,11 @@ struct aic_sdio_dev {
 	struct rwnx_cmd_mgr cmd_mgr;
 	struct sdio_func *func;
 	struct sdio_func *func_msg;
+	struct sdio_func *bsp_func;
+	bool transport_released;
 	struct device *dev;
 	struct aicwf_bus *bus_if;
+	bool added_nonremovable;
 
 	struct aicwf_rx_priv *rx_priv;
 	struct aicwf_tx_priv *tx_priv;
@@ -132,6 +135,7 @@ void aicwf_sdio_release(struct aic_sdio_dev *sdiodev);
 void aicbsp_sdio_exit(void);
 int  aicbsp_sdio_init(void);
 void aicbsp_sdio_release(struct aic_sdio_dev *sdiodev);
+void aicbsp_set_feature_chip(enum AICWF_IC chip);
 int aicwf_sdio_txpkt(struct aic_sdio_dev *sdiodev, struct sk_buff *pkt);
 int aicwf_sdio_bustx_thread(void *data);
 int aicwf_sdio_busrx_thread(void *data);

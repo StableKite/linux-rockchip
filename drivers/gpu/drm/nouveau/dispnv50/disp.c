@@ -27,6 +27,7 @@
 #include "head.h"
 #include "wndw.h"
 #include "handles.h"
+#include "nv50_display.h"
 
 #include <linux/dma-mapping.h>
 #include <linux/hdmi.h>

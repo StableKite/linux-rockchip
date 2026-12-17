@@ -1,4 +1,4 @@
-/**
+/*
  * aicwf_bus.c
  *
  * bus function declarations
@@ -66,7 +66,6 @@ fail:
 void aicwf_bus_deinit(struct device *dev)
 {
 	struct aicwf_bus *bus_if;
-	struct aic_sdio_dev *sdiodev;
 
 	if (!dev) {
 		txrx_err("device not found\n");
@@ -76,7 +75,6 @@ void aicwf_bus_deinit(struct device *dev)
 	bus_if = aicbsp_get_drvdata(dev);
 	aicwf_bus_stop(bus_if);
 
-	sdiodev = bus_if->bus_priv.sdio;
 
 	if (bus_if->cmd_buf) {
 		kfree(bus_if->cmd_buf);
@@ -130,13 +128,11 @@ void aicwf_tx_deinit(struct aicwf_tx_priv *tx_priv)
 
 static bool aicwf_another_ptk(struct sk_buff *skb)
 {
-	u8 *data;
 	u16 aggr_len = 0;
 
 	if (skb->data == NULL || skb->len == 0) {
 		return false;
 	}
-	data = skb->data;
 	aggr_len = (*skb->data | (*(skb->data + 1) << 8));
 	if (aggr_len == 0) {
 		return false;

@@ -2264,6 +2264,32 @@ static const struct of_device_id dw_hdmi_rockchip_dt_ids[] = {
 };
 MODULE_DEVICE_TABLE(of, dw_hdmi_rockchip_dt_ids);
 
+static int dw_hdmi_rockchip_get_force_logo(struct device *dev, bool *force_logo)
+{
+	struct device_node *dss, *route, *route_hdmi;
+
+	*force_logo = false;
+	dss = of_find_node_by_name(NULL, "display-subsystem");
+	if (!dss)
+		return dev_err_probe(dev, -ENODEV, "Can't find display-subsystem\n");
+
+	route = of_get_child_by_name(dss, "route");
+	of_node_put(dss);
+	if (!route)
+		return dev_err_probe(dev, -ENODEV, "Can't find display route\n");
+
+	route_hdmi = of_get_child_by_name(route, "route-hdmi");
+	of_node_put(route);
+	if (!route_hdmi)
+		return dev_err_probe(dev, -ENODEV, "Can't find HDMI route\n");
+
+	if (of_device_is_available(route_hdmi))
+		*force_logo = of_property_read_bool(route_hdmi, "force-output");
+	of_node_put(route_hdmi);
+
+	return 0;
+}
+
 static int dw_hdmi_rockchip_bind(struct device *dev, struct device *master,
 				 void *data)
 {
@@ -2272,6 +2298,7 @@ static int dw_hdmi_rockchip_bind(struct device *dev, struct device *master,
 	struct drm_encoder *encoder;
 	struct rockchip_hdmi *hdmi;
 	struct dw_hdmi_plat_data *plat_data;
+	bool force_logo;
 	int ret;
 
 	if (!pdev->dev.of_node)
@@ -2282,6 +2309,10 @@ static int dw_hdmi_rockchip_bind(struct device *dev, struct device *master,
 		return -ENOMEM;
 
 	plat_data = hdmi->plat_data;
+	ret = dw_hdmi_rockchip_get_force_logo(dev, &force_logo);
+	if (ret)
+		return ret;
+
 	hdmi->drm_dev = drm;
 
 	plat_data->phy_data = hdmi;
@@ -2419,7 +2450,8 @@ static int dw_hdmi_rockchip_bind(struct device *dev, struct device *master,
 		}
 	}
 
-	hdmi->hdmi = dw_hdmi_bind(pdev, &hdmi->encoder, plat_data);
+	hdmi->hdmi = dw_hdmi_bind_with_flags(pdev, &hdmi->encoder, plat_data,
+					      force_logo ? DW_HDMI_BIND_FORCE_LOGO : 0);
 
 	/*
 	 * If dw_hdmi_bind() fails we'll never call dw_hdmi_unbind(),

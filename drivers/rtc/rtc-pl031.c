@@ -68,6 +68,8 @@
 
 /**
  * struct pl031_vendor_data - per-vendor variations
+ * @range_min: Earliest supported RTC timestamp
+ * @range_max: Latest supported RTC timestamp
  * @ops: the vendor-specific operations used on this silicon version
  * @clockwatch: if this is an ST Microelectronics silicon version with a
  *	clockwatch function

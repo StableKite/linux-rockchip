@@ -243,6 +243,24 @@ static int cqhci_host_alloc_tdl(struct cqhci_host *cq_host)
 	return 0;
 }
 
+static bool cqhci_has_quiesce(struct cqhci_host *cq_host)
+{
+#ifdef CONFIG_MMC_SUNXI_CQE
+	return cq_host->ops->quiesce != NULL;
+#else
+	return false;
+#endif
+}
+
+static int cqhci_quiesce(struct cqhci_host *cq_host, struct mmc_host *mmc)
+{
+#ifdef CONFIG_MMC_SUNXI_CQE
+	return cq_host->ops->quiesce(mmc);
+#else
+	return 0;
+#endif
+}
+
 static void __cqhci_enable(struct cqhci_host *cq_host)
 {
 	struct mmc_host *mmc = cq_host->mmc;
@@ -266,6 +284,10 @@ static void __cqhci_enable(struct cqhci_host *cq_host)
 
 	if (mmc->caps2 & MMC_CAP2_CRYPTO)
 		cqcfg |= CQHCI_CRYPTO_GENERAL_ENABLE;
+#ifdef CONFIG_MMC_SUNXI_CQE
+	if (cq_host->ops->update_cfg)
+		cqcfg = cq_host->ops->update_cfg(mmc, cqcfg);
+#endif
 
 	cqhci_writel(cq_host, cqcfg, CQHCI_CFG);
 
@@ -311,9 +333,21 @@ static void __cqhci_disable(struct cqhci_host *cq_host)
 	cq_host->activated = false;
 }
 
+static void cqhci_off(struct mmc_host *mmc);
+
 int cqhci_deactivate(struct mmc_host *mmc)
 {
 	struct cqhci_host *cq_host = mmc->cqe_private;
+
+	if (cqhci_has_quiesce(cq_host) &&
+	    (READ_ONCE(cq_host->recovery_halt) || READ_ONCE(cq_host->qcnt)))
+		return -EBUSY;
+
+	if (cqhci_has_quiesce(cq_host) && mmc->cqe_on) {
+		cqhci_off(mmc);
+		if (READ_ONCE(cq_host->recovery_halt))
+			return -EBUSY;
+	}
 
 	if (cq_host->enabled && cq_host->activated)
 		__cqhci_disable(cq_host);
@@ -388,6 +422,16 @@ static void cqhci_off(struct mmc_host *mmc)
 	else
 		pr_debug("%s: cqhci: CQE off\n", mmc_hostname(mmc));
 
+	if (cqhci_has_quiesce(cq_host)) {
+		if (err || READ_ONCE(cq_host->qcnt) || cqhci_quiesce(cq_host, mmc)) {
+			WRITE_ONCE(cq_host->recovery_halt, true);
+			if (cq_host->ops->disable)
+				cq_host->ops->disable(mmc, true);
+			return;
+		}
+		__cqhci_disable(cq_host);
+	}
+
 	if (cq_host->ops->post_disable)
 		cq_host->ops->post_disable(mmc);
 
@@ -402,6 +446,8 @@ static void cqhci_disable(struct mmc_host *mmc)
 		return;
 
 	cqhci_off(mmc);
+	if (cqhci_has_quiesce(cq_host) && READ_ONCE(cq_host->recovery_halt))
+		return;
 
 	__cqhci_disable(cq_host);
 
@@ -606,6 +652,9 @@ static int cqhci_request(struct mmc_host *mmc, struct mmc_request *mrq)
 		return -EINVAL;
 	}
 
+	if (cqhci_has_quiesce(cq_host) && READ_ONCE(cq_host->recovery_halt))
+		return -EBUSY;
+
 	/* First request after resume has to re-enable */
 	if (!cq_host->activated)
 		__cqhci_enable(cq_host);
@@ -644,6 +693,13 @@ static int cqhci_request(struct mmc_host *mmc, struct mmc_request *mrq)
 		err = -EBUSY;
 		goto out_unlock;
 	}
+	if (cqhci_has_quiesce(cq_host)) {
+		cqhci_writel(cq_host, 0, CQHCI_CTL);
+		if (cqhci_readl(cq_host, CQHCI_CTL) & CQHCI_HALT) {
+			err = -EIO;
+			goto out_unlock;
+		}
+	}
 
 	cq_host->slot[tag].mrq = mrq;
 	cq_host->slot[tag].flags = 0;
@@ -670,7 +726,8 @@ static int cqhci_request(struct mmc_host *mmc, struct mmc_request *mrq)
 	 * implementations. Therefore, it is safe and recommended to apply this
 	 * workaround unconditionally.
 	 */
-	cqhci_writel(cq_host, 0, CQHCI_CTL);
+	if (!cqhci_has_quiesce(cq_host))
+		cqhci_writel(cq_host, 0, CQHCI_CTL);
 
 	/* Make sure descriptors are ready before ringing the doorbell */
 	wmb();
@@ -1107,6 +1164,17 @@ static void cqhci_recovery_finish(struct mmc_host *mmc)
 
 	ok = cqhci_halt(mmc, CQHCI_FINISH_HALT_TIMEOUT);
 
+	if (cqhci_has_quiesce(cq_host)) {
+		if (!ok || !cqhci_clear_all_tasks(mmc, CQHCI_CLEAR_TIMEOUT) ||
+		    cqhci_quiesce(cq_host, mmc)) {
+			pr_err("%s: cqhci: queue or DMA still owns requests\n",
+			       mmc_hostname(mmc));
+			return;
+		}
+		__cqhci_disable(cq_host);
+		goto recover_requests;
+	}
+
 	/*
 	 * The specification contradicts itself, by saying that tasks cannot be
 	 * cleared if CQHCI does not halt, but if CQHCI does not halt, it should
@@ -1130,6 +1198,7 @@ static void cqhci_recovery_finish(struct mmc_host *mmc)
 	if (!ok)
 		cqhci_clear_all_tasks(mmc, CQHCI_CLEAR_TIMEOUT);
 
+recover_requests:
 	cqhci_recover_mrqs(cq_host);
 
 	WARN_ON(cq_host->qcnt);
@@ -1145,7 +1214,8 @@ static void cqhci_recovery_finish(struct mmc_host *mmc)
 
 	cqhci_writel(cq_host, CQHCI_IS_HAC | CQHCI_IS_TCL, CQHCI_IS);
 
-	cqhci_set_irqs(cq_host, CQHCI_IS_MASK);
+	if (!cqhci_has_quiesce(cq_host))
+		cqhci_set_irqs(cq_host, CQHCI_IS_MASK);
 
 	/* Add emmc hardware reset after cqe recovery. */
 	mmc_hw_reset(mmc->card);

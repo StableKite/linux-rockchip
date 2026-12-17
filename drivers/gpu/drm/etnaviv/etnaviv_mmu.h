@@ -6,6 +6,11 @@
 #ifndef __ETNAVIV_MMU_H__
 #define __ETNAVIV_MMU_H__
 
+#include <linux/sizes.h>
+
+/* Device virtual address of the fixed A733 VIP SRAM aperture. */
+#define ETNAVIV_VIP_SRAM_VA SZ_4M
+
 #define ETNAVIV_PROT_READ	(1 << 0)
 #define ETNAVIV_PROT_WRITE	(1 << 1)
 
@@ -60,6 +65,7 @@ struct etnaviv_iommu_global {
 		struct {
 			/* P(age) T(able) A(rray) */
 			u64 *pta_cpu;
+			bool is_pdmode;
 			dma_addr_t pta_dma;
 			struct spinlock pta_lock;
 			DECLARE_BITMAP(pta_alloc, ETNAVIV_PTA_ENTRIES);

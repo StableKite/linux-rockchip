@@ -83,6 +83,7 @@ EXPORT_SYMBOL(ttm_bo_move_to_lru_tail);
 
 /**
  * ttm_bo_set_bulk_move - update BOs bulk move object
+ * @bulk: Bulk LRU tracking state, or NULL to disable bulk moves
  *
  * @bo: The buffer object.
  *

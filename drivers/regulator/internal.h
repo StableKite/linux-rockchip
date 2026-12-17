@@ -122,4 +122,6 @@ enum regulator_get_type {
 
 struct regulator *_regulator_get(struct device *dev, const char *id,
 				 enum regulator_get_type get_type);
+struct regulator *_of_regulator_get(struct device *dev, struct device_node *consumer,
+				    const char *id);
 #endif

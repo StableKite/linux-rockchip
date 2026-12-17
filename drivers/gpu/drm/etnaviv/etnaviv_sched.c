@@ -4,6 +4,7 @@
  */
 
 #include <linux/moduleparam.h>
+#include <linux/of.h>
 
 #include "etnaviv_drv.h"
 #include "etnaviv_dump.h"
@@ -51,13 +52,14 @@ static enum drm_gpu_sched_stat etnaviv_sched_timedout_job(struct drm_sched_job
 	 * should never loop) we shift out the timeout to give it a chance to
 	 * finish the job.
 	 */
-	dma_addr = gpu_read(gpu, VIVS_FE_DMA_ADDRESS);
-	change = dma_addr - gpu->hangcheck_dma_addr;
-	if (gpu->completed_fence != gpu->hangcheck_fence ||
-	    change < 0 || change > 16) {
-		gpu->hangcheck_dma_addr = dma_addr;
-		gpu->hangcheck_fence = gpu->completed_fence;
-		goto out_no_timeout;
+	if (!READ_ONCE(gpu->a733_fe_faulted)) {
+		dma_addr = gpu_read(gpu, VIVS_FE_DMA_ADDRESS);
+		change = dma_addr - gpu->hangcheck_dma_addr;
+		if (gpu->completed_fence != gpu->hangcheck_fence || change < 0 || change > 16) {
+			gpu->hangcheck_dma_addr = dma_addr;
+			gpu->hangcheck_fence = gpu->completed_fence;
+			goto out_no_timeout;
+		}
 	}
 
 	/* block scheduler */
@@ -68,7 +70,10 @@ static enum drm_gpu_sched_stat etnaviv_sched_timedout_job(struct drm_sched_job
 
 	/* get the GPU back into the init state */
 	etnaviv_core_dump(submit);
-	etnaviv_gpu_recover_hang(gpu);
+	if (etnaviv_gpu_recover_hang(gpu)) {
+		/* Stop already reinserted the job. Keep its ownership while DMA is unknown. */
+		return DRM_GPU_SCHED_STAT_ENODEV;
+	}
 
 	drm_sched_resubmit_jobs(&gpu->sched);
 
@@ -133,10 +138,12 @@ out_unlock:
 
 int etnaviv_sched_init(struct etnaviv_gpu *gpu)
 {
+	bool vip = of_device_is_compatible(gpu->dev->of_node, ETNAVIV_A733_NPU_COMPATIBLE);
 	const struct drm_sched_init_args args = {
 		.ops = &etnaviv_sched_ops,
 		.num_rqs = DRM_SCHED_PRIORITY_COUNT,
-		.credit_limit = etnaviv_hw_jobs_limit,
+		/* The VIP9000 page directory can only be changed with an idle FE. */
+		.credit_limit = vip ? 1 : etnaviv_hw_jobs_limit,
 		.hang_limit = etnaviv_job_hang_limit,
 		.timeout = msecs_to_jiffies(500),
 		.name = dev_name(gpu->dev),

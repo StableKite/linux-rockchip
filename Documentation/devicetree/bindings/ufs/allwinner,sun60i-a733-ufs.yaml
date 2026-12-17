@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/ufs/allwinner,sun60i-a733-ufs.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Allwinner A733 UFS host controller
+
+maintainers:
+  - StableKiteOS <stablekite@users.noreply.github.com>
+
+description: |
+  The A733 combines a Synopsys UFS host and two-lane M-PHY with an
+  Allwinner wrapper. The supported reference input is 26 MHz. The PHY
+  uses a 19.2 MHz configuration clock and two factory calibration words
+  from the A733 SID.
+
+allOf:
+  - $ref: ufs-common.yaml#
+
+properties:
+  compatible:
+    const: allwinner,sun60i-a733-ufs
+
+  reg:
+    maxItems: 1
+
+  clocks:
+    items:
+      - description: M-PHY configuration clock
+      - description: AHB register interface clock
+      - description: AXI host clock
+      - description: Storage MBUS clock
+      - description: Storage MSI bridge clock
+      - description: RTC DCXO reference gate for the UFS host
+
+  clock-names:
+    items:
+      - const: cfg
+      - const: ahb
+      - const: axi
+      - const: mbus
+      - const: msi
+      - const: ref_clk
+
+  resets:
+    items:
+      - description: AHB interface reset
+      - description: AXI interface reset
+      - description: UFS host core reset
+      - description: UFS M-PHY reset
+
+  reset-names:
+    items:
+      - const: ahb
+      - const: axi
+      - const: core
+      - const: phy
+
+  nvmem-cells:
+    maxItems: 1
+
+  nvmem-cell-names:
+    const: ufs-calibration
+
+required:
+  - compatible
+  - reg
+  - clocks
+  - clock-names
+  - resets
+  - reset-names
+  - nvmem-cells
+  - nvmem-cell-names
+
+unevaluatedProperties: false

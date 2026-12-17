@@ -12,6 +12,7 @@
 
 struct dma_fence;
 struct etnaviv_gem_ops;
+struct etnaviv_vip_commands;
 struct etnaviv_gem_object;
 
 struct etnaviv_gem_userptr {
@@ -37,6 +38,7 @@ struct etnaviv_gem_object {
 	struct mutex lock;
 
 	u32 flags;
+	bool gpu_read_only;
 
 	struct list_head gem_node;
 	struct etnaviv_gpu *gpu;     /* non-null if active */
@@ -96,6 +98,8 @@ struct etnaviv_gem_submit {
 	int out_fence_id;
 	struct list_head node; /* GPU active submit list */
 	struct etnaviv_cmdbuf cmdbuf;
+	struct etnaviv_vram_mapping *vip_weights;
+	struct etnaviv_vip_commands *vip_cmds;
 	bool runtime_resumed;
 	u32 exec_state;
 	u32 flags;
@@ -112,6 +116,7 @@ int etnaviv_gem_wait_bo(struct etnaviv_gpu *gpu, struct drm_gem_object *obj,
 	struct drm_etnaviv_timespec *timeout);
 int etnaviv_gem_new_private(struct drm_device *dev, size_t size, u32 flags,
 	const struct etnaviv_gem_ops *ops, struct etnaviv_gem_object **res);
+struct drm_gem_object *etnaviv_gem_new_kernel_ro(struct drm_device *dev, u32 size);
 void etnaviv_gem_obj_add(struct drm_device *dev, struct drm_gem_object *obj);
 struct page **etnaviv_gem_get_pages(struct etnaviv_gem_object *obj);
 void etnaviv_gem_put_pages(struct etnaviv_gem_object *obj);

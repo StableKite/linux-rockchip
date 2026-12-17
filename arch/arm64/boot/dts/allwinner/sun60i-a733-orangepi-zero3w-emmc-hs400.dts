@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
+#include "sun60i-a733-orangepi-zero3w-emmc-hs200.dts"
+
+&mmc2 {
+	mmc-hs400-1_8v;
+};

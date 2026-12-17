@@ -577,6 +577,7 @@ init_tmds_reg(struct nvbios_init *init, u8 tmds)
 
 /**
  * init_reserved - stub for various unknown/unused single-byte opcodes
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -603,7 +604,8 @@ init_reserved(struct nvbios_init *init)
 }
 
 /**
- * INIT_DONE - opcode 0x71
+ * init_done - Execute INIT_DONE (opcode 0x71)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -614,7 +616,8 @@ init_done(struct nvbios_init *init)
 }
 
 /**
- * INIT_IO_RESTRICT_PROG - opcode 0x32
+ * init_io_restrict_prog - Execute INIT_IO_RESTRICT_PROG (opcode 0x32)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -651,7 +654,8 @@ init_io_restrict_prog(struct nvbios_init *init)
 }
 
 /**
- * INIT_REPEAT - opcode 0x33
+ * init_repeat - Execute INIT_REPEAT (opcode 0x33)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -677,7 +681,8 @@ init_repeat(struct nvbios_init *init)
 }
 
 /**
- * INIT_IO_RESTRICT_PLL - opcode 0x34
+ * init_io_restrict_pll - Execute INIT_IO_RESTRICT_PLL (opcode 0x34)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -717,7 +722,8 @@ init_io_restrict_pll(struct nvbios_init *init)
 }
 
 /**
- * INIT_END_REPEAT - opcode 0x36
+ * init_end_repeat - Execute INIT_END_REPEAT (opcode 0x36)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -733,7 +739,8 @@ init_end_repeat(struct nvbios_init *init)
 }
 
 /**
- * INIT_COPY - opcode 0x37
+ * init_copy - Execute INIT_COPY (opcode 0x37)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -760,7 +767,8 @@ init_copy(struct nvbios_init *init)
 }
 
 /**
- * INIT_NOT - opcode 0x38
+ * init_not - Execute INIT_NOT (opcode 0x38)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -772,7 +780,8 @@ init_not(struct nvbios_init *init)
 }
 
 /**
- * INIT_IO_FLAG_CONDITION - opcode 0x39
+ * init_io_flag_condition - Execute INIT_IO_FLAG_CONDITION (opcode 0x39)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -789,7 +798,8 @@ init_io_flag_condition(struct nvbios_init *init)
 }
 
 /**
- * INIT_GENERIC_CONDITION - opcode 0x3a
+ * init_generic_condition - Execute INIT_GENERIC_CONDITION (opcode 0x3a)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -841,7 +851,8 @@ init_generic_condition(struct nvbios_init *init)
 }
 
 /**
- * INIT_IO_MASK_OR - opcode 0x3b
+ * init_io_mask_or - Execute INIT_IO_MASK_OR (opcode 0x3b)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -860,7 +871,8 @@ init_io_mask_or(struct nvbios_init *init)
 }
 
 /**
- * INIT_IO_OR - opcode 0x3c
+ * init_io_or - Execute INIT_IO_OR (opcode 0x3c)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -879,7 +891,8 @@ init_io_or(struct nvbios_init *init)
 }
 
 /**
- * INIT_ANDN_REG - opcode 0x47
+ * init_andn_reg - Execute INIT_ANDN_REG (opcode 0x47)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -896,7 +909,8 @@ init_andn_reg(struct nvbios_init *init)
 }
 
 /**
- * INIT_OR_REG - opcode 0x48
+ * init_or_reg - Execute INIT_OR_REG (opcode 0x48)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -913,7 +927,8 @@ init_or_reg(struct nvbios_init *init)
 }
 
 /**
- * INIT_INDEX_ADDRESS_LATCHED - opcode 0x49
+ * init_idx_addr_latched - Execute INIT_INDEX_ADDRESS_LATCHED (opcode 0x49)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -943,7 +958,8 @@ init_idx_addr_latched(struct nvbios_init *init)
 }
 
 /**
- * INIT_IO_RESTRICT_PLL2 - opcode 0x4a
+ * init_io_restrict_pll2 - Execute INIT_IO_RESTRICT_PLL2 (opcode 0x4a)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -978,7 +994,8 @@ init_io_restrict_pll2(struct nvbios_init *init)
 }
 
 /**
- * INIT_PLL2 - opcode 0x4b
+ * init_pll2 - Execute INIT_PLL2 (opcode 0x4b)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -995,7 +1012,8 @@ init_pll2(struct nvbios_init *init)
 }
 
 /**
- * INIT_I2C_BYTE - opcode 0x4c
+ * init_i2c_byte - Execute INIT_I2C_BYTE (opcode 0x4c)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1026,7 +1044,8 @@ init_i2c_byte(struct nvbios_init *init)
 }
 
 /**
- * INIT_ZM_I2C_BYTE - opcode 0x4d
+ * init_zm_i2c_byte - Execute INIT_ZM_I2C_BYTE (opcode 0x4d)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1052,7 +1071,8 @@ init_zm_i2c_byte(struct nvbios_init *init)
 }
 
 /**
- * INIT_ZM_I2C - opcode 0x4e
+ * init_zm_i2c - Execute INIT_ZM_I2C (opcode 0x4e)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1086,7 +1106,8 @@ init_zm_i2c(struct nvbios_init *init)
 }
 
 /**
- * INIT_TMDS - opcode 0x4f
+ * init_tmds - Execute INIT_TMDS (opcode 0x4f)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1112,7 +1133,8 @@ init_tmds(struct nvbios_init *init)
 }
 
 /**
- * INIT_ZM_TMDS_GROUP - opcode 0x50
+ * init_zm_tmds_group - Execute INIT_ZM_TMDS_GROUP (opcode 0x50)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1139,7 +1161,8 @@ init_zm_tmds_group(struct nvbios_init *init)
 }
 
 /**
- * INIT_CR_INDEX_ADDRESS_LATCHED - opcode 0x51
+ * init_cr_idx_adr_latch - Execute INIT_CR_INDEX_ADDRESS_LATCHED (opcode 0x51)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1169,7 +1192,8 @@ init_cr_idx_adr_latch(struct nvbios_init *init)
 }
 
 /**
- * INIT_CR - opcode 0x52
+ * init_cr - Execute INIT_CR (opcode 0x52)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1189,7 +1213,8 @@ init_cr(struct nvbios_init *init)
 }
 
 /**
- * INIT_ZM_CR - opcode 0x53
+ * init_zm_cr - Execute INIT_ZM_CR (opcode 0x53)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1206,7 +1231,8 @@ init_zm_cr(struct nvbios_init *init)
 }
 
 /**
- * INIT_ZM_CR_GROUP - opcode 0x54
+ * init_zm_cr_group - Execute INIT_ZM_CR_GROUP (opcode 0x54)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1230,7 +1256,8 @@ init_zm_cr_group(struct nvbios_init *init)
 }
 
 /**
- * INIT_CONDITION_TIME - opcode 0x56
+ * init_condition_time - Execute INIT_CONDITION_TIME (opcode 0x56)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1257,7 +1284,8 @@ init_condition_time(struct nvbios_init *init)
 }
 
 /**
- * INIT_LTIME - opcode 0x57
+ * init_ltime - Execute INIT_LTIME (opcode 0x57)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1274,7 +1302,8 @@ init_ltime(struct nvbios_init *init)
 }
 
 /**
- * INIT_ZM_REG_SEQUENCE - opcode 0x58
+ * init_zm_reg_sequence - Execute INIT_ZM_REG_SEQUENCE (opcode 0x58)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1299,7 +1328,8 @@ init_zm_reg_sequence(struct nvbios_init *init)
 }
 
 /**
- * INIT_PLL_INDIRECT - opcode 0x59
+ * init_pll_indirect - Execute INIT_PLL_INDIRECT (opcode 0x59)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1318,7 +1348,8 @@ init_pll_indirect(struct nvbios_init *init)
 }
 
 /**
- * INIT_ZM_REG_INDIRECT - opcode 0x5a
+ * init_zm_reg_indirect - Execute INIT_ZM_REG_INDIRECT (opcode 0x5a)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1337,7 +1368,8 @@ init_zm_reg_indirect(struct nvbios_init *init)
 }
 
 /**
- * INIT_SUB_DIRECT - opcode 0x5b
+ * init_sub_direct - Execute INIT_SUB_DIRECT (opcode 0x5b)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1363,7 +1395,8 @@ init_sub_direct(struct nvbios_init *init)
 }
 
 /**
- * INIT_JUMP - opcode 0x5c
+ * init_jump - Execute INIT_JUMP (opcode 0x5c)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1381,7 +1414,8 @@ init_jump(struct nvbios_init *init)
 }
 
 /**
- * INIT_I2C_IF - opcode 0x5e
+ * init_i2c_if - Execute INIT_I2C_IF (opcode 0x5e)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1408,7 +1442,8 @@ init_i2c_if(struct nvbios_init *init)
 }
 
 /**
- * INIT_COPY_NV_REG - opcode 0x5f
+ * init_copy_nv_reg - Execute INIT_COPY_NV_REG (opcode 0x5f)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1434,7 +1469,8 @@ init_copy_nv_reg(struct nvbios_init *init)
 }
 
 /**
- * INIT_ZM_INDEX_IO - opcode 0x62
+ * init_zm_index_io - Execute INIT_ZM_INDEX_IO (opcode 0x62)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1452,7 +1488,8 @@ init_zm_index_io(struct nvbios_init *init)
 }
 
 /**
- * INIT_COMPUTE_MEM - opcode 0x63
+ * init_compute_mem - Execute INIT_COMPUTE_MEM (opcode 0x63)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1470,7 +1507,8 @@ init_compute_mem(struct nvbios_init *init)
 }
 
 /**
- * INIT_RESET - opcode 0x65
+ * init_reset - Execute INIT_RESET (opcode 0x65)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1497,7 +1535,8 @@ init_reset(struct nvbios_init *init)
 }
 
 /**
- * INIT_CONFIGURE_MEM - opcode 0x66
+ * init_configure_mem_clk - Execute INIT_CONFIGURE_MEM (opcode 0x66)
+ * @init: VBIOS interpreter state
  *
  */
 static u16
@@ -1556,7 +1595,8 @@ init_configure_mem(struct nvbios_init *init)
 }
 
 /**
- * INIT_CONFIGURE_CLK - opcode 0x67
+ * init_configure_clk - Execute INIT_CONFIGURE_CLK (opcode 0x67)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1590,7 +1630,8 @@ init_configure_clk(struct nvbios_init *init)
 }
 
 /**
- * INIT_CONFIGURE_PREINIT - opcode 0x68
+ * init_configure_preinit - Execute INIT_CONFIGURE_PREINIT (opcode 0x68)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1616,7 +1657,8 @@ init_configure_preinit(struct nvbios_init *init)
 }
 
 /**
- * INIT_IO - opcode 0x69
+ * init_io - Execute INIT_IO (opcode 0x69)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1656,7 +1698,8 @@ init_io(struct nvbios_init *init)
 }
 
 /**
- * INIT_SUB - opcode 0x6b
+ * init_sub - Execute INIT_SUB (opcode 0x6b)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1683,7 +1726,8 @@ init_sub(struct nvbios_init *init)
 }
 
 /**
- * INIT_RAM_CONDITION - opcode 0x6d
+ * init_ram_condition - Execute INIT_RAM_CONDITION (opcode 0x6d)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1702,7 +1746,8 @@ init_ram_condition(struct nvbios_init *init)
 }
 
 /**
- * INIT_NV_REG - opcode 0x6e
+ * init_nv_reg - Execute INIT_NV_REG (opcode 0x6e)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1720,7 +1765,8 @@ init_nv_reg(struct nvbios_init *init)
 }
 
 /**
- * INIT_MACRO - opcode 0x6f
+ * init_macro - Execute INIT_MACRO (opcode 0x6f)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1744,7 +1790,8 @@ init_macro(struct nvbios_init *init)
 }
 
 /**
- * INIT_RESUME - opcode 0x72
+ * init_resume - Execute INIT_RESUME (opcode 0x72)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1756,7 +1803,8 @@ init_resume(struct nvbios_init *init)
 }
 
 /**
- * INIT_STRAP_CONDITION - opcode 0x73
+ * init_strap_condition - Execute INIT_STRAP_CONDITION (opcode 0x73)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1774,7 +1822,8 @@ init_strap_condition(struct nvbios_init *init)
 }
 
 /**
- * INIT_TIME - opcode 0x74
+ * init_time - Execute INIT_TIME (opcode 0x74)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1795,7 +1844,8 @@ init_time(struct nvbios_init *init)
 }
 
 /**
- * INIT_CONDITION - opcode 0x75
+ * init_condition - Execute INIT_CONDITION (opcode 0x75)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1812,7 +1862,8 @@ init_condition(struct nvbios_init *init)
 }
 
 /**
- * INIT_IO_CONDITION - opcode 0x76
+ * init_io_condition - Execute INIT_IO_CONDITION (opcode 0x76)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1829,7 +1880,8 @@ init_io_condition(struct nvbios_init *init)
 }
 
 /**
- * INIT_ZM_REG16 - opcode 0x77
+ * init_zm_reg16 - Execute INIT_ZM_REG16 (opcode 0x77)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1846,7 +1898,8 @@ init_zm_reg16(struct nvbios_init *init)
 }
 
 /**
- * INIT_INDEX_IO - opcode 0x78
+ * init_index_io - Execute INIT_INDEX_IO (opcode 0x78)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1868,7 +1921,8 @@ init_index_io(struct nvbios_init *init)
 }
 
 /**
- * INIT_PLL - opcode 0x79
+ * init_pll - Execute INIT_PLL (opcode 0x79)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1885,7 +1939,8 @@ init_pll(struct nvbios_init *init)
 }
 
 /**
- * INIT_ZM_REG - opcode 0x7a
+ * init_zm_reg - Execute INIT_ZM_REG (opcode 0x7a)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1905,7 +1960,8 @@ init_zm_reg(struct nvbios_init *init)
 }
 
 /**
- * INIT_RAM_RESTRICT_PLL - opcde 0x87
+ * init_ram_restrict_pll - Execute INIT_RAM_RESTRICT_PLL (opcde 0x87)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1935,7 +1991,8 @@ init_ram_restrict_pll(struct nvbios_init *init)
 }
 
 /**
- * INIT_RESET_BEGUN - opcode 0x8c
+ * init_reset_begun - Execute INIT_RESET_BEGUN (opcode 0x8c)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1946,7 +2003,8 @@ init_reset_begun(struct nvbios_init *init)
 }
 
 /**
- * INIT_RESET_END - opcode 0x8d
+ * init_reset_end - Execute INIT_RESET_END (opcode 0x8d)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1957,7 +2015,8 @@ init_reset_end(struct nvbios_init *init)
 }
 
 /**
- * INIT_GPIO - opcode 0x8e
+ * init_gpio - Execute INIT_GPIO (opcode 0x8e)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -1973,7 +2032,8 @@ init_gpio(struct nvbios_init *init)
 }
 
 /**
- * INIT_RAM_RESTRICT_ZM_GROUP - opcode 0x8f
+ * init_ram_restrict_zm_reg_group - Execute INIT_RAM_RESTRICT_ZM_GROUP (opcode 0x8f)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -2011,7 +2071,8 @@ init_ram_restrict_zm_reg_group(struct nvbios_init *init)
 }
 
 /**
- * INIT_COPY_ZM_REG - opcode 0x90
+ * init_copy_zm_reg - Execute INIT_COPY_ZM_REG (opcode 0x90)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -2028,7 +2089,8 @@ init_copy_zm_reg(struct nvbios_init *init)
 }
 
 /**
- * INIT_ZM_REG_GROUP - opcode 0x91
+ * init_zm_reg_group - Execute INIT_ZM_REG_GROUP (opcode 0x91)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -2050,7 +2112,8 @@ init_zm_reg_group(struct nvbios_init *init)
 }
 
 /**
- * INIT_XLAT - opcode 0x96
+ * init_xlat - Execute INIT_XLAT (opcode 0x96)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -2078,7 +2141,8 @@ init_xlat(struct nvbios_init *init)
 }
 
 /**
- * INIT_ZM_MASK_ADD - opcode 0x97
+ * init_zm_mask_add - Execute INIT_ZM_MASK_ADD (opcode 0x97)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -2099,7 +2163,8 @@ init_zm_mask_add(struct nvbios_init *init)
 }
 
 /**
- * INIT_AUXCH - opcode 0x98
+ * init_auxch - Execute INIT_AUXCH (opcode 0x98)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -2123,7 +2188,8 @@ init_auxch(struct nvbios_init *init)
 }
 
 /**
- * INIT_AUXCH - opcode 0x99
+ * init_zm_auxch - Execute INIT_AUXCH (opcode 0x99)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -2145,7 +2211,8 @@ init_zm_auxch(struct nvbios_init *init)
 }
 
 /**
- * INIT_I2C_LONG_IF - opcode 0x9a
+ * init_i2c_long_if - Execute INIT_I2C_LONG_IF (opcode 0x9a)
+ * @init: VBIOS interpreter state
  *
  */
 static void
@@ -2184,7 +2251,8 @@ init_i2c_long_if(struct nvbios_init *init)
 }
 
 /**
- * INIT_GPIO_NE - opcode 0xa9
+ * init_gpio_ne - Execute INIT_GPIO_NE (opcode 0xa9)
+ * @init: VBIOS interpreter state
  *
  */
 static void

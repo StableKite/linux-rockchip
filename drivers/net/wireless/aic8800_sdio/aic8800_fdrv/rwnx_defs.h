@@ -561,15 +561,13 @@ struct rwnx_phy_info {
 
 
 struct defrag_ctrl_info {
-    struct list_head list;
-    u8 sta_idx;
-    u8 tid;
-    u16 sn;
-    u8 next_fn;
-    u16 frm_len;
-    struct sk_buff *skb;
-    struct timer_list defrag_timer;
-    struct rwnx_hw *rwnx_hw;
+	struct list_head list;
+	u8 sta_idx;
+	u8 tid;
+	u16 sn;
+	u8 next_fn;
+	struct sk_buff *skb;
+	unsigned long expires;
 };
 
 struct amsdu_subframe_hdr {
@@ -693,7 +691,10 @@ struct rwnx_hw {
 	
 	struct list_head defrag_list;
 	spinlock_t defrag_lock;
+	struct timer_list defrag_timer;
+	bool defrag_stopped;
 
+	spinlock_t apm_staloss_lock;
     struct work_struct apmStalossWork;
     struct workqueue_struct *apmStaloss_wq;
     u8 apm_vif_idx;

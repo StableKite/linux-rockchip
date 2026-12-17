@@ -12,6 +12,14 @@ config MEDIA_CONTROLLER_DVB
 
 	  This is currently experimental.
 
+config MEDIA_CONTROLLER_REQUEST_LIFETIME
+	bool
+	depends on MEDIA_CONTROLLER_REQUEST_API
+	help
+	  Allow drivers to hold their state and module across ioctls and
+	  requests that remain open after device removal. Drivers that install
+	  these lifetime callbacks must select this option.
+
 config MEDIA_CONTROLLER_REQUEST_API
 	bool
 	depends on MEDIA_CONTROLLER

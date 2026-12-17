@@ -1,4 +1,4 @@
-/**
+/*
  ******************************************************************************
  *
  * @file rwnx_irqs.c
@@ -10,11 +10,14 @@
 #include <linux/interrupt.h>
 
 #include "rwnx_defs.h"
+#include "rwnx_irqs.h"
 #include "ipc_host.h"
 #include "rwnx_prof.h"
 
 /**
  * rwnx_irq_hdlr - IRQ handler
+ * @irq: Interrupt number
+ * @dev_id: Driver state passed by the platform
  *
  * Handler registerd by the platform driver
  */
@@ -28,6 +31,7 @@ irqreturn_t rwnx_irq_hdlr(int irq, void *dev_id)
 
 /**
  * rwnx_task - Bottom half for IRQ handler
+ * @data: Driver state passed to the tasklet
  *
  * Read irq status and process accordingly
  */

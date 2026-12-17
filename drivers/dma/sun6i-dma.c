@@ -9,6 +9,7 @@
 
 #include <linux/clk.h>
 #include <linux/delay.h>
+#include <linux/dma-mapping.h>
 #include <linux/dmaengine.h>
 #include <linux/dmapool.h>
 #include <linux/interrupt.h>
@@ -59,6 +60,7 @@
 
 #define DMA_CHAN_PAUSE		0x04
 #define DMA_CHAN_PAUSE_PAUSE		BIT(1)
+#define DMA_CHAN_PAUSE_PAUSE_A733	BIT(0)
 #define DMA_CHAN_PAUSE_RESUME		0
 
 #define DMA_CHAN_LLI_ADDR	0x08
@@ -89,6 +91,18 @@
 #define DMA_CHAN_CUR_CNT	0x18
 
 #define DMA_CHAN_CUR_PARA	0x1c
+
+/*
+ * Per-channel interrupt registers (A733). This controller has no global
+ * DMA_IRQ_EN/DMA_IRQ_STAT block at 0x00/0x10: each channel carries its own
+ * enable and W1C pending register, with the same four bits (half, package,
+ * queue, timeout) the global registers pack per channel.
+ */
+#define DMA_CHAN_IRQ_EN		0x34
+#define DMA_CHAN_IRQ_PEND	0x38
+#define DMA_CHAN_IRQ_ALL	(DMA_IRQ_HALF | DMA_IRQ_PKG | DMA_IRQ_QUEUE | BIT(3))
+#define DMA_A733_CHANNELS	16
+#define DMA_A733_MAX_DRQ	63
 
 /*
  * LLI address mangling
@@ -142,6 +156,14 @@ struct sun6i_dma_config {
 	u32 dst_addr_widths;
 	bool has_high_addr;
 	bool has_mbus_clk;
+	/*
+	 * The interrupt enable and pending bits live in each channel's register
+	 * block (DMA_CHAN_IRQ_EN/DMA_CHAN_IRQ_PEND) instead of in the global
+	 * DMA_IRQ_EN/DMA_IRQ_STAT registers.
+	 */
+	bool has_per_chan_irq;
+	/* Pause bit in DMA_CHAN_PAUSE; 0 means DMA_CHAN_PAUSE_PAUSE. */
+	u32 pause_bit;
 };
 
 /*
@@ -189,6 +211,7 @@ struct sun6i_vchan {
 	u8			port;
 	u8			irq_type;
 	bool			cyclic;
+	bool			stopping;	/* A733: keep admission closed until synchronize */
 };
 
 struct sun6i_dma_dev {
@@ -234,6 +257,13 @@ to_sun6i_desc(struct dma_async_tx_descriptor *tx)
 
 static inline void sun6i_dma_dump_com_regs(struct sun6i_dma_dev *sdev)
 {
+	if (sdev->cfg->has_per_chan_irq) {
+		dev_dbg(sdev->slave.dev, "Common register:\n"
+			"\tstats(%04x): 0x%08x\n",
+			DMA_STAT, readl(sdev->base + DMA_STAT));
+		return;
+	}
+
 	dev_dbg(sdev->slave.dev, "Common register:\n"
 		"\tmask0(%04x): 0x%08x\n"
 		"\tmask1(%04x): 0x%08x\n"
@@ -437,7 +467,7 @@ static int sun6i_dma_start_desc(struct sun6i_vchan *vchan)
 	struct sun6i_pchan *pchan = vchan->phy;
 	u32 irq_val, irq_reg, irq_offset;
 
-	if (!pchan)
+	if (!pchan || vchan->stopping)
 		return -EAGAIN;
 
 	if (!desc) {
@@ -458,12 +488,19 @@ static int sun6i_dma_start_desc(struct sun6i_vchan *vchan)
 
 	vchan->irq_type = vchan->cyclic ? DMA_IRQ_PKG : DMA_IRQ_QUEUE;
 
+	if (sdev->cfg->has_per_chan_irq) {
+		writel(DMA_CHAN_IRQ_ALL, pchan->base + DMA_CHAN_IRQ_PEND);
+		writel(vchan->irq_type, pchan->base + DMA_CHAN_IRQ_EN);
+		goto start;
+	}
+
 	irq_val = readl(sdev->base + DMA_IRQ_EN(irq_reg));
 	irq_val &= ~((DMA_IRQ_HALF | DMA_IRQ_PKG | DMA_IRQ_QUEUE) <<
 			(irq_offset * DMA_IRQ_CHAN_WIDTH));
 	irq_val |= vchan->irq_type << (irq_offset * DMA_IRQ_CHAN_WIDTH);
 	writel(irq_val, sdev->base + DMA_IRQ_EN(irq_reg));
 
+start:
 	writel(pchan->desc->p_lli, pchan->base + DMA_CHAN_LLI_ADDR);
 	writel(DMA_CHAN_ENABLE_START, pchan->base + DMA_CHAN_ENABLE);
 
@@ -486,7 +523,7 @@ static void sun6i_dma_tasklet(struct tasklet_struct *t)
 
 		pchan = vchan->phy;
 
-		if (pchan && pchan->done) {
+		if (pchan && pchan->done && !vchan->stopping) {
 			if (sun6i_dma_start_desc(vchan)) {
 				/*
 				 * No current txd associated with this channel
@@ -538,6 +575,53 @@ static void sun6i_dma_tasklet(struct tasklet_struct *t)
 	}
 }
 
+static bool sun6i_dma_chan_irq(struct sun6i_pchan *pchan)
+{
+	struct sun6i_vchan *vchan = READ_ONCE(pchan->vchan);
+	u32 status;
+
+	if (!vchan)
+		return false;
+
+	spin_lock(&vchan->vc.lock);
+	/* Read pending state after checking ownership under the channel lock. */
+	if (vchan->phy != pchan || vchan->stopping || !pchan->desc || pchan->done)
+		goto no_irq;
+
+	status = readl(pchan->base + DMA_CHAN_IRQ_PEND) & DMA_CHAN_IRQ_ALL;
+	if (!(status & readl(pchan->base + DMA_CHAN_IRQ_EN)))
+		goto no_irq;
+
+	writel(status, pchan->base + DMA_CHAN_IRQ_PEND);
+	if (vchan->cyclic) {
+		vchan_cyclic_callback(&pchan->desc->vd);
+	} else {
+		writel(0, pchan->base + DMA_CHAN_IRQ_EN);
+		vchan_cookie_complete(&pchan->desc->vd);
+		pchan->done = pchan->desc;
+	}
+	spin_unlock(&vchan->vc.lock);
+	return true;
+
+no_irq:
+	spin_unlock(&vchan->vc.lock);
+	return false;
+}
+
+static irqreturn_t sun6i_dma_interrupt_per_chan(struct sun6i_dma_dev *sdev)
+{
+	int i, ret = IRQ_NONE;
+
+	for (i = 0; i < sdev->num_pchans; i++)
+		if (sun6i_dma_chan_irq(&sdev->pchans[i]))
+			ret = IRQ_HANDLED;
+
+	if (ret == IRQ_HANDLED && !atomic_read(&sdev->tasklet_shutdown))
+		tasklet_schedule(&sdev->task);
+
+	return ret;
+}
+
 static irqreturn_t sun6i_dma_interrupt(int irq, void *dev_id)
 {
 	struct sun6i_dma_dev *sdev = dev_id;
@@ -545,6 +629,9 @@ static irqreturn_t sun6i_dma_interrupt(int irq, void *dev_id)
 	struct sun6i_pchan *pchan;
 	int i, j, ret = IRQ_NONE;
 	u32 status;
+
+	if (sdev->cfg->has_per_chan_irq)
+		return sun6i_dma_interrupt_per_chan(sdev);
 
 	for (i = 0; i < sdev->num_pchans / DMA_IRQ_CHAN_NR; i++) {
 		status = readl(sdev->base + DMA_IRQ_STAT(i));
@@ -878,12 +965,19 @@ static int sun6i_dma_pause(struct dma_chan *chan)
 {
 	struct sun6i_dma_dev *sdev = to_sun6i_dma_dev(chan->device);
 	struct sun6i_vchan *vchan = to_sun6i_vchan(chan);
-	struct sun6i_pchan *pchan = vchan->phy;
+	struct sun6i_pchan *pchan;
+	unsigned long flags;
 
 	dev_dbg(chan2dev(chan), "vchan %p: pause\n", &vchan->vc);
 
+	spin_lock_irqsave(&vchan->vc.lock, flags);
+	if (vchan->stopping) {
+		spin_unlock_irqrestore(&vchan->vc.lock, flags);
+		return -EBUSY;
+	}
+	pchan = vchan->phy;
 	if (pchan) {
-		writel(DMA_CHAN_PAUSE_PAUSE,
+		writel(sdev->cfg->pause_bit ?: DMA_CHAN_PAUSE_PAUSE,
 		       pchan->base + DMA_CHAN_PAUSE);
 	} else {
 		spin_lock(&sdev->lock);
@@ -891,6 +985,7 @@ static int sun6i_dma_pause(struct dma_chan *chan)
 		spin_unlock(&sdev->lock);
 	}
 
+	spin_unlock_irqrestore(&vchan->vc.lock, flags);
 	return 0;
 }
 
@@ -898,12 +993,17 @@ static int sun6i_dma_resume(struct dma_chan *chan)
 {
 	struct sun6i_dma_dev *sdev = to_sun6i_dma_dev(chan->device);
 	struct sun6i_vchan *vchan = to_sun6i_vchan(chan);
-	struct sun6i_pchan *pchan = vchan->phy;
+	struct sun6i_pchan *pchan;
 	unsigned long flags;
 
 	dev_dbg(chan2dev(chan), "vchan %p: resume\n", &vchan->vc);
 
 	spin_lock_irqsave(&vchan->vc.lock, flags);
+	if (vchan->stopping) {
+		spin_unlock_irqrestore(&vchan->vc.lock, flags);
+		return -EBUSY;
+	}
+	pchan = vchan->phy;
 
 	if (pchan) {
 		writel(DMA_CHAN_PAUSE_RESUME,
@@ -919,31 +1019,83 @@ static int sun6i_dma_resume(struct dma_chan *chan)
 	return 0;
 }
 
+static int sun6i_dma_stop_a733(struct sun6i_dma_dev *sdev,
+			      struct sun6i_pchan *pchan)
+{
+	writel(0, pchan->base + DMA_CHAN_IRQ_EN);
+	writel(DMA_CHAN_ENABLE_STOP, pchan->base + DMA_CHAN_ENABLE);
+	writel(DMA_CHAN_PAUSE_RESUME, pchan->base + DMA_CHAN_PAUSE);
+	if (readl(sdev->base + DMA_STAT) & BIT(pchan->idx))
+		return -EBUSY;
+
+	writel(DMA_CHAN_IRQ_ALL, pchan->base + DMA_CHAN_IRQ_PEND);
+	return 0;
+}
+
+static bool sun6i_dma_finish_stop_a733(struct sun6i_dma_dev *sdev,
+				      struct sun6i_vchan *vchan)
+{
+	struct sun6i_pchan *pchan = vchan->phy;
+	LIST_HEAD(head);
+
+	lockdep_assert_held(&vchan->vc.lock);
+	if (pchan && sun6i_dma_stop_a733(sdev, pchan))
+		return false;
+
+	if (pchan && pchan->desc && !pchan->done)
+		vchan_terminate_vdesc(&pchan->desc->vd);
+
+	/* In-flight callbacks may still hold descriptors until synchronize. */
+	vchan_get_all_descriptors(&vchan->vc, &head);
+	list_splice_tail_init(&head, &vchan->vc.desc_terminated);
+	vchan->cyclic = false;
+
+	if (pchan) {
+		spin_lock(&sdev->lock);
+		vchan->phy = NULL;
+		pchan->desc = NULL;
+		pchan->done = NULL;
+		pchan->vchan = NULL;
+		if (!list_empty(&sdev->pending) && !atomic_read(&sdev->tasklet_shutdown))
+			tasklet_schedule(&sdev->task);
+		spin_unlock(&sdev->lock);
+	}
+
+	return true;
+}
+
 static int sun6i_dma_terminate_all(struct dma_chan *chan)
 {
 	struct sun6i_dma_dev *sdev = to_sun6i_dma_dev(chan->device);
 	struct sun6i_vchan *vchan = to_sun6i_vchan(chan);
-	struct sun6i_pchan *pchan = vchan->phy;
+	struct sun6i_pchan *pchan;
 	unsigned long flags;
 	LIST_HEAD(head);
 
+	spin_lock_irqsave(&vchan->vc.lock, flags);
 	spin_lock(&sdev->lock);
 	list_del_init(&vchan->node);
+	pchan = vchan->phy;
 	spin_unlock(&sdev->lock);
 
-	spin_lock_irqsave(&vchan->vc.lock, flags);
+	if (sdev->cfg->has_per_chan_irq) {
+		vchan->stopping = true;
+		/* If STOP has not drained the channel, synchronize completes it. */
+		sun6i_dma_finish_stop_a733(sdev, vchan);
+		spin_unlock_irqrestore(&vchan->vc.lock, flags);
+		return 0;
+	}
+
+	vchan_get_all_descriptors(&vchan->vc, &head);
 
 	if (vchan->cyclic) {
 		vchan->cyclic = false;
 		if (pchan && pchan->desc) {
 			struct virt_dma_desc *vd = &pchan->desc->vd;
-			struct virt_dma_chan *vc = &vchan->vc;
 
-			list_add_tail(&vd->node, &vc->desc_completed);
+			vchan_terminate_vdesc(vd);
 		}
 	}
-
-	vchan_get_all_descriptors(&vchan->vc, &head);
 
 	if (pchan) {
 		writel(DMA_CHAN_ENABLE_STOP, pchan->base + DMA_CHAN_ENABLE);
@@ -962,12 +1114,44 @@ static int sun6i_dma_terminate_all(struct dma_chan *chan)
 	return 0;
 }
 
+static void sun6i_dma_synchronize(struct dma_chan *chan)
+{
+	struct sun6i_dma_dev *sdev = to_sun6i_dma_dev(chan->device);
+	struct sun6i_vchan *vchan = to_sun6i_vchan(chan);
+	unsigned long flags;
+	unsigned int waits = 0;
+	bool stopped;
+
+	if (sdev->cfg->has_per_chan_irq) {
+		/*
+		 * Clients may free DMA buffers as soon as this callback returns.
+		 * Wait in process context for this channel alone to stop.
+		 */
+		for (;;) {
+			spin_lock_irqsave(&vchan->vc.lock, flags);
+			stopped = !vchan->stopping || sun6i_dma_finish_stop_a733(sdev, vchan);
+			spin_unlock_irqrestore(&vchan->vc.lock, flags);
+			if (stopped)
+				break;
+			if (++waits == 100)
+				dev_warn(chan2dev(chan), "DMA channel still busy after STOP\n");
+			usleep_range(1000, 2000);
+		}
+	}
+	vchan_synchronize(&vchan->vc);
+	if (sdev->cfg->has_per_chan_irq) {
+		spin_lock_irqsave(&vchan->vc.lock, flags);
+		vchan->stopping = false;
+		spin_unlock_irqrestore(&vchan->vc.lock, flags);
+	}
+}
+
 static enum dma_status sun6i_dma_tx_status(struct dma_chan *chan,
 					   dma_cookie_t cookie,
 					   struct dma_tx_state *state)
 {
 	struct sun6i_vchan *vchan = to_sun6i_vchan(chan);
-	struct sun6i_pchan *pchan = vchan->phy;
+	struct sun6i_pchan *pchan;
 	struct sun6i_dma_lli *lli;
 	struct virt_dma_desc *vd;
 	struct sun6i_desc *txd;
@@ -981,10 +1165,11 @@ static enum dma_status sun6i_dma_tx_status(struct dma_chan *chan,
 
 	spin_lock_irqsave(&vchan->vc.lock, flags);
 
+	pchan = vchan->phy;
 	vd = vchan_find_desc(&vchan->vc, cookie);
-	txd = to_sun6i_desc(&vd->tx);
 
 	if (vd) {
+		txd = to_sun6i_desc(&vd->tx);
 		for (lli = txd->v_lli; lli != NULL; lli = lli->v_lli_next)
 			bytes += lli->len;
 	} else if (!pchan || !pchan->desc) {
@@ -1008,7 +1193,7 @@ static void sun6i_dma_issue_pending(struct dma_chan *chan)
 
 	spin_lock_irqsave(&vchan->vc.lock, flags);
 
-	if (vchan_issue_pending(&vchan->vc)) {
+	if (!vchan->stopping && vchan_issue_pending(&vchan->vc)) {
 		spin_lock(&sdev->lock);
 
 		if (!vchan->phy && list_empty(&vchan->node)) {
@@ -1046,7 +1231,7 @@ static struct dma_chan *sun6i_dma_of_xlate(struct of_phandle_args *dma_spec,
 	struct sun6i_dma_dev *sdev = ofdma->of_dma_data;
 	struct sun6i_vchan *vchan;
 	struct dma_chan *chan;
-	u8 port = dma_spec->args[0];
+	u32 port = dma_spec->args[0];
 
 	if (port > sdev->max_request)
 		return NULL;
@@ -1064,8 +1249,15 @@ static struct dma_chan *sun6i_dma_of_xlate(struct of_phandle_args *dma_spec,
 static inline void sun6i_kill_tasklet(struct sun6i_dma_dev *sdev)
 {
 	/* Disable all interrupts from DMA */
-	writel(0, sdev->base + DMA_IRQ_EN(0));
-	writel(0, sdev->base + DMA_IRQ_EN(1));
+	if (sdev->cfg->has_per_chan_irq) {
+		int i;
+
+		for (i = 0; i < sdev->num_pchans; i++)
+			writel(0, sdev->pchans[i].base + DMA_CHAN_IRQ_EN);
+	} else {
+		writel(0, sdev->base + DMA_IRQ_EN(0));
+		writel(0, sdev->base + DMA_IRQ_EN(1));
+	}
 
 	/* Prevent spurious interrupts from scheduling the tasklet */
 	atomic_inc(&sdev->tasklet_shutdown);
@@ -1261,6 +1453,33 @@ static struct sun6i_dma_config sun50i_h6_dma_cfg = {
  * and a total of 24 usable source and destination endpoints.
  */
 
+/*
+ * The A733 controller: the A100's channel layout, burst, DRQ and mode fields,
+ * but per-channel interrupt registers, the pause bit at bit 0, and 35-bit high
+ * address fields that do not sit where SRC_HIGH_ADDR/DST_HIGH_ADDR put them,
+ * so has_high_addr stays false and descriptors and buffers stay 32-bit.
+ * The number of channels comes from the device tree.
+ */
+static struct sun6i_dma_config sun60i_a733_dma_cfg = {
+	.nr_max_channels = DMA_A733_CHANNELS,
+	.nr_max_requests = DMA_A733_MAX_DRQ,
+	.clock_autogate_enable = sun6i_enable_clock_autogate_h3,
+	.set_burst_length = sun6i_set_burst_length_h3,
+	.set_drq          = sun6i_set_drq_h6,
+	.set_mode         = sun6i_set_mode_h6,
+	.src_burst_lengths = BIT(1) | BIT(4) | BIT(8) | BIT(16),
+	.dst_burst_lengths = BIT(1) | BIT(4) | BIT(8) | BIT(16),
+	.src_addr_widths   = BIT(DMA_SLAVE_BUSWIDTH_1_BYTE) |
+			     BIT(DMA_SLAVE_BUSWIDTH_2_BYTES) |
+			     BIT(DMA_SLAVE_BUSWIDTH_4_BYTES),
+	.dst_addr_widths   = BIT(DMA_SLAVE_BUSWIDTH_1_BYTE) |
+			     BIT(DMA_SLAVE_BUSWIDTH_2_BYTES) |
+			     BIT(DMA_SLAVE_BUSWIDTH_4_BYTES),
+	.has_mbus_clk = true,
+	.has_per_chan_irq = true,
+	.pause_bit = DMA_CHAN_PAUSE_PAUSE_A733,
+};
+
 static struct sun6i_dma_config sun8i_v3s_dma_cfg = {
 	.nr_max_channels = 8,
 	.nr_max_requests = 23,
@@ -1289,6 +1508,7 @@ static const struct of_device_id sun6i_dma_match[] = {
 	{ .compatible = "allwinner,sun50i-a64-dma", .data = &sun50i_a64_dma_cfg },
 	{ .compatible = "allwinner,sun50i-a100-dma", .data = &sun50i_a100_dma_cfg },
 	{ .compatible = "allwinner,sun50i-h6-dma", .data = &sun50i_h6_dma_cfg },
+	{ .compatible = "allwinner,sun60i-a733-dma", .data = &sun60i_a733_dma_cfg },
 	{ /* sentinel */ }
 };
 MODULE_DEVICE_TABLE(of, sun6i_dma_match);
@@ -1307,6 +1527,12 @@ static int sun6i_dma_probe(struct platform_device *pdev)
 	sdc->cfg = of_device_get_match_data(&pdev->dev);
 	if (!sdc->cfg)
 		return -ENODEV;
+
+	if (sdc->cfg->has_per_chan_irq) {
+		ret = dma_set_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(32));
+		if (ret)
+			return ret;
+	}
 
 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	sdc->base = devm_ioremap_resource(&pdev->dev, res);
@@ -1365,6 +1591,7 @@ static int sun6i_dma_probe(struct platform_device *pdev)
 	sdc->slave.device_pause			= sun6i_dma_pause;
 	sdc->slave.device_resume		= sun6i_dma_resume;
 	sdc->slave.device_terminate_all		= sun6i_dma_terminate_all;
+	sdc->slave.device_synchronize		= sun6i_dma_synchronize;
 	sdc->slave.src_addr_widths		= sdc->cfg->src_addr_widths;
 	sdc->slave.dst_addr_widths		= sdc->cfg->dst_addr_widths;
 	sdc->slave.directions			= BIT(DMA_DEV_TO_MEM) |
@@ -1388,6 +1615,10 @@ static int sun6i_dma_probe(struct platform_device *pdev)
 			 DMA_CHAN_MAX_DRQ_A31);
 		sdc->max_request = DMA_CHAN_MAX_DRQ_A31;
 	}
+	if (sdc->cfg->has_per_chan_irq &&
+	    (!sdc->num_pchans || sdc->num_pchans > DMA_A733_CHANNELS ||
+	     sdc->max_request > DMA_A733_MAX_DRQ))
+		return dev_err_probe(&pdev->dev, -EINVAL, "Invalid DMA geometry\n");
 
 	/*
 	 * If the number of vchans is not specified, derive it from the
@@ -1443,6 +1674,16 @@ static int sun6i_dma_probe(struct platform_device *pdev)
 		}
 	}
 
+	if (sdc->cfg->has_per_chan_irq) {
+		sdc->cfg->clock_autogate_enable(sdc);
+		for (i = 0; i < sdc->num_pchans; i++) {
+			void __iomem *base = sdc->pchans[i].base;
+
+			writel(0, base + DMA_CHAN_IRQ_EN);
+			writel(DMA_CHAN_IRQ_ALL, base + DMA_CHAN_IRQ_PEND);
+		}
+	}
+
 	ret = devm_request_irq(&pdev->dev, sdc->irq, sun6i_dma_interrupt, 0,
 			       dev_name(&pdev->dev), sdc);
 	if (ret) {
@@ -1463,7 +1704,7 @@ static int sun6i_dma_probe(struct platform_device *pdev)
 		goto err_dma_unregister;
 	}
 
-	if (sdc->cfg->clock_autogate_enable)
+	if (sdc->cfg->clock_autogate_enable && !sdc->cfg->has_per_chan_irq)
 		sdc->cfg->clock_autogate_enable(sdc);
 
 	return 0;

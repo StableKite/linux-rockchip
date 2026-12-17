@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
+
+#include "sun60i-a733-orangepi-zero3w-hdmi-audio.dts"
+
+&gpu {
+	assigned-clocks = <&ccu CLK_GPU0>;
+	assigned-clock-parents = <&ccu CLK_PLL_PERIPH0_600M>;
+	assigned-clock-rates = <600000000>;
+	gpu-supply = <&reg_vdd_gpu>;
+	status = "okay";
+};
+
+&zero3w_regulators {
+	reg_vdd_gpu: dcdc4 {
+		regulator-name = "vdd-gpu";
+		regulator-min-microvolt = <500000>;
+		regulator-max-microvolt = <1540000>;
+		regulator-ramp-delay = <250>;
+		regulator-enable-ramp-delay = <1000>;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+};

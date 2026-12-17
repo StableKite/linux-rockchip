@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config SPARD_WLAN_SUPPORT
+	bool "Unisoc UWE5622 SDIO support on Allwinner"
+	depends on ARCH_SUNXI && MMC && OF && MODULES
+	select AW_WIFI_DEVICE_UWE5622
+	help
+	  Build the UWE5622 SDIO transport for Allwinner boards with a
+	  compatible radio node. Firmware is loaded from the system
+	  firmware directory.
+
+config AW_WIFI_DEVICE_UWE5622
+	bool
+
+if SPARD_WLAN_SUPPORT
+
+config WLAN_UWE5622
+	tristate "Unisoc UWE5622 Wi-Fi"
+	depends on CFG80211 && m
+	help
+	  Enable the cfg80211 interface of the UWE5622 radio.
+
+config UNISOC_WIFI_PS
+	bool "Unisoc UWE5622 Wi-Fi power save"
+	depends on WLAN_UWE5622
+
+config TTY_OVERY_SDIO
+	tristate "Unisoc UWE5622 Bluetooth TTY over SDIO"
+	depends on TTY && RFKILL && m
+	help
+	  Expose the UWE5622 Bluetooth HCI transport as a TTY.
+
+config TTY_OVERY_SDIO_BT_VENDOR_INIT
+	bool "Unisoc UWE5622 Bluetooth vendor initialization"
+	depends on TTY_OVERY_SDIO
+	default y
+	help
+	  Initialize Bluetooth with the vendor PSKEY and RF files so that
+	  standard BlueZ btattach can open ttyBT0 as an H4 transport.
+
+endif

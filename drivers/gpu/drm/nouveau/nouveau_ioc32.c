@@ -1,4 +1,4 @@
-/**
+/*
  * \file mga_ioc32.c
  *
  * 32-bit ioctl compatibility routines for the MGA DRM.
@@ -39,6 +39,11 @@
 #include "nouveau_ioctl.h"
 
 /**
+ * nouveau_compat_ioctl - Handle a 32-bit process ioctl
+ * @filp: DRM file receiving the ioctl
+ * @cmd: 32-bit ioctl command
+ * @arg: Userspace argument supplied with the command
+ *
  * Called whenever a 32-bit process running under a 64-bit kernel
  * performs an ioctl on /dev/dri/card<n>.
  *

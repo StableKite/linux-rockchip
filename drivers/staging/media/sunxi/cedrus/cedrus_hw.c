@@ -22,6 +22,7 @@
 #include <linux/pm_runtime.h>
 #include <linux/regmap.h>
 #include <linux/reset.h>
+#include <linux/soc/sunxi/sun60i-iommu.h>
 #include <linux/soc/sunxi/sunxi_sram.h>
 
 #include <media/videobuf2-core.h>
@@ -33,14 +34,14 @@
 
 int cedrus_engine_enable(struct cedrus_ctx *ctx, enum cedrus_codec codec)
 {
-	u32 reg = 0;
+	u32 reg = ctx->dev->ve_mode_ddr;
 
 	/*
-	 * FIXME: This is only valid on 32-bits DDR's, we should test
-	 * it on the A13/A33.
+	 * Like the vendor library, use 128-bit and 2 MiB reconstruction
+	 * writes by default. Some SoCs require a different DDR mode.
 	 */
-	reg |= VE_MODE_REC_WR_MODE_2MB;
-	reg |= VE_MODE_DDR_MODE_BW_128;
+	if (!reg)
+		reg = VE_MODE_REC_WR_MODE_2MB | VE_MODE_DDR_MODE_BW_128;
 
 	switch (codec) {
 	case CEDRUS_CODEC_MPEG2:
@@ -150,6 +151,39 @@ static irqreturn_t cedrus_irq(int irq, void *data)
 	return IRQ_HANDLED;
 }
 
+static irqreturn_t cedrus_a733_irq_thread(int irq, void *data)
+{
+	struct cedrus_dev *dev = data;
+	const struct cedrus_dec_ops *ops;
+	enum cedrus_irq_status status;
+	struct cedrus_ctx *ctx;
+	irqreturn_t ret = IRQ_NONE;
+
+	mutex_lock(&dev->a733_completion_lock);
+	ctx = v4l2_m2m_get_curr_priv(dev->m2m_dev);
+	if (!ctx)
+		goto unlock;
+	ops = dev->dec_ops[ctx->current_codec];
+	status = ops->irq_status(ctx);
+	if (status == CEDRUS_IRQ_NONE)
+		goto unlock;
+	ret = IRQ_HANDLED;
+	if (!cancel_delayed_work(&dev->watchdog_work))
+		goto unlock;
+	ops->irq_disable(ctx);
+	ops->irq_clear(ctx);
+
+	if (status == CEDRUS_IRQ_ERROR || !sun60i_iommu_dma_ready(dev->dev)) {
+		cedrus_a733_dma_retain(ctx);
+		v4l2_m2m_buf_done_and_job_finish(dev->m2m_dev, ctx->fh.m2m_ctx, VB2_BUF_STATE_ERROR);
+	} else {
+		v4l2_m2m_buf_done_and_job_finish(dev->m2m_dev, ctx->fh.m2m_ctx, VB2_BUF_STATE_DONE);
+	}
+unlock:
+	mutex_unlock(&dev->a733_completion_lock);
+	return ret;
+}
+
 void cedrus_watchdog(struct work_struct *work)
 {
 	struct cedrus_dev *dev;
@@ -158,19 +192,91 @@ void cedrus_watchdog(struct work_struct *work)
 	dev = container_of(to_delayed_work(work),
 			   struct cedrus_dev, watchdog_work);
 
+	if (dev->a733)
+		mutex_lock(&dev->a733_completion_lock);
 	ctx = v4l2_m2m_get_curr_priv(dev->m2m_dev);
 	if (!ctx)
-		return;
+		goto unlock;
 
 	v4l2_err(&dev->v4l2_dev, "frame processing timed out!\n");
+	if (dev->a733) {
+		dev->dec_ops[ctx->current_codec]->irq_disable(ctx);
+		dev->dec_ops[ctx->current_codec]->irq_clear(ctx);
+		cedrus_a733_dma_retain(ctx);
+	}
 	reset_control_reset(dev->rstc);
 	v4l2_m2m_buf_done_and_job_finish(ctx->dev->m2m_dev, ctx->fh.m2m_ctx,
 					 VB2_BUF_STATE_ERROR);
+unlock:
+	if (dev->a733)
+		mutex_unlock(&dev->a733_completion_lock);
+}
+
+static int cedrus_a733_hw_suspend(struct cedrus_dev *dev)
+{
+	int ret;
+
+	if (dev->irq_enabled) {
+		disable_irq(dev->irq);
+		dev->irq_enabled = false;
+	}
+
+	ret = reset_control_assert(dev->rstc);
+	if (ret)
+		return ret;
+
+	ret = reset_control_status(dev->rstc);
+	if (ret <= 0)
+		return ret ? ret : -EIO;
+
+	clk_bulk_disable_unprepare(ARRAY_SIZE(dev->a733_clks), dev->a733_clks);
+	return 0;
+}
+
+static int cedrus_a733_hw_resume(struct cedrus_dev *dev)
+{
+	u32 reg;
+	int ret;
+
+	ret = sunxi_sram_a733_ve_check();
+	if (ret)
+		return ret;
+
+	ret = reset_control_reset(dev->rstc);
+	if (ret)
+		return ret;
+	ret = reset_control_status(dev->rstc);
+	if (ret) {
+		ret = ret < 0 ? ret : -EIO;
+		goto assert_reset;
+	}
+
+	ret = clk_bulk_prepare_enable(ARRAY_SIZE(dev->a733_clks), dev->a733_clks);
+	if (ret)
+		goto assert_reset;
+
+	/* Pulse VCU register mode with the clocks on, as in the A733 BSP. */
+	reg = readl(dev->base + VE_A733_VCU_TOP_RESET);
+	writel(reg | VE_A733_VCU_REGMODE, dev->base + VE_A733_VCU_TOP_RESET);
+	reg = readl(dev->base + VE_A733_VCU_TOP_RESET);
+	writel(reg & ~VE_A733_VCU_REGMODE, dev->base + VE_A733_VCU_TOP_RESET);
+	readl(dev->base + VE_A733_VCU_TOP_RESET);
+
+	dev->irq_enabled = true;
+	enable_irq(dev->irq);
+	return 0;
+
+assert_reset:
+	reset_control_assert(dev->rstc);
+	return ret;
 }
 
 int cedrus_hw_suspend(struct device *device)
 {
 	struct cedrus_dev *dev = dev_get_drvdata(device);
+
+	if (dev->a733)
+		return cedrus_a733_hw_suspend(dev);
 
 	clk_disable_unprepare(dev->ram_clk);
 	clk_disable_unprepare(dev->mod_clk);
@@ -185,6 +291,9 @@ int cedrus_hw_resume(struct device *device)
 {
 	struct cedrus_dev *dev = dev_get_drvdata(device);
 	int ret;
+
+	if (dev->a733)
+		return cedrus_a733_hw_resume(dev);
 
 	ret = reset_control_reset(dev->rstc);
 	if (ret) {
@@ -226,10 +335,36 @@ err_rst:
 	return ret;
 }
 
+static int cedrus_a733_hw_init(struct cedrus_dev *dev)
+{
+	int ret;
+
+	if (!IS_ENABLED(CONFIG_PM) || !dev->dev->pm_domain)
+		return dev_err_probe(dev->dev, -ENODEV, "missing VE power domain\n");
+	if (!sun60i_iommu_dma_ready(dev->dev))
+		return dev_err_probe(dev->dev, -EPROBE_DEFER, "waiting for VE DMA translation\n");
+
+	ret = dma_set_mask_and_coherent(dev->dev, DMA_BIT_MASK(32));
+	if (ret)
+		return ret;
+
+	dev->a733_clks[0].id = "ahb-master";
+	dev->a733_clks[1].id = "mbus-master";
+	dev->a733_clks[2].id = "ram";
+	dev->a733_clks[3].id = "ahb";
+	dev->a733_clks[4].id = "mod";
+
+	ret = devm_clk_bulk_get(dev->dev, ARRAY_SIZE(dev->a733_clks), dev->a733_clks);
+	if (ret)
+		return dev_err_probe(dev->dev, ret, "failed to get VE clocks\n");
+	dev->mod_clk = dev->a733_clks[4].clk;
+
+	return sunxi_sram_a733_ve_check();
+}
+
 int cedrus_hw_probe(struct cedrus_dev *dev)
 {
 	const struct cedrus_variant *variant;
-	int irq_dec;
 	int ret;
 
 	variant = of_device_get_match_data(dev->dev);
@@ -237,12 +372,24 @@ int cedrus_hw_probe(struct cedrus_dev *dev)
 		return -EINVAL;
 
 	dev->capabilities = variant->capabilities;
+	dev->ve_mode_ddr = variant->ve_mode_ddr;
+	dev->a733 = variant->a733;
 
-	irq_dec = platform_get_irq(dev->pdev, 0);
-	if (irq_dec <= 0)
-		return irq_dec;
-	ret = devm_request_irq(dev->dev, irq_dec, cedrus_irq,
-			       0, dev_name(dev->dev), dev);
+	if (dev->a733) {
+		mutex_init(&dev->a733_completion_lock);
+		ret = cedrus_a733_hw_init(dev);
+		if (ret)
+			return ret;
+	}
+
+	dev->irq = platform_get_irq(dev->pdev, 0);
+	if (dev->irq < 0)
+		return dev->irq;
+	if (dev->a733)
+		ret = devm_request_threaded_irq(dev->dev, dev->irq, NULL, cedrus_a733_irq_thread,
+						IRQF_NO_AUTOEN | IRQF_ONESHOT, dev_name(dev->dev), dev);
+	else
+		ret = devm_request_irq(dev->dev, dev->irq, cedrus_irq, 0, dev_name(dev->dev), dev);
 	if (ret) {
 		dev_err(dev->dev, "Failed to request IRQ\n");
 
@@ -255,6 +402,9 @@ int cedrus_hw_probe(struct cedrus_dev *dev)
 
 		return ret;
 	}
+
+	if (dev->a733)
+		goto get_reset;
 
 	ret = sunxi_sram_claim(dev->dev);
 	if (ret) {
@@ -287,6 +437,7 @@ int cedrus_hw_probe(struct cedrus_dev *dev)
 		goto err_sram;
 	}
 
+get_reset:
 	dev->rstc = devm_reset_control_get(dev->dev, NULL);
 	if (IS_ERR(dev->rstc)) {
 		dev_err(dev->dev, "Failed to get reset control\n");
@@ -322,7 +473,8 @@ int cedrus_hw_probe(struct cedrus_dev *dev)
 err_pm:
 	pm_runtime_disable(dev->dev);
 err_sram:
-	sunxi_sram_release(dev->dev);
+	if (!dev->a733)
+		sunxi_sram_release(dev->dev);
 err_mem:
 	of_reserved_mem_device_release(dev->dev);
 
@@ -332,10 +484,21 @@ err_mem:
 void cedrus_hw_remove(struct cedrus_dev *dev)
 {
 	pm_runtime_disable(dev->dev);
+	if (dev->a733 && dev->a733_retained_dma) {
+		if (dev->irq_enabled) {
+			disable_irq(dev->irq);
+			dev->irq_enabled = false;
+		}
+		synchronize_irq(dev->irq);
+		return;
+	}
 	if (!pm_runtime_status_suspended(dev->dev))
 		cedrus_hw_suspend(dev->dev);
+	if (dev->a733)
+		synchronize_irq(dev->irq);
 
-	sunxi_sram_release(dev->dev);
+	if (!dev->a733)
+		sunxi_sram_release(dev->dev);
 
 	of_reserved_mem_device_release(dev->dev);
 }

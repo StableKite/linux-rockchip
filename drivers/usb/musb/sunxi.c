@@ -74,7 +74,8 @@ struct sunxi_glue {
 	struct device		*dev;
 	struct musb		*musb;
 	struct platform_device	*musb_pdev;
-	struct clk		*clk;
+	struct clk_bulk_data	clks[3];
+	int			num_clks;
 	struct reset_control	*rst;
 	struct phy		*phy;
 	struct platform_device	*usb_phy;
@@ -227,7 +228,7 @@ static int sunxi_musb_init(struct musb *musb)
 			return ret;
 	}
 
-	ret = clk_prepare_enable(glue->clk);
+	ret = clk_bulk_prepare_enable(glue->num_clks, glue->clks);
 	if (ret)
 		goto error_sram_release;
 
@@ -260,7 +261,7 @@ error_reset_assert:
 	if (test_bit(SUNXI_MUSB_FL_HAS_RESET, &glue->flags))
 		reset_control_assert(glue->rst);
 error_clk_disable:
-	clk_disable_unprepare(glue->clk);
+	clk_bulk_disable_unprepare(glue->num_clks, glue->clks);
 error_sram_release:
 	if (test_bit(SUNXI_MUSB_FL_HAS_SRAM, &glue->flags))
 		sunxi_sram_release(musb->controller->parent);
@@ -282,7 +283,7 @@ static int sunxi_musb_exit(struct musb *musb)
 	if (test_bit(SUNXI_MUSB_FL_HAS_RESET, &glue->flags))
 		reset_control_assert(glue->rst);
 
-	clk_disable_unprepare(glue->clk);
+	clk_bulk_disable_unprepare(glue->num_clks, glue->clks);
 	if (test_bit(SUNXI_MUSB_FL_HAS_SRAM, &glue->flags))
 		sunxi_sram_release(musb->controller->parent);
 
@@ -727,20 +728,30 @@ static int sunxi_musb_probe(struct platform_device *pdev)
 		set_bit(SUNXI_MUSB_FL_HAS_RESET, &glue->flags);
 
 	if (of_device_is_compatible(np, "allwinner,sun8i-a33-musb") ||
-	    of_device_is_compatible(np, "allwinner,sun8i-h3-musb")) {
+	    of_device_is_compatible(np, "allwinner,sun8i-h3-musb") ||
+	    of_device_is_compatible(np, "allwinner,sun60i-a733-musb")) {
 		set_bit(SUNXI_MUSB_FL_HAS_RESET, &glue->flags);
 		set_bit(SUNXI_MUSB_FL_NO_CONFIGDATA, &glue->flags);
 	}
 
-	glue->clk = devm_clk_get(&pdev->dev, NULL);
-	if (IS_ERR(glue->clk)) {
-		dev_err(&pdev->dev, "Error getting clock: %ld\n",
-			PTR_ERR(glue->clk));
-		return PTR_ERR(glue->clk);
+	glue->num_clks = 1;
+	if (of_device_is_compatible(np, "allwinner,sun60i-a733-musb")) {
+		glue->num_clks = ARRAY_SIZE(glue->clks);
+		glue->clks[0].id = "bus";
+		glue->clks[1].id = "sys";
+		glue->clks[2].id = "mbus";
 	}
 
+	ret = devm_clk_bulk_get(&pdev->dev, glue->num_clks, glue->clks);
+	if (ret)
+		return dev_err_probe(&pdev->dev, ret, "Failed to get clocks\n");
+
 	if (test_bit(SUNXI_MUSB_FL_HAS_RESET, &glue->flags)) {
-		glue->rst = devm_reset_control_get(&pdev->dev, NULL);
+		/* On A733, RST_BUS_OTG also resets the DWC3 USB2 PHY. */
+		if (of_device_is_compatible(np, "allwinner,sun60i-a733-musb"))
+			glue->rst = devm_reset_control_get_shared(&pdev->dev, NULL);
+		else
+			glue->rst = devm_reset_control_get(&pdev->dev, NULL);
 		if (IS_ERR(glue->rst))
 			return dev_err_probe(&pdev->dev, PTR_ERR(glue->rst),
 					     "Error getting reset\n");
@@ -813,6 +824,7 @@ static const struct of_device_id sunxi_musb_match[] = {
 	{ .compatible = "allwinner,sun6i-a31-musb", },
 	{ .compatible = "allwinner,sun8i-a33-musb", },
 	{ .compatible = "allwinner,sun8i-h3-musb", },
+	{ .compatible = "allwinner,sun60i-a733-musb", },
 	{}
 };
 MODULE_DEVICE_TABLE(of, sunxi_musb_match);

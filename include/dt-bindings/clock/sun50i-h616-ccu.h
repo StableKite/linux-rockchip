@@ -7,6 +7,7 @@
 #define _DT_BINDINGS_CLK_SUN50I_H616_H_
 
 #define CLK_PLL_PERIPH0		4
+#define CLK_PLL_VIDEO1		11
 
 #define CLK_CPUX		21
 

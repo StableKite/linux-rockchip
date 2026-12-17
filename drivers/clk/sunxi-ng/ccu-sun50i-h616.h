@@ -22,7 +22,6 @@
 #define CLK_PLL_GPU		8
 #define CLK_PLL_VIDEO0		9
 #define CLK_PLL_VIDEO0_4X	10
-#define CLK_PLL_VIDEO1		11
 #define CLK_PLL_VIDEO1_4X	12
 #define CLK_PLL_VIDEO2		13
 #define CLK_PLL_VIDEO2_4X	14

@@ -96,6 +96,9 @@
 
 /**
  * struct lm3692x_led
+ * @boost_ctrl: Boost converter control register value
+ * @brightness_ctrl: Brightness control register value
+ * @enabled: Whether the LED controller is enabled
  * @lock: Lock for reading/writing the device
  * @client: Pointer to the I2C client
  * @led_dev: LED class device pointer

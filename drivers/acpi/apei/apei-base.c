@@ -29,6 +29,7 @@
 #include <linux/interrupt.h>
 #include <linux/debugfs.h>
 #include <asm/unaligned.h>
+#include <acpi/apei.h>
 
 #include "apei-internal.h"
 

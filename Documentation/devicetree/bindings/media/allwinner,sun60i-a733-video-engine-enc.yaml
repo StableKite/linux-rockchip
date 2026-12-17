@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/media/allwinner,sun60i-a733-video-engine-enc.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Allwinner A733 video encoder
+
+maintainers:
+  - Chen-Yu Tsai <wens@kernel.org>
+  - Maxime Ripard <mripard@kernel.org>
+
+description: |
+  The A733 encoder accepts raw video frames and produces H.264 or HEVC
+  bitstreams. It has its own register space, reset, interrupt, clock
+  gates and power domain. Its single DMA master is on the first IOMMU.
+
+properties:
+  compatible:
+    const: allwinner,sun60i-a733-video-engine-enc
+
+  reg:
+    maxItems: 1
+
+  interrupts:
+    maxItems: 1
+
+  clocks:
+    items:
+      - description: AHB master gate
+      - description: MBUS master gate
+      - description: MBUS clock
+      - description: Bus clock
+      - description: Module clock
+
+  clock-names:
+    items:
+      - const: ahb-master
+      - const: mbus-master
+      - const: ram
+      - const: ahb
+      - const: mod
+
+  resets:
+    maxItems: 1
+
+  power-domains:
+    maxItems: 1
+
+  iommus:
+    maxItems: 1
+
+required:
+  - compatible
+  - reg
+  - interrupts
+  - clocks
+  - clock-names
+  - resets
+  - power-domains
+  - iommus
+
+additionalProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/clock/allwinner,sun60i-a733-ccu.h>
+    #include <dt-bindings/interrupt-controller/arm-gic.h>
+    #include <dt-bindings/interrupt-controller/irq.h>
+    #include <dt-bindings/power/allwinner,sun60i-a733-pck-600.h>
+    #include <dt-bindings/reset/allwinner,sun60i-a733-ccu.h>
+
+    video-codec@1c10000 {
+        compatible = "allwinner,sun60i-a733-video-engine-enc";
+        reg = <0x01c10000 0x1000>;
+        interrupts = <GIC_SPI 48 IRQ_TYPE_LEVEL_HIGH 0>;
+        clocks = <&ccu CLK_AHB_VE_ENC>, <&ccu CLK_MBUS_VE_ENC0_GATE>,
+                 <&ccu CLK_MBUS_VE_ENC0>, <&ccu CLK_BUS_VE_ENC0>,
+                 <&ccu CLK_VE_ENC0>;
+        clock-names = "ahb-master", "mbus-master", "ram", "ahb", "mod";
+        resets = <&ccu RST_BUS_VE_ENC0>;
+        power-domains = <&pck600 PD_VE_ENC>;
+        iommus = <&iommu0 3>;
+    };

@@ -29,6 +29,7 @@
 #include "sun4i_framebuffer.h"
 #include "sun4i_tcon.h"
 #include "sun8i_tcon_top.h"
+#include "sunxi_engine.h"
 
 static int drm_sun4i_gem_dumb_create(struct drm_file *file_priv,
 				     struct drm_device *drm,
@@ -132,11 +133,16 @@ free_drm:
 static void sun4i_drv_unbind(struct device *dev)
 {
 	struct drm_device *drm = dev_get_drvdata(dev);
+	struct sun4i_drv *drv = drm->dev_private;
+	struct sunxi_engine *engine;
 
 	dev_set_drvdata(dev, NULL);
 	drm_dev_unregister(drm);
 	drm_kms_helper_poll_fini(drm);
 	drm_atomic_helper_shutdown(drm);
+	list_for_each_entry(engine, &drv->engine_list, list)
+		if (engine->ops->stop)
+			engine->ops->stop(engine);
 	drm_mode_config_cleanup(drm);
 
 	component_unbind_all(dev, NULL);
@@ -371,11 +377,15 @@ static int sun4i_drv_probe(struct platform_device *pdev)
 
 	INIT_KFIFO(list.fifo);
 
-	/*
-	 * DE2 and DE3 cores actually supports 40-bit addresses, but
-	 * driver does not.
-	 */
-	dma_set_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(32));
+	/* DE3.5 programs the extra address bits for scanout and RCQ. */
+	if (of_device_is_compatible(np, "allwinner,sun60i-a733-display-engine")) {
+		ret = dma_set_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(40));
+		if (ret)
+			return dev_err_probe(&pdev->dev, ret, "A733 display requires 40-bit DMA\n");
+	} else {
+		/* Preserve the address layout used by the legacy layer drivers. */
+		dma_set_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(32));
+	}
 	dma_set_max_seg_size(&pdev->dev, UINT_MAX);
 
 	for (i = 0;; i++) {
@@ -432,6 +442,8 @@ static const struct of_device_id sun4i_drv_of_table[] = {
 	{ .compatible = "allwinner,sun20i-d1-display-engine" },
 	{ .compatible = "allwinner,sun50i-a64-display-engine" },
 	{ .compatible = "allwinner,sun50i-h6-display-engine" },
+	{ .compatible = "allwinner,sun50i-h616-display-engine" },
+	{ .compatible = "allwinner,sun60i-a733-display-engine" },
 	{ }
 };
 MODULE_DEVICE_TABLE(of, sun4i_drv_of_table);

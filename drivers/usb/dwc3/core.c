@@ -168,15 +168,17 @@ static void __dwc3_set_mode(struct work_struct *work)
 	pm_runtime_get_sync(dwc->dev);
 
 #if defined(CONFIG_ARCH_ROCKCHIP) && defined(CONFIG_NO_GKI)
-	if (dwc->desired_role_sw_mode == USB_DR_MODE_PERIPHERAL &&
-	    dwc->desired_role_sw_mode != dwc->current_role_sw_mode)
-		pm_runtime_get(dwc->dev);
-	else if ((dwc->desired_role_sw_mode == USB_DR_MODE_UNKNOWN ||
-		  dwc->desired_role_sw_mode == USB_DR_MODE_HOST) &&
-		  dwc->current_role_sw_mode == USB_DR_MODE_PERIPHERAL)
-		pm_runtime_put(dwc->dev);
+	if (dwc->rockchip_role_switch_quirk) {
+		if (dwc->desired_role_sw_mode == USB_DR_MODE_PERIPHERAL &&
+		    dwc->desired_role_sw_mode != dwc->current_role_sw_mode)
+			pm_runtime_get(dwc->dev);
+		else if ((dwc->desired_role_sw_mode == USB_DR_MODE_UNKNOWN ||
+			  dwc->desired_role_sw_mode == USB_DR_MODE_HOST) &&
+			 dwc->current_role_sw_mode == USB_DR_MODE_PERIPHERAL)
+			pm_runtime_put(dwc->dev);
 
-	dwc->current_role_sw_mode = dwc->desired_role_sw_mode;
+		dwc->current_role_sw_mode = dwc->desired_role_sw_mode;
+	}
 #endif
 
 	if (dwc->current_dr_role == DWC3_GCTL_PRTCAP_OTG)
@@ -862,6 +864,13 @@ static int dwc3_clk_enable(struct dwc3 *dwc)
 {
 	int ret;
 
+	if (dwc->num_bulk_clks) {
+		ret = clk_bulk_prepare_enable(dwc->num_bulk_clks, dwc->bulk_clks);
+		if (ret)
+			return ret;
+		goto enable_susphy;
+	}
+
 	ret = clk_prepare_enable(dwc->bus_clk);
 	if (ret)
 		return ret;
@@ -882,6 +891,7 @@ static int dwc3_clk_enable(struct dwc3 *dwc)
 	if (ret)
 		goto disable_utmi_clk;
 
+enable_susphy:
 	/*
 	 * Above DWC_usb3.0 1.94a, it is recommended to set
 	 * DWC3_GUSB3PIPECTL_SUSPHY and DWC3_GUSB2PHYCFG_SUSPHY to '0' during
@@ -916,6 +926,11 @@ disable_bus_clk:
 
 static void dwc3_clk_disable(struct dwc3 *dwc)
 {
+	if (dwc->num_bulk_clks) {
+		clk_bulk_disable_unprepare(dwc->num_bulk_clks, dwc->bulk_clks);
+		return;
+	}
+
 	clk_disable_unprepare(dwc->pipe_clk);
 	clk_disable_unprepare(dwc->utmi_clk);
 	clk_disable_unprepare(dwc->susp_clk);
@@ -1436,6 +1451,12 @@ static int dwc3_core_init(struct dwc3 *dwc)
 
 	dwc3_config_threshold(dwc);
 
+	if (dwc->a733_superspeed) {
+		reg = dwc3_readl(dwc->regs, DWC3_LLUCTL0);
+		reg |= DWC3_LLUCTL_INV_SYNC_HDR;
+		dwc3_writel(dwc->regs, DWC3_LLUCTL0, reg);
+	}
+
 	return 0;
 
 err4:
@@ -1577,6 +1598,22 @@ static void dwc3_core_exit_mode(struct dwc3 *dwc)
 	dwc3_set_prtcap(dwc, DWC3_GCTL_PRTCAP_DEVICE, true);
 }
 
+#if defined(CONFIG_ARCH_ROCKCHIP) && defined(CONFIG_NO_GKI)
+static bool dwc3_has_rockchip_role_switch_quirk(struct device *dev)
+{
+	static const char * const compatibles[] = {
+		"rockchip,rk3328-dwc3",
+		"rockchip,rk3399-dwc3",
+		"rockchip,rk3576-dwc3",
+		NULL
+	};
+
+	return of_device_compatible_match(dev->of_node, compatibles) ||
+	       (dev->parent &&
+		of_device_compatible_match(dev->parent->of_node, compatibles));
+}
+#endif
+
 static void dwc3_get_properties(struct dwc3 *dwc)
 {
 	struct device		*dev = dwc->dev;
@@ -1592,6 +1629,10 @@ static void dwc3_get_properties(struct dwc3 *dwc)
 	u8			tx_thr_num_pkt_prd = 0;
 	u8			tx_max_burst_prd = 0;
 	u8			tx_fifo_resize_max_num;
+
+#if defined(CONFIG_ARCH_ROCKCHIP) && defined(CONFIG_NO_GKI)
+	dwc->rockchip_role_switch_quirk = dwc3_has_rockchip_role_switch_quirk(dev);
+#endif
 
 	/* default to highest possible threshold */
 	lpm_nyet_threshold = 0xf;
@@ -1613,6 +1654,9 @@ static void dwc3_get_properties(struct dwc3 *dwc)
 	tx_fifo_resize_max_num = 6;
 
 	dwc->maximum_speed = usb_get_maximum_speed(dev);
+	dwc->a733_superspeed =
+		of_device_is_compatible(dev->of_node, "allwinner,sun60i-a733-dwc3") &&
+		device_property_match_string(dev, "phy-names", "usb3-phy") >= 0;
 	dwc->max_ssp_rate = usb_get_maximum_ssp_rate(dev);
 	dwc->dr_mode = usb_get_dr_mode(dev);
 	dwc->hsphy_mode = of_usb_get_phy_mode(dev->of_node);
@@ -1902,9 +1946,21 @@ static struct extcon_dev *dwc3_get_extcon(struct dwc3 *dwc)
 static int dwc3_get_clocks(struct dwc3 *dwc)
 {
 	struct device *dev = dwc->dev;
+	int ret;
 
 	if (!dev->of_node)
 		return 0;
+
+	if (of_device_is_compatible(dev->of_node, "allwinner,sun60i-a733-dwc3")) {
+		ret = devm_clk_bulk_get_all(dev, &dwc->bulk_clks);
+		if (ret < 0)
+			return dev_err_probe(dev, ret, "could not get A733 clocks\n");
+		if (!ret)
+			return dev_err_probe(dev, -EINVAL, "missing A733 clocks\n");
+
+		dwc->num_bulk_clks = ret;
+		return 0;
+	}
 
 	/*
 	 * Clocks are optional, but new DT platforms should support all clocks
@@ -2060,6 +2116,14 @@ static int dwc3_probe(struct platform_device *pdev)
 		goto disable_clks;
 	}
 
+	if (dwc->a733_superspeed &&
+	    (!DWC3_IP_IS(DWC31) ||
+	     dwc->regs_size < DWC3_LLUCTL0 - DWC3_GLOBALS_REGS_START + sizeof(u32))) {
+		dev_err(dev, "A733 SuperSpeed requires a DWC_usb31 register window\n");
+		ret = -EINVAL;
+		goto disable_clks;
+	}
+
 	platform_set_drvdata(pdev, dwc);
 	dwc3_cache_hwparams(dwc);
 
@@ -2097,6 +2161,11 @@ static int dwc3_probe(struct platform_device *pdev)
 	ret = dwc3_get_dr_mode(dwc);
 	if (ret)
 		goto err3;
+	if (dwc->a733_superspeed && dwc->dr_mode != USB_DR_MODE_HOST) {
+		dev_err(dev, "A733 SuperSpeed clock handover requires host mode\n");
+		ret = -EINVAL;
+		goto err3;
+	}
 
 	ret = dwc3_alloc_scratch_buffers(dwc);
 	if (ret)
@@ -2268,7 +2337,9 @@ static int dwc3_suspend_common(struct dwc3 *dwc, pm_message_t msg)
 		dwc3_core_exit(dwc);
 		break;
 	case DWC3_GCTL_PRTCAP_HOST:
-		if (!PMSG_IS_AUTO(msg) && !device_may_wakeup(dwc->dev)) {
+		/* The A733 PHY clock handover belongs to the active xHCI instance. */
+		if (!dwc->a733_superspeed &&
+		    !PMSG_IS_AUTO(msg) && !device_may_wakeup(dwc->dev)) {
 			dwc3_core_exit(dwc);
 			break;
 		}
@@ -2327,7 +2398,8 @@ static int dwc3_resume_common(struct dwc3 *dwc, pm_message_t msg)
 		dwc3_gadget_resume(dwc);
 		break;
 	case DWC3_GCTL_PRTCAP_HOST:
-		if (!PMSG_IS_AUTO(msg) && !device_may_wakeup(dwc->dev)) {
+		if (!dwc->a733_superspeed &&
+		    !PMSG_IS_AUTO(msg) && !device_may_wakeup(dwc->dev)) {
 			ret = dwc3_core_init_for_resume(dwc);
 			if (ret)
 				return ret;

@@ -7,8 +7,10 @@ config VIDEO_SUNXI_CEDRUS
 	depends on OF
 	select MEDIA_CONTROLLER
 	select MEDIA_CONTROLLER_REQUEST_API
+	select MEDIA_CONTROLLER_REQUEST_LIFETIME
 	select SUNXI_SRAM
 	select VIDEOBUF2_DMA_CONTIG
+	select VIDEOBUF2_VMALLOC
 	select V4L2_MEM2MEM_DEV
 	help
 	  Support for the VPU found in Allwinner SoCs, also known as the Cedar
@@ -16,3 +18,16 @@ config VIDEO_SUNXI_CEDRUS
 
 	  To compile this driver as a module, choose M here: the module
 	  will be called sunxi-cedrus.
+
+config VIDEO_SUNXI_CEDRUS_A733_ENC
+	tristate "Allwinner A733 video encoder"
+	depends on VIDEO_DEV && OF && HAS_DMA && RESET_CONTROLLER
+	depends on PM_GENERIC_DOMAINS_OF && SUN60I_IOMMU
+	select VIDEOBUF2_VMALLOC
+	select V4L2_MEM2MEM_DEV
+	help
+	  Support NV12 to H.264 or HEVC encoding through the A733 video engine.
+	  A strict DMA IOMMU domain is required.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called cedrus-a733-encoder.

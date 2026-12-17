@@ -19,3 +19,21 @@ config SUNXI_SRAM
 	  Say y here to enable the SRAM controller support. This
 	  device is responsible on mapping the SRAM in the sunXi SoCs
 	  whether to the CPU/DMA, or to the devices.
+
+config SUN50I_H6_PRCM_PPU
+	bool "Allwinner H6/H616 PRCM power-domain driver"
+	depends on ARCH_SUNXI || COMPILE_TEST
+	depends on PM && OF
+	select PM_GENERIC_DOMAINS
+	help
+	  Enable the power-domain provider for the Allwinner H6 and H616 PRCM.
+	  This is required to power the Mali GPU on H616 and H618.
+
+config SUN55I_PCK600
+	bool "Allwinner A523 and A733 PCK-600 power domain driver"
+	depends on (ARCH_SUNXI || COMPILE_TEST) && PM
+	default ARCH_SUNXI
+	select PM_GENERIC_DOMAINS
+	help
+	  Enable the power domains controlling the display, video and other
+	  peripheral blocks on Allwinner A523 and A733 SoCs.

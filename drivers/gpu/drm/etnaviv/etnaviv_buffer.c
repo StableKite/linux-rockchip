@@ -159,6 +159,36 @@ static u32 etnaviv_buffer_reserve(struct etnaviv_gpu *gpu,
 	       buffer->user_size;
 }
 
+#define VIP9000_NN_CORES 8
+#define VIP9000_SRAM_REMAP 0x3938
+#define VIP9000_MMU_FLUSH 0xffffff7f
+#define VIP9000_NN_STALL_TOKEN 0x30000701
+
+static void etnaviv_buffer_vip_stall(struct etnaviv_cmdbuf *buffer)
+{
+	CMD_LOAD_STATE(buffer, VIVS_GL_SEMAPHORE_TOKEN, VIP9000_NN_STALL_TOKEN);
+	OUT(buffer, VIV_FE_STALL_HEADER_OP_STALL);
+	OUT(buffer, VIP9000_NN_STALL_TOKEN);
+}
+
+static void etnaviv_buffer_vip_init(struct etnaviv_cmdbuf *buffer)
+{
+	unsigned int i;
+
+	/* Match the VIPLite initial command for the eight A733 NN cores. */
+	CMD_LOAD_STATE(buffer, 0x0a28, 0x00000011);
+	CMD_LOAD_STATE(buffer, 0x384c, 0x00000002);
+	CMD_LOAD_STATE(buffer, 0x3848, 0x18010000);
+	for (i = 0; i < VIP9000_NN_CORES; i++)
+		CMD_LOAD_STATE(buffer, 0x3954, 0x03010000 | i);
+	CMD_LOAD_STATE(buffer, 0x3884, 0x00020000);
+	CMD_SEM(buffer, SYNC_RECIPIENT_FE, SYNC_RECIPIENT_PE);
+	CMD_STALL(buffer, SYNC_RECIPIENT_FE, SYNC_RECIPIENT_PE);
+	CMD_LOAD_STATE(buffer, 0x08b0, 0x0000001f);
+	CMD_LOAD_STATE(buffer, VIP9000_SRAM_REMAP, ETNAVIV_VIP_SRAM_VA);
+	etnaviv_buffer_vip_stall(buffer);
+}
+
 u16 etnaviv_buffer_init(struct etnaviv_gpu *gpu)
 {
 	struct etnaviv_cmdbuf *buffer = &gpu->buffer;
@@ -167,6 +197,9 @@ u16 etnaviv_buffer_init(struct etnaviv_gpu *gpu)
 
 	/* initialize buffer */
 	buffer->user_size = 0;
+
+	if (etnaviv_gpu_is_a733_vip9000(gpu))
+		etnaviv_buffer_vip_init(buffer);
 
 	CMD_WAIT(buffer);
 	CMD_LINK(buffer, 2,
@@ -238,6 +271,13 @@ void etnaviv_buffer_end(struct etnaviv_gpu *gpu)
 			  chipMinorFeatures5_BLT_ENGINE);
 
 	lockdep_assert_held(&gpu->lock);
+
+	if (etnaviv_gpu_is_a733_vip9000(gpu)) {
+		/* The NPU submits an NN stall before every completion event. */
+		etnaviv_buffer_replace_wait(buffer, waitlink_offset,
+					    VIV_FE_END_HEADER_OP_END, 0);
+		return;
+	}
 
 	if (gpu->exec_state == ETNA_PIPE_2D)
 		flush = VIVS_GL_FLUSH_CACHE_PE2D;
@@ -335,6 +375,40 @@ void etnaviv_sync_point_queue(struct etnaviv_gpu *gpu, unsigned int event)
 				    target);
 }
 
+static void etnaviv_buffer_queue_vip(struct etnaviv_gpu *gpu,
+				     unsigned int event, struct etnaviv_cmdbuf *cmdbuf)
+{
+	struct etnaviv_iommu_context *context = gpu->mmu_context;
+	struct etnaviv_cmdbuf *buffer = &gpu->buffer;
+	unsigned int waitlink_offset = buffer->user_size - 16;
+	unsigned int flush_seq = READ_ONCE(context->flush_seq);
+	unsigned int link_words = cmdbuf->size / 8;
+	u32 link = etnaviv_cmdbuf_get_va(cmdbuf, &context->cmdbuf_mapping);
+	const unsigned int return_words = 5;
+	const unsigned int flush_words = gpu->flush_seq != flush_seq ? 4 : 0;
+	u32 target = etnaviv_buffer_reserve(gpu, buffer, flush_words + return_words);
+	u32 return_target = target + flush_words * sizeof(u64);
+
+	if (flush_words) {
+		CMD_LOAD_STATE(buffer, VIVS_MMUv2_CONFIGURATION, VIP9000_MMU_FLUSH);
+		etnaviv_buffer_vip_stall(buffer);
+		CMD_LINK(buffer, link_words, link);
+		link = target;
+		link_words = flush_words;
+		gpu->flush_seq = flush_seq;
+	}
+
+	CMD_LINK(cmdbuf, return_words, return_target);
+	etnaviv_buffer_vip_stall(buffer);
+	CMD_LOAD_STATE(buffer, VIVS_GL_EVENT, VIVS_GL_EVENT_EVENT_ID(event) |
+		       VIVS_GL_EVENT_FROM_PE);
+	CMD_WAIT(buffer);
+	CMD_LINK(buffer, 2, return_target + (return_words - 2) * sizeof(u64));
+	etnaviv_buffer_replace_wait(buffer, waitlink_offset,
+				    VIV_FE_LINK_HEADER_OP_LINK |
+				    VIV_FE_LINK_HEADER_PREFETCH(link_words), link);
+}
+
 /* Append a command buffer to the ring buffer. */
 void etnaviv_buffer_queue(struct etnaviv_gpu *gpu, u32 exec_state,
 	struct etnaviv_iommu_context *mmu_context, unsigned int event,
@@ -352,6 +426,13 @@ void etnaviv_buffer_queue(struct etnaviv_gpu *gpu, u32 exec_state,
 			  chipMinorFeatures5_BLT_ENGINE);
 
 	lockdep_assert_held(&gpu->lock);
+
+	if (etnaviv_gpu_is_a733_vip9000(gpu)) {
+		if (WARN_ON(gpu->mmu_context != mmu_context))
+			return;
+		etnaviv_buffer_queue_vip(gpu, event, cmdbuf);
+		return;
+	}
 
 	if (drm_debug_enabled(DRM_UT_DRIVER))
 		etnaviv_buffer_dump(gpu, buffer, 0, 0x50);

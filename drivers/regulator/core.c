@@ -471,13 +471,16 @@ err_node_put:
 /**
  * of_get_regulator - get a regulator device node based on supply name
  * @dev: Device pointer for the consumer (of regulator) device
+ * @consumer: OF node holding the supply reference
  * @supply: regulator supply name
  *
  * Extract the regulator device node corresponding to the supply name.
  * returns the device node corresponding to the regulator if found, else
  * returns NULL.
  */
-static struct device_node *of_get_regulator(struct device *dev, const char *supply)
+static struct device_node *of_get_regulator(struct device *dev,
+					    struct device_node *consumer,
+					    const char *supply)
 {
 	struct device_node *regnode = NULL;
 	char prop_name[64]; /* 64 is max size of property name */
@@ -485,15 +488,15 @@ static struct device_node *of_get_regulator(struct device *dev, const char *supp
 	dev_dbg(dev, "Looking up %s-supply from device tree\n", supply);
 
 	snprintf(prop_name, 64, "%s-supply", supply);
-	regnode = of_parse_phandle(dev->of_node, prop_name, 0);
+	regnode = of_parse_phandle(consumer, prop_name, 0);
 
 	if (!regnode) {
-		regnode = of_get_child_regulator(dev->of_node, prop_name);
+		regnode = of_get_child_regulator(consumer, prop_name);
 		if (regnode)
 			return regnode;
 
 		dev_dbg(dev, "Looking up %s property in node %pOF failed\n",
-				prop_name, dev->of_node);
+				prop_name, consumer);
 		return NULL;
 	}
 	return regnode;
@@ -2043,7 +2046,7 @@ static struct regulator_dev *regulator_dev_lookup(struct device *dev,
 
 	/* first do a dt based lookup */
 	if (dev && dev->of_node) {
-		node = of_get_regulator(dev, supply);
+		node = of_get_regulator(dev, dev->of_node, supply);
 		if (node) {
 			r = of_find_regulator_by_node(node);
 			of_node_put(node);
@@ -2203,8 +2206,10 @@ out:
 }
 
 /* Internal regulator request function */
-struct regulator *_regulator_get(struct device *dev, const char *id,
-				 enum regulator_get_type get_type)
+static struct regulator *regulator_get_from_node(struct device *dev,
+						 struct device_node *consumer,
+						 const char *id,
+						 enum regulator_get_type get_type)
 {
 	struct regulator_dev *rdev;
 	struct regulator *regulator;
@@ -2221,7 +2226,19 @@ struct regulator *_regulator_get(struct device *dev, const char *id,
 		return ERR_PTR(-EINVAL);
 	}
 
-	rdev = regulator_dev_lookup(dev, id);
+	if (consumer) {
+		struct device_node *node;
+
+		node = of_get_regulator(dev, consumer, id);
+		if (!node)
+			return ERR_PTR(-ENODEV);
+		rdev = of_find_regulator_by_node(node);
+		of_node_put(node);
+		if (!rdev)
+			return ERR_PTR(-EPROBE_DEFER);
+	} else {
+		rdev = regulator_dev_lookup(dev, id);
+	}
 	if (IS_ERR(rdev)) {
 		ret = PTR_ERR(rdev);
 
@@ -2326,6 +2343,21 @@ struct regulator *_regulator_get(struct device *dev, const char *id,
 		regulator->device_link = true;
 
 	return regulator;
+}
+
+struct regulator *_regulator_get(struct device *dev, const char *id,
+				 enum regulator_get_type get_type)
+{
+	return regulator_get_from_node(dev, NULL, id, get_type);
+}
+
+struct regulator *_of_regulator_get(struct device *dev, struct device_node *consumer,
+				    const char *id)
+{
+	if (!consumer)
+		return ERR_PTR(-EINVAL);
+
+	return regulator_get_from_node(dev, consumer, id, NORMAL_GET);
 }
 
 /**

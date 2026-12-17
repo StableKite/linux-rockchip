@@ -1,6 +1,8 @@
 #ifndef __AIC_BSP_EXPORT_H
 #define __AIC_BSP_EXPORT_H
 
+#include "../aic_sdio_transport.h"
+
 enum aicbsp_subsys {
 	AIC_BLUETOOTH,
 	AIC_WIFI,
@@ -51,7 +53,6 @@ extern rf_misc_ram_lite_t dpd_res;
 
 int aicbsp_set_subsys(int, int);
 int aicbsp_get_feature(struct aicbsp_feature_t *feature, char *fw_path);
-bool aicbsp_get_load_fw_in_fdrv(void);
 struct sk_buff *aicbsp_resv_mem_alloc_skb(unsigned int length, uint32_t id);
 void aicbsp_resv_mem_kfree_skb(struct sk_buff *skb, uint32_t id);
 

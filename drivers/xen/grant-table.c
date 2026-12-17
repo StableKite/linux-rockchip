@@ -1044,6 +1044,7 @@ EXPORT_SYMBOL_GPL(gnttab_pages_clear_private);
 
 /**
  * gnttab_free_pages - free pages allocated by gnttab_alloc_pages()
+ * @nr_pages: Number of pages to release
  * @nr_pages; number of pages to free
  * @pages: the pages
  */

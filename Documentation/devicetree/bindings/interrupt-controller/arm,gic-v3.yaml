@@ -111,6 +111,12 @@ properties:
       Only present if the Message Based Interrupt functionnality is
       being exposed by the HW, and the mbi-ranges property present.
 
+  dma-noncoherent:
+    description:
+      The redistributors are connected to a non-coherent interconnect,
+      despite exposing programmable cacheability and shareability attributes.
+    type: boolean
+
   mbi-ranges:
     description:
       A list of pairs <intid span>, where "intid" is the first SPI of a range
@@ -197,6 +203,12 @@ patternProperties:
         description:
           Specifies the base physical address and size of the ITS registers.
         maxItems: 1
+
+      dma-noncoherent:
+        description:
+          The ITS is connected to a non-coherent interconnect, despite
+          exposing programmable cacheability and shareability attributes.
+        type: boolean
 
       socionext,synquacer-pre-its:
         description:

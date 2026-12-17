@@ -42,6 +42,13 @@ struct media_entity_notify {
 
 /**
  * struct media_device_ops - Media device operations
+ * @owner: Driver module retained by requests when lifetime callbacks are set.
+ * @get: Retain the media device through a devnode ioctl or a request.
+ *	 Paired with @put. Must not re-enter media devnode registration.
+ * @put: Release a retained media device. Request completion may call this
+ *	 from interrupt context.
+ * @req_check: Optional request admission check for allocation, queue and
+ *	       reinitialization. Called with req_queue_mutex held.
  * @link_notify: Link state change notification callback. This callback is
  *		 called with the graph_mutex held.
  * @req_alloc: Allocate a request. Set this if you need to allocate a struct
@@ -64,6 +71,12 @@ struct media_entity_notify {
  *	       or delete objects from the request before req_queue exits.
  */
 struct media_device_ops {
+#ifdef CONFIG_MEDIA_CONTROLLER_REQUEST_LIFETIME
+	struct module *owner;
+	void (*get)(struct media_device *mdev);
+	void (*put)(struct media_device *mdev);
+	int (*req_check)(struct media_device *mdev);
+#endif
 	int (*link_notify)(struct media_link *link, u32 flags,
 			   unsigned int notification);
 	struct media_request *(*req_alloc)(struct media_device *mdev);
