@@ -523,15 +523,17 @@ struct aicbt_info_t {
 };
 
 struct aicbt_patch_info_t {
-       uint32_t info_len;
-       uint32_t adid_addrinf;
-	uint32_t addr_adid;
-       uint32_t patch_addrinf;
-	uint32_t addr_patch;
-	uint32_t reset_addr;
-	uint32_t reset_val;
-	uint32_t adid_flag_addr;
-	uint32_t adid_flag;
+	uint32_t info_len;
+	struct_group(base,
+		uint32_t adid_addrinf;
+		uint32_t addr_adid;
+		uint32_t patch_addrinf;
+		uint32_t addr_patch;
+		uint32_t reset_addr;
+		uint32_t reset_val;
+		uint32_t adid_flag_addr;
+		uint32_t adid_flag;
+	);
 };
 
 struct aicbsp_firmware {

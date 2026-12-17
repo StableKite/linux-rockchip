@@ -1357,15 +1357,20 @@ err:
 		vfree(rawdata);
 	return NULL;
 }
-static int aicbt_patch_info_unpack(struct aicbt_patch_info_t *patch_info, struct aicbt_patch_table *head_t)
+static int aicbt_patch_info_unpack(struct aicbt_patch_info_t *patch_info,
+				   const struct aicbt_patch_table *head_t)
 {
-    if (AICBT_PT_INF == head_t->type) {
-        patch_info->info_len = head_t->len;
-        if(patch_info->info_len == 0)
-            return 0;
-        memcpy(&patch_info->adid_addrinf, head_t->data, patch_info->info_len * sizeof(uint32_t) * 2);
-    }
-    return 0;
+	const size_t pair_size = 2 * sizeof(uint32_t);
+
+	if (head_t->type != AICBT_PT_INF || !head_t->len)
+		return 0;
+	/* Additional pairs require support for the vendor's extension format. */
+	if (head_t->len > sizeof(patch_info->base) / pair_size)
+		return -EINVAL;
+
+	memcpy(&patch_info->base, head_t->data, head_t->len * pair_size);
+	patch_info->info_len = head_t->len;
+	return 0;
 }
 static int aicbt_patch_trap_data_load(struct aic_sdio_dev *sdiodev, struct aicbt_patch_table *head)
 {
@@ -1380,6 +1385,8 @@ static int aicbt_patch_trap_data_load(struct aic_sdio_dev *sdiodev, struct aicbt
         .adid_flag_addr    = 0,
         .adid_flag         = 0,
 	};
+	int ret;
+
     if(head == NULL){
         return -1;
     }
@@ -1395,7 +1402,9 @@ static int aicbt_patch_trap_data_load(struct aic_sdio_dev *sdiodev, struct aicbt
 			patch_info.addr_adid = RAM_8800DC_U02_ADID_ADDR;
 		}
 		patch_info.addr_patch = RAM_8800DC_FW_PATCH_ADDR;
-        aicbt_patch_info_unpack(&patch_info, head);
+		ret = aicbt_patch_info_unpack(&patch_info, head);
+		if (ret)
+			return ret;
         if(patch_info.reset_addr == 0) {
             patch_info.reset_addr        = FW_RESET_START_ADDR;
             patch_info.reset_val         = FW_RESET_START_VAL;
@@ -1414,7 +1423,9 @@ static int aicbt_patch_trap_data_load(struct aic_sdio_dev *sdiodev, struct aicbt
             patch_info.addr_adid = FW_RAM_ADID_BASE_ADDR_8800D80_U02;
 		    patch_info.addr_patch = FW_RAM_PATCH_BASE_ADDR_8800D80_U02;
         }
-        aicbt_patch_info_unpack(&patch_info, head);
+		ret = aicbt_patch_info_unpack(&patch_info, head);
+		if (ret)
+			return ret;
         if(patch_info.info_len == 0) {
             printk("%s, aicbt_patch_info_unpack fail\n", __func__);
             return -1;
@@ -1525,9 +1536,9 @@ static int aicbt_init(struct aic_sdio_dev *sdiodev)
         return -1;
     }
 
-    if (aicbt_patch_trap_data_load(sdiodev, head)) {
-		printk("aicbt_patch_trap_data_load fail\n");
-        ret = -1;
+	ret = aicbt_patch_trap_data_load(sdiodev, head);
+	if (ret) {
+		printk("aicbt_patch_trap_data_load fail: %d\n", ret);
 		goto err;
 	}
 
