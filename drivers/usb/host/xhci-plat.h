@@ -16,7 +16,9 @@ struct xhci_plat_priv {
 	const char *firmware_name;
 	unsigned long long quirks;
 	void (*plat_start)(struct usb_hcd *);
+#ifdef CONFIG_ARCH_SUNXI
 	int (*post_setup_reset)(struct usb_hcd *);
+#endif
 	int (*init_quirk)(struct usb_hcd *);
 	int (*suspend_quirk)(struct usb_hcd *);
 	int (*resume_quirk)(struct usb_hcd *);

@@ -5227,8 +5227,9 @@ static int dw_hdmi_parse_dt(struct dw_hdmi *hdmi)
 	return 0;
 }
 
-struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
-			      const struct dw_hdmi_plat_data *plat_data)
+static struct dw_hdmi *dw_hdmi_probe_with_flags(struct platform_device *pdev,
+					       const struct dw_hdmi_plat_data *plat_data,
+					       unsigned int flags)
 {
 	struct device *dev = &pdev->dev;
 	struct device_node *np = dev->of_node;
@@ -5238,6 +5239,7 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 	struct dw_hdmi_cec_data cec;
 	struct dw_hdmi *hdmi;
 	struct resource *iores = NULL;
+	bool i2s_audio_only = flags & DW_HDMI_BIND_I2S_AUDIO_ONLY;
 	int irq;
 	int ret;
 	u32 val = 1;
@@ -5387,7 +5389,7 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 		 prod_id1 & HDMI_PRODUCT_ID1_HDCP ? "with" : "without",
 		 hdmi->phy.name);
 
-	hdmi->force_logo = plat_data->force_logo;
+	hdmi->force_logo = flags & DW_HDMI_BIND_FORCE_LOGO;
 
 	if (hdmi->plat_data->get_force_timing &&
 	    hdmi->plat_data->get_force_timing(hdmi->plat_data->phy_data))
@@ -5553,7 +5555,7 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 
 	hdmi->cts_manual = of_property_read_bool(np, "rockchip,cts-manual");
 
-	if (!plat_data->i2s_audio_only && iores && config3 & HDMI_CONFIG3_AHBAUDDMA) {
+	if (!i2s_audio_only && iores && config3 & HDMI_CONFIG3_AHBAUDDMA) {
 		struct dw_hdmi_audio_data audio;
 
 		audio.phys = iores->start;
@@ -5585,7 +5587,7 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 		pdevinfo.size_data = sizeof(audio);
 		pdevinfo.dma_mask = DMA_BIT_MASK(32);
 		hdmi->audio = platform_device_register_full(&pdevinfo);
-	} else if (!plat_data->i2s_audio_only && iores && config3 & HDMI_CONFIG3_GPAUD) {
+	} else if (!i2s_audio_only && iores && config3 & HDMI_CONFIG3_GPAUD) {
 		struct dw_hdmi_audio_data audio;
 
 		audio.phys = iores->start;
@@ -5603,7 +5605,7 @@ struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 		pdevinfo.size_data = sizeof(audio);
 		pdevinfo.dma_mask = DMA_BIT_MASK(32);
 		hdmi->audio = platform_device_register_full(&pdevinfo);
-	} else if (plat_data->i2s_audio_only) {
+	} else if (i2s_audio_only) {
 		dev_warn(dev, "HDMI transmitter does not advertise an I2S audio interface\n");
 	}
 
@@ -5652,6 +5654,12 @@ err_res:
 
 	return ERR_PTR(ret);
 }
+
+struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
+			      const struct dw_hdmi_plat_data *plat_data)
+{
+	return dw_hdmi_probe_with_flags(pdev, plat_data, 0);
+}
 EXPORT_SYMBOL_GPL(dw_hdmi_probe);
 
 void dw_hdmi_remove(struct dw_hdmi *hdmi)
@@ -5688,14 +5696,15 @@ EXPORT_SYMBOL_GPL(dw_hdmi_remove);
 /* -----------------------------------------------------------------------------
  * Bind/unbind API, used from platforms based on the component framework.
  */
-struct dw_hdmi *dw_hdmi_bind(struct platform_device *pdev,
-			     struct drm_encoder *encoder,
-			     struct dw_hdmi_plat_data *plat_data)
+struct dw_hdmi *dw_hdmi_bind_with_flags(struct platform_device *pdev,
+				      struct drm_encoder *encoder,
+				      struct dw_hdmi_plat_data *plat_data,
+				      unsigned int flags)
 {
 	struct dw_hdmi *hdmi;
 	int ret;
 
-	hdmi = dw_hdmi_probe(pdev, plat_data);
+	hdmi = dw_hdmi_probe_with_flags(pdev, plat_data, flags);
 	if (IS_ERR(hdmi))
 		return hdmi;
 
@@ -5709,6 +5718,14 @@ struct dw_hdmi *dw_hdmi_bind(struct platform_device *pdev,
 		plat_data->connector = &hdmi->connector;
 
 	return hdmi;
+}
+EXPORT_SYMBOL_GPL(dw_hdmi_bind_with_flags);
+
+struct dw_hdmi *dw_hdmi_bind(struct platform_device *pdev,
+			     struct drm_encoder *encoder,
+			     struct dw_hdmi_plat_data *plat_data)
+{
+	return dw_hdmi_bind_with_flags(pdev, encoder, plat_data, 0);
 }
 EXPORT_SYMBOL_GPL(dw_hdmi_bind);
 

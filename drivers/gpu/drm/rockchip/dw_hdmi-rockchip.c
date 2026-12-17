@@ -2298,6 +2298,7 @@ static int dw_hdmi_rockchip_bind(struct device *dev, struct device *master,
 	struct drm_encoder *encoder;
 	struct rockchip_hdmi *hdmi;
 	struct dw_hdmi_plat_data *plat_data;
+	bool force_logo;
 	int ret;
 
 	if (!pdev->dev.of_node)
@@ -2308,7 +2309,7 @@ static int dw_hdmi_rockchip_bind(struct device *dev, struct device *master,
 		return -ENOMEM;
 
 	plat_data = hdmi->plat_data;
-	ret = dw_hdmi_rockchip_get_force_logo(dev, &plat_data->force_logo);
+	ret = dw_hdmi_rockchip_get_force_logo(dev, &force_logo);
 	if (ret)
 		return ret;
 
@@ -2449,7 +2450,8 @@ static int dw_hdmi_rockchip_bind(struct device *dev, struct device *master,
 		}
 	}
 
-	hdmi->hdmi = dw_hdmi_bind(pdev, &hdmi->encoder, plat_data);
+	hdmi->hdmi = dw_hdmi_bind_with_flags(pdev, &hdmi->encoder, plat_data,
+					      force_logo ? DW_HDMI_BIND_FORCE_LOGO : 0);
 
 	/*
 	 * If dw_hdmi_bind() fails we'll never call dw_hdmi_unbind(),

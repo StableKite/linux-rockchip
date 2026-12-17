@@ -257,7 +257,6 @@ struct dw_hdmi_plat_data {
 	const char *phy_name;
 	void *phy_data;
 	unsigned int phy_force_vendor;
-	bool i2s_audio_only;
 	const struct dw_hdmi_audio_tmds_n *tmds_n_table;
 
 	/* split mode */
@@ -308,8 +307,6 @@ struct dw_hdmi_plat_data {
 	int (*get_colorimetry)(void *data, const struct edid *edid, int ext_block_num);
 	void (*set_ddc_io)(void *data, bool enable);
 	void (*set_hdcp14_mem)(void *data, bool enable);
-	/* Preserve an active bootloader image when requested by the platform. */
-	bool force_logo;
 	struct drm_display_mode *(*get_force_timing)(void *data);
 	u32 (*get_refclk_rate)(void *data);
 	void (*force_frl_rate)(void *data, u8 rate);
@@ -342,6 +339,15 @@ struct dw_hdmi_cec_wake_ops {
 struct dw_hdmi *dw_hdmi_probe(struct platform_device *pdev,
 			      const struct dw_hdmi_plat_data *plat_data);
 void dw_hdmi_remove(struct dw_hdmi *hdmi);
+enum dw_hdmi_bind_flags {
+	DW_HDMI_BIND_FORCE_LOGO = 1U << 0,
+	DW_HDMI_BIND_I2S_AUDIO_ONLY = 1U << 1,
+};
+
+struct dw_hdmi *dw_hdmi_bind_with_flags(struct platform_device *pdev,
+				      struct drm_encoder *encoder,
+				      struct dw_hdmi_plat_data *plat_data,
+				      unsigned int flags);
 void dw_hdmi_unbind(struct dw_hdmi *hdmi);
 struct dw_hdmi *dw_hdmi_bind(struct platform_device *pdev,
 			     struct drm_encoder *encoder,

@@ -587,6 +587,7 @@ static void xhci_disable_port(struct usb_hcd *hcd, struct xhci_hcd *xhci,
 		 hcd->self.busnum, wIndex + 1, port_status);
 }
 
+#ifdef CONFIG_ARCH_SUNXI
 static bool xhci_a733_ss_port(struct xhci_hcd *xhci, struct xhci_port *port)
 {
 	return (xhci->quirks & XHCI_A733_PORT_CHANGE) &&
@@ -615,6 +616,26 @@ static u32 xhci_a733_portsc(struct xhci_hcd *xhci, struct xhci_port *port,
 	if (port->connection_change)
 		portsc |= PORT_CSC;
 	return portsc;
+}
+
+#else
+static u32 xhci_a733_portsc(struct xhci_hcd *xhci, struct xhci_port *port,
+			   u32 portsc)
+{
+	return portsc;
+}
+#endif
+
+static u32 xhci_port_reset_control(struct xhci_hcd *xhci,
+				   struct xhci_port *port)
+{
+#ifdef CONFIG_ARCH_SUNXI
+	if (xhci_a733_ss_port(xhci, port)) {
+		port->cleared_change_bits &= ~(PORT_RC | PORT_WRC);
+		return PORT_WR;
+	}
+#endif
+	return PORT_RESET;
 }
 
 static void xhci_clear_port_change_bit(struct xhci_hcd *xhci, u16 wValue,
@@ -664,12 +685,14 @@ static void xhci_clear_port_change_bit(struct xhci_hcd *xhci, u16 wValue,
 	writel(port_status | status, port->addr);
 	port_status = readl(port->addr);
 
+#ifdef CONFIG_ARCH_SUNXI
 	if (xhci_a733_ss_port(xhci, port) && port_status != U32_MAX) {
 		port->cleared_change_bits &= ~status;
 		port->cleared_change_bits |= port_status & status;
 		if (status == PORT_CSC)
 			port->connection_change = false;
 	}
+#endif
 
 	xhci_dbg(xhci, "clear port%d %s change, portsc: 0x%x\n",
 		 wIndex + 1, port_change_bit, port_status);
@@ -1515,12 +1538,7 @@ int xhci_hub_control(struct usb_hcd *hcd, u16 typeReq, u16 wValue,
 			xhci_set_port_power(xhci, hcd, wIndex, true, &flags);
 			break;
 		case USB_PORT_FEAT_RESET:
-			if (xhci_a733_ss_port(xhci, ports[wIndex])) {
-				ports[wIndex]->cleared_change_bits &= ~(PORT_RC | PORT_WRC);
-				temp |= PORT_WR;
-			} else {
-				temp |= PORT_RESET;
-			}
+			temp |= xhci_port_reset_control(xhci, ports[wIndex]);
 			writel(temp, ports[wIndex]->addr);
 
 			temp = readl(ports[wIndex]->addr);
@@ -1535,8 +1553,10 @@ int xhci_hub_control(struct usb_hcd *hcd, u16 typeReq, u16 wValue,
 				 hcd->self.busnum, wIndex + 1, temp);
 			break;
 		case USB_PORT_FEAT_BH_PORT_RESET:
+#ifdef CONFIG_ARCH_SUNXI
 			if (xhci_a733_ss_port(xhci, ports[wIndex]))
 				ports[wIndex]->cleared_change_bits &= ~PORT_WRC;
+#endif
 			temp |= PORT_WR;
 			writel(temp, ports[wIndex]->addr);
 			temp = readl(ports[wIndex]->addr);
@@ -1730,7 +1750,8 @@ int xhci_hub_status_data(struct usb_hcd *hcd, char *buf)
 	}
 	/* A stuck change bit may prevent delivery of the next port event. */
 	if (!status && !reset_change &&
-	    !((xhci->quirks & XHCI_A733_PORT_CHANGE) && hcd->speed >= HCD_USB3)) {
+	    !(IS_ENABLED(CONFIG_ARCH_SUNXI) &&
+	      (xhci->quirks & XHCI_A733_PORT_CHANGE) && hcd->speed >= HCD_USB3)) {
 		xhci_dbg(xhci, "%s: stopping usb%d port polling\n",
 			 __func__, hcd->self.busnum);
 		clear_bit(HCD_FLAG_POLL_RH, &hcd->flags);

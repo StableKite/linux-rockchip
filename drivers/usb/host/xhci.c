@@ -5425,11 +5425,13 @@ int xhci_gen_setup(struct usb_hcd *hcd, xhci_get_quirks_t get_quirks)
 		return retval;
 	xhci_dbg(xhci, "Reset complete\n");
 
+#ifdef CONFIG_ARCH_SUNXI
 	if (xhci->post_setup_reset) {
 		retval = xhci->post_setup_reset(hcd);
 		if (retval)
 			return retval;
 	}
+#endif
 
 	/*
 	 * On some xHCI controllers (e.g. R-Car SoCs), the AC64 bit (bit 0)

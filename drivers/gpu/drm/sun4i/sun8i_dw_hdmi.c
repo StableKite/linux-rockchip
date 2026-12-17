@@ -100,6 +100,7 @@ static int sun8i_dw_hdmi_bind(struct device *dev, struct device *master,
 {
 	struct platform_device *pdev = to_platform_device(dev);
 	struct dw_hdmi_plat_data *plat_data;
+	unsigned int flags = 0;
 	struct drm_device *drm = data;
 	struct device_node *phy_node;
 	struct drm_encoder *encoder;
@@ -228,12 +229,12 @@ static int sun8i_dw_hdmi_bind(struct device *dev, struct device *master,
 
 	plat_data->mode_valid = hdmi->quirks->mode_valid;
 	plat_data->use_drm_infoframe = hdmi->quirks->use_drm_infoframe;
-	plat_data->i2s_audio_only =
-		of_device_is_compatible(dev->of_node, "allwinner,sun60i-a733-dw-hdmi") &&
-		of_property_read_bool(dev->of_node, "#sound-dai-cells");
+	if (of_device_is_compatible(dev->of_node, "allwinner,sun60i-a733-dw-hdmi") &&
+	    of_property_read_bool(dev->of_node, "#sound-dai-cells"))
+		flags |= DW_HDMI_BIND_I2S_AUDIO_ONLY;
 	sun8i_hdmi_phy_set_ops(hdmi->phy, plat_data);
 
-	hdmi->hdmi = dw_hdmi_bind(pdev, encoder, plat_data);
+	hdmi->hdmi = dw_hdmi_bind_with_flags(pdev, encoder, plat_data, flags);
 
 	/*
 	 * If dw_hdmi_bind() fails we'll never call dw_hdmi_unbind(),

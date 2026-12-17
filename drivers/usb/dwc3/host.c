@@ -35,6 +35,7 @@ static const struct xhci_plat_priv dwc3_xhci_plat_quirk = {
 	.plat_start = dwc3_xhci_plat_start,
 };
 
+#ifdef CONFIG_ARCH_SUNXI
 static int dwc3_a733_xhci_post_reset(struct usb_hcd *hcd)
 {
 	struct dwc3 *dwc = dev_get_drvdata(hcd->self.controller->parent);
@@ -51,6 +52,8 @@ static const struct xhci_plat_priv dwc3_a733_xhci_plat_quirk = {
 	.plat_start = dwc3_xhci_plat_start,
 	.post_setup_reset = dwc3_a733_xhci_post_reset,
 };
+
+#endif
 
 static void dwc3_host_fill_xhci_irq_res(struct dwc3 *dwc,
 					int irq, char *name)
@@ -105,6 +108,7 @@ out:
 
 int dwc3_host_init(struct dwc3 *dwc)
 {
+	const struct xhci_plat_priv *priv = &dwc3_xhci_plat_quirk;
 	struct property_entry	props[5];
 	struct platform_device	*xhci;
 	int			ret, irq;
@@ -164,9 +168,11 @@ int dwc3_host_init(struct dwc3 *dwc)
 		}
 	}
 
-	ret = platform_device_add_data(xhci, dwc->a733_superspeed ?
-				       &dwc3_a733_xhci_plat_quirk : &dwc3_xhci_plat_quirk,
-				       sizeof(struct xhci_plat_priv));
+#ifdef CONFIG_ARCH_SUNXI
+	if (dwc->a733_superspeed)
+		priv = &dwc3_a733_xhci_plat_quirk;
+#endif
+	ret = platform_device_add_data(xhci, priv, sizeof(*priv));
 	if (ret)
 		goto err;
 

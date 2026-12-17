@@ -1497,9 +1497,11 @@ struct xhci_port {
 	int			hcd_portnum;
 	struct xhci_hub		*rhub;
 	struct xhci_port_cap	*port_cap;
+#ifdef CONFIG_ARCH_SUNXI
 	u32			cleared_change_bits;
 	bool			last_connected;
 	bool			connection_change;
+#endif
 	unsigned int		lpm_incapable:1;
 };
 
@@ -1518,7 +1520,9 @@ struct xhci_hub {
 struct xhci_hcd {
 	struct usb_hcd *main_hcd;
 	struct usb_hcd *shared_hcd;
+#ifdef CONFIG_ARCH_SUNXI
 	int (*post_setup_reset)(struct usb_hcd *hcd);
+#endif
 	/* glue to PCI and HCD framework */
 	struct xhci_cap_regs __iomem *cap_regs;
 	struct xhci_op_regs __iomem *op_regs;
