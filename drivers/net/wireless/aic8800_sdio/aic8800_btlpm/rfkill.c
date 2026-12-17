@@ -13,6 +13,7 @@
 #include <linux/delay.h>
 #include <linux/device.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/platform_device.h>
 #include <linux/rfkill.h>
 #include <linux/gpio.h>
@@ -25,18 +26,23 @@
 
 static struct rfkill *bt_rfk;
 static const char bt_name[] = "bluetooth";
+static DEFINE_MUTEX(bt_power_lock);
+static bool bt_powered;
 
 static int bluetooth_set_power(void *data, bool blocked)
 {
-	pr_info("%s: start_block=%d\n", __func__, blocked);
-	if (!blocked) {
-		aicbsp_set_subsys(AIC_BLUETOOTH, AIC_PWR_ON);
-	} else {
-		aicbsp_set_subsys(AIC_BLUETOOTH, AIC_PWR_OFF);
-	}
+	int ret;
 
-	pr_info("%s: end_block=%d\n", __func__, blocked);
-	return 0;
+	mutex_lock(&bt_power_lock);
+	ret = aicbsp_set_subsys(AIC_BLUETOOTH,
+			       blocked ? AIC_PWR_OFF : AIC_PWR_ON);
+	if (ret >= 0) {
+		/* The BSP returns the shared radio power state on success. */
+		bt_powered = !blocked;
+		ret = 0;
+	}
+	mutex_unlock(&bt_power_lock);
+	return ret;
 }
 
 static struct rfkill_ops rfkill_bluetooth_ops = {
@@ -73,10 +79,19 @@ err_rfkill_alloc:
 
 int rfkill_bluetooth_remove(struct platform_device *dev)
 {
+	int ret = 0;
+
 	pr_info("-->%s\n", __func__);
 	rfkill_unregister(bt_rfk);
+	/* Unregister first so no new rfkill callback can acquire power. */
+	if (bt_powered) {
+		ret = bluetooth_set_power(NULL, true);
+		if (ret)
+			dev_warn(&dev->dev, "failed to release Bluetooth power: %d\n", ret);
+	}
 	rfkill_destroy(bt_rfk);
+	bt_rfk = NULL;
 	pr_info("<--%s\n", __func__);
-	return 0;
+	return ret;
 }
 
