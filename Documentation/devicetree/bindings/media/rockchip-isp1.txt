@@ -11,7 +11,17 @@ Required properties:
 	"rockchip,rk3326-rkisp1";
 	"rockchip,rk3368-rkisp1";
 	"rockchip,rk3399-rkisp1";
-- reg : offset and length of the register set for the device.
+- reg: offset and length of the register set for the device.
+  RK3399 can instead use rockchip,shared-registers with one phandle to
+  the disabled rockchip,rk3399-cif-isp node for the same ISP instance.
+  Both nodes use the same IOMMU and the alternative node has no reg.
+  The PX30 register layout with rockchip,rk3326-rkisp1 takes two
+  phandles, first to rockchip,px30-cif-isp and then to rockchip,px30-isp.
+  Both providers must be disabled and use the same IOMMU as the ISP1
+  node. The rockchip,px30-isp provider describes the 32 KiB bank at
+  0xff4a0000. The rockchip,px30-cif-isp provider may describe the same
+  bank directly or reference the rockchip,px30-isp provider with its own
+  rockchip,shared-registers property.
 - interrupts: should contain ISP interrupt.
 - clocks: phandle to the required clocks.
 - clock-names: required clock name.

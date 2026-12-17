@@ -11,7 +11,10 @@ Required properties:
 	"rockchip,rk1808-cif";
 	"rockchip,rk3128-cif";
 	"rockchip,rk3288-cif";
-- reg : offset and length of the register set for the device.
+- reg: offset and length of the register set for the device. A PX30 CIF
+  may instead specify rockchip,shared-registers with one phandle to its
+  disabled rockchip,cif alternative. The alternative must describe the
+  512-byte register bank at 0xff490000 and the same IOMMU as this node.
 - interrupts: should contain cif interrupt.
 - clocks: phandle to the required clocks.
 - clock-names: required clock name.

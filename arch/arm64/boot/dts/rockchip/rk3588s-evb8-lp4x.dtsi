@@ -392,6 +392,7 @@
 &i2c5 {
 	status = "okay";
 
+#ifdef ROCKCHIP_LEGACY_STK3332
 	ls_stk3332: light@47 {
 		compatible = "ls_stk3332";
 		status = "disabled";
@@ -419,6 +420,7 @@
 		ps_led_current = <4>; /* 0:3.125mA 1:6.25mA 2:12.5mA 3:25mA 4:50mA 5:100mA*/
 		poll_delay_ms = <100>;
 	};
+#endif
 
 	mpu6500_acc: mpu_acc@68 {
 		compatible = "mpu6500_acc";

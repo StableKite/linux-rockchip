@@ -19,6 +19,7 @@
 #include <media/videobuf2-cma-sg.h>
 #include <media/videobuf2-dma-sg.h>
 #include <soc/rockchip/rockchip_iommu.h>
+#include <soc/rockchip/rk3588-isp-unite.h>
 
 #include "common.h"
 #include "dev.h"
@@ -1345,6 +1346,30 @@ static void rkisp_put_sram(struct rkisp_hw_dev *hw_dev)
 	hw_dev->sram.size = 0;
 }
 
+static int rkisp_unite_shared_regs(struct device *dev, struct rk3588_isp_unite_regs *regs)
+{
+	struct iommu_domain *domain = iommu_get_domain_for_dev(dev);
+	struct device_node *iommu;
+	int ret;
+
+	if (of_property_count_u32_elems(dev->of_node, "iommus") != 1)
+		return -EINVAL;
+	iommu = of_parse_phandle(dev->of_node, "iommus", 0);
+	if (!iommu)
+		return -EINVAL;
+	if (!of_device_is_available(iommu))
+		ret = -ENODEV;
+	else
+		ret = rk3588_isp_unite_get_regs(iommu, regs);
+	of_node_put(iommu);
+	if (ret)
+		return ret;
+	if (!domain || !iommu_is_dma_domain(domain))
+		return -EPROBE_DEFER;
+
+	return 0;
+}
+
 static int rkisp_hw_probe(struct platform_device *pdev)
 {
 	const struct of_device_id *match;
@@ -1352,7 +1377,9 @@ static int rkisp_hw_probe(struct platform_device *pdev)
 	struct device_node *node = pdev->dev.of_node;
 	struct device *dev = &pdev->dev;
 	struct rkisp_hw_dev *hw_dev;
+	struct rk3588_isp_unite_regs shared;
 	struct resource *res;
+	bool shared_unite, single_rk3588;
 	int i, ret, mult = 1;
 	bool is_mem_reserved = true;
 	u32 clk_rate = 0;
@@ -1361,6 +1388,14 @@ static int rkisp_hw_probe(struct platform_device *pdev)
 	if (IS_ERR(match))
 		return PTR_ERR(match);
 	match_data = match->data;
+	shared_unite = of_device_is_compatible(node, "rockchip,rk3588-rkisp-unite") &&
+		       !of_property_present(node, "reg");
+	single_rk3588 = of_device_is_compatible(node, "rockchip,rk3588-rkisp");
+	if (shared_unite) {
+		ret = rkisp_unite_shared_regs(dev, &shared);
+		if (ret)
+			return dev_err_probe(dev, ret, "shared ISP banks unavailable\n");
+	}
 
 	hw_dev = devm_kzalloc(dev, sizeof(*hw_dev), GFP_KERNEL);
 	if (!hw_dev)
@@ -1380,14 +1415,14 @@ static int rkisp_hw_probe(struct platform_device *pdev)
 	if (IS_ERR(hw_dev->grf))
 		dev_warn(dev, "Missing rockchip,grf property\n");
 
-	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+	res = shared_unite ? &shared.isp[0] : platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	if (!res) {
 		dev_err(dev, "get resource failed\n");
 		ret = -EINVAL;
 		goto err;
 	}
 	hw_dev->base_addr = devm_ioremap_resource(dev, res);
-	if (PTR_ERR(hw_dev->base_addr) == -EBUSY) {
+	if (PTR_ERR(hw_dev->base_addr) == -EBUSY && !shared_unite && !single_rk3588) {
 		resource_size_t offset = res->start;
 		resource_size_t size = resource_size(res);
 
@@ -1401,14 +1436,14 @@ static int rkisp_hw_probe(struct platform_device *pdev)
 
 	hw_dev->base_next_addr = NULL;
 	if (match_data->unite) {
-		res = platform_get_resource(pdev, IORESOURCE_MEM, 1);
+		res = shared_unite ? &shared.isp[1] : platform_get_resource(pdev, IORESOURCE_MEM, 1);
 		if (!res) {
 			dev_err(dev, "get next resource failed\n");
 			ret = -EINVAL;
 			goto err;
 		}
 		hw_dev->base_next_addr = devm_ioremap_resource(dev, res);
-		if (PTR_ERR(hw_dev->base_next_addr) == -EBUSY) {
+		if (PTR_ERR(hw_dev->base_next_addr) == -EBUSY && !shared_unite) {
 			resource_size_t offset = res->start;
 			resource_size_t size = resource_size(res);
 

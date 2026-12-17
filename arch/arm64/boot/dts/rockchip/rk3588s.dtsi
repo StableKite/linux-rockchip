@@ -5337,10 +5337,8 @@
 		status = "disabled";
 	};
 
-	rkisp_unite: rkisp-unite@fdcb0000 {
+	rkisp_unite: rkisp-unite {
 		compatible = "rockchip,rk3588-rkisp-unite";
-		reg = <0x0 0xfdcb0000 0x0 0x10000>,
-		      <0x0 0xfdcc0000 0x0 0x10000>;
 		interrupts = <GIC_SPI 135 IRQ_TYPE_LEVEL_HIGH>,
 			     <GIC_SPI 137 IRQ_TYPE_LEVEL_HIGH>,
 			     <GIC_SPI 138 IRQ_TYPE_LEVEL_HIGH>;
@@ -5376,9 +5374,10 @@
 		status = "disabled";
 	};
 
-	rkisp_unite_mmu: rkisp-unite-mmu@fdcb7f00 {
-		compatible = "rockchip,iommu-v2";
-		reg = <0x0 0xfdcb7f00 0x0 0x100>, <0x0 0xfdcc7f00 0x0 0x100>;
+	rkisp_unite_mmu: iommu-unite {
+		compatible = "rockchip,rk3588-isp-unite-iommu";
+		rockchip,shared-isp = <&rkisp0>, <&rkisp1>;
+		rockchip,shared-registers = <&isp0_mmu>, <&isp1_mmu>;
 		interrupts = <GIC_SPI 132 IRQ_TYPE_LEVEL_HIGH>,
 			     <GIC_SPI 136 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "isp0_mmu", "isp1_mmu";

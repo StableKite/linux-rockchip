@@ -1726,7 +1726,7 @@
 				reg = <0x58 0x1>;
 				bits = <0 4>;
 			};
-			logic_mbist_vmin: logic-mbist-vmin@58 {
+			logic_mbist_vmin: logic-mbist-vmin@58,4 {
 				reg = <0x58 0x1>;
 				bits = <4 4>;
 			};

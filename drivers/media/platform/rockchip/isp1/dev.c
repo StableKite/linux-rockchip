@@ -37,6 +37,7 @@
 #include <linux/mfd/syscon.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/of_address.h>
 #include <linux/of_gpio.h>
 #include <linux/of_graph.h>
 #include <linux/of_platform.h>
@@ -44,6 +45,7 @@
 #include <linux/pm_runtime.h>
 #include <linux/pinctrl/consumer.h>
 #include <linux/regmap.h>
+#include <linux/sizes.h>
 #include <media/videobuf2-dma-contig.h>
 #include <soc/rockchip/rockchip-system-status.h>
 #include "regs.h"
@@ -943,6 +945,110 @@ static const struct media_device_ops rkisp1_media_ops = {
 	.link_notify = v4l2_pipeline_link_notify,
 };
 
+/* The PX30 CIF ISP can refer to the second, already validated provider. */
+static int rkisp1_shared_proxy_resource(struct device_node *node,
+				      struct device_node *provider,
+				      const struct resource *owner, struct resource *res)
+{
+	struct device_node *proxy, *peer;
+	int ret = -EINVAL;
+
+	if (of_property_present(provider, "reg") ||
+	    of_property_count_u32_elems(provider, "rockchip,shared-registers") != 1)
+		return -EINVAL;
+
+	proxy = of_parse_phandle(provider, "rockchip,shared-registers", 0);
+	peer = of_parse_phandle(node, "rockchip,shared-registers", 1);
+	if (proxy && proxy == peer) {
+		*res = *owner;
+		ret = 0;
+	}
+	of_node_put(peer);
+	of_node_put(proxy);
+	return ret;
+}
+
+static int rkisp1_shared_register_resource(struct device_node *node, int index,
+					   const char *compatible,
+					   const struct resource *owner, struct resource *res)
+{
+	struct device_node *provider, *iommu, *provider_iommu;
+	const char *status;
+	int ret;
+
+	provider = of_parse_phandle(node, "rockchip,shared-registers", index);
+	if (!provider)
+		return -EINVAL;
+
+	if (!of_device_is_compatible(provider, compatible)) {
+		ret = -EINVAL;
+		goto out_put_provider;
+	}
+	if (of_property_read_string(provider, "status", &status) ||
+	    strcmp(status, "disabled")) {
+		ret = -EBUSY;
+		goto out_put_provider;
+	}
+
+	/* The same IOMMU identifies the physical ISP instance. */
+	iommu = of_parse_phandle(node, "iommus", 0);
+	provider_iommu = of_parse_phandle(provider, "iommus", 0);
+	if (!iommu || iommu != provider_iommu)
+		ret = -EINVAL;
+	else if (owner && of_property_present(provider, "rockchip,shared-registers"))
+		ret = rkisp1_shared_proxy_resource(node, provider, owner, res);
+	else
+		ret = of_address_to_resource(provider, 0, res);
+	of_node_put(provider_iommu);
+	of_node_put(iommu);
+out_put_provider:
+	of_node_put(provider);
+	if (ret)
+		return ret;
+
+	if (resource_type(res) != IORESOURCE_MEM)
+		return -EINVAL;
+	return 0;
+}
+
+static void __iomem *rkisp1_map_registers(struct platform_device *pdev)
+{
+	struct device *dev = &pdev->dev;
+	struct device_node *node = dev->of_node;
+	struct resource res, peer;
+	int count, ret;
+
+	if (!of_property_present(node, "rockchip,shared-registers"))
+		return devm_platform_ioremap_resource(pdev, 0);
+	if (of_property_present(node, "reg"))
+		return ERR_PTR(-EINVAL);
+
+	count = of_property_count_u32_elems(node, "rockchip,shared-registers");
+	if (of_device_is_compatible(node, "rockchip,rk3399-rkisp1") && count == 1) {
+		ret = rkisp1_shared_register_resource(node, 0, "rockchip,rk3399-cif-isp", NULL, &res);
+		if (ret)
+			return ERR_PTR(ret);
+		if ((res.start != 0xff910000 && res.start != 0xff920000) ||
+		    res.end != res.start + SZ_16K - 1)
+			return ERR_PTR(-EINVAL);
+	} else if (of_device_is_compatible(node, "rockchip,rk3326-rkisp1") && count == 2) {
+		ret = rkisp1_shared_register_resource(node, 1, "rockchip,px30-isp", NULL, &res);
+		if (ret)
+			return ERR_PTR(ret);
+		ret = rkisp1_shared_register_resource(node, 0, "rockchip,px30-cif-isp", &res, &peer);
+		if (ret)
+			return ERR_PTR(ret);
+		if (res.start != 0xff4a0000 || res.end != res.start + SZ_32K - 1 ||
+		    peer.start != res.start || peer.end != res.end)
+			return ERR_PTR(-EINVAL);
+	} else {
+		return ERR_PTR(-EINVAL);
+	}
+
+	res.name = NULL;
+	return devm_ioremap_resource(dev, &res);
+}
+
 static int rkisp1_plat_probe(struct platform_device *pdev)
 {
 	const struct of_device_id *match;
@@ -951,7 +1057,6 @@ static int rkisp1_plat_probe(struct platform_device *pdev)
 	struct v4l2_device *v4l2_dev;
 	struct rkisp1_device *isp_dev;
 	const struct isp_match_data *match_data;
-	struct resource *res;
 	int i, ret, irq;
 
 	sprintf(rkisp1_version, "v%02x.%02x.%02x",
@@ -974,8 +1079,7 @@ static int rkisp1_plat_probe(struct platform_device *pdev)
 	if (IS_ERR(isp_dev->grf))
 		dev_warn(dev, "Missing rockchip,grf property\n");
 
-	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-	isp_dev->base_addr = devm_ioremap_resource(dev, res);
+	isp_dev->base_addr = rkisp1_map_registers(pdev);
 	if (IS_ERR(isp_dev->base_addr))
 		return PTR_ERR(isp_dev->base_addr);
 

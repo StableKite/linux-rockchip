@@ -12,10 +12,12 @@
 #include <linux/interrupt.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/of_address.h>
 #include <linux/of_graph.h>
 #include <linux/of_platform.h>
 #include <linux/pinctrl/consumer.h>
 #include <linux/pm_runtime.h>
+#include <linux/sizes.h>
 #include <media/v4l2-fwnode.h>
 #include <media/v4l2-mc.h>
 
@@ -540,6 +542,54 @@ static const struct of_device_id rkisp1_of_match[] = {
 };
 MODULE_DEVICE_TABLE(of, rkisp1_of_match);
 
+static void __iomem *rkisp1_map_registers(struct platform_device *pdev)
+{
+	struct device *dev = &pdev->dev;
+	struct device_node *node = dev->of_node, *provider;
+	struct device_node *iommu, *provider_iommu;
+	struct resource res;
+	const char *status;
+	int ret = -EINVAL;
+
+	if (!of_property_present(node, "rockchip,shared-registers"))
+		return devm_platform_ioremap_resource(pdev, 0);
+	if (!of_device_is_compatible(node, "rockchip,px30-cif-isp") ||
+	    of_property_present(node, "reg") ||
+	    of_property_count_u32_elems(node, "rockchip,shared-registers") != 1)
+		return ERR_PTR(-EINVAL);
+
+	provider = of_parse_phandle(node, "rockchip,shared-registers", 0);
+	if (!provider)
+		return ERR_PTR(-EINVAL);
+	if (!of_device_is_compatible(provider, "rockchip,px30-isp"))
+		goto put_provider;
+	if (of_property_read_string(provider, "status", &status) ||
+	    strcmp(status, "disabled")) {
+		ret = -EBUSY;
+		goto put_provider;
+	}
+	if (of_property_count_u32_elems(node, "iommus") != 1 ||
+	    of_property_count_u32_elems(provider, "iommus") != 1)
+		goto put_provider;
+
+	iommu = of_parse_phandle(node, "iommus", 0);
+	provider_iommu = of_parse_phandle(provider, "iommus", 0);
+	if (iommu && iommu == provider_iommu)
+		ret = of_address_to_resource(provider, 0, &res);
+	of_node_put(provider_iommu);
+	of_node_put(iommu);
+put_provider:
+	of_node_put(provider);
+	if (ret)
+		return ERR_PTR(ret);
+	if (resource_type(&res) != IORESOURCE_MEM ||
+	    res.start != 0xff4a0000 || resource_size(&res) != SZ_32K)
+		return ERR_PTR(-EINVAL);
+
+	res.name = NULL;
+	return devm_ioremap_resource(dev, &res);
+}
+
 static int rkisp1_probe(struct platform_device *pdev)
 {
 	const struct rkisp1_info *info;
@@ -562,7 +612,7 @@ static int rkisp1_probe(struct platform_device *pdev)
 
 	mutex_init(&rkisp1->stream_lock);
 
-	rkisp1->base_addr = devm_platform_ioremap_resource(pdev, 0);
+	rkisp1->base_addr = rkisp1_map_registers(pdev);
 	if (IS_ERR(rkisp1->base_addr))
 		return PTR_ERR(rkisp1->base_addr);
 

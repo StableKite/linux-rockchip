@@ -12,6 +12,7 @@
 #include <linux/mfd/syscon.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/of_address.h>
 #include <linux/of_platform.h>
 #include <linux/phy/phy.h>
 #include <linux/phy/phy-mipi-dphy.h>
@@ -19,6 +20,7 @@
 #include <linux/pm_runtime.h>
 #include <linux/regmap.h>
 #include <linux/reset.h>
+#include <linux/sizes.h>
 
 /* GRF */
 #define RK1808_GRF_PD_VI_CON_OFFSET	0x0430
@@ -398,6 +400,40 @@ static const struct of_device_id rockchip_inno_csidphy_match_id[] = {
 };
 MODULE_DEVICE_TABLE(of, rockchip_inno_csidphy_match_id);
 
+static void __iomem *rockchip_inno_csidphy_map_registers(struct platform_device *pdev)
+{
+	struct device *dev = &pdev->dev;
+	struct device_node *node = dev->of_node, *provider;
+	struct resource res;
+	const char *status;
+	int ret = -EINVAL;
+
+	if (!of_property_present(node, "rockchip,shared-registers"))
+		return devm_platform_ioremap_resource(pdev, 0);
+	if (!of_device_is_compatible(node, "rockchip,px30-csi-dphy") ||
+	    of_property_present(node, "reg") ||
+	    of_property_count_u32_elems(node, "rockchip,shared-registers") != 1)
+		return ERR_PTR(-EINVAL);
+
+	provider = of_parse_phandle(node, "rockchip,shared-registers", 0);
+	if (!provider)
+		return ERR_PTR(-EINVAL);
+
+	if (of_device_is_compatible(provider, "rockchip,rk3326-mipi-dphy") &&
+	    !of_property_read_string(provider, "status", &status) &&
+	    !strcmp(status, "disabled"))
+		ret = of_address_to_resource(provider, 0, &res);
+	of_node_put(provider);
+	if (ret)
+		return ERR_PTR(ret);
+	if (resource_type(&res) != IORESOURCE_MEM ||
+	    res.start != 0xff2f0000 || resource_size(&res) != SZ_16K)
+		return ERR_PTR(-EINVAL);
+
+	res.name = NULL;
+	return devm_ioremap_resource(dev, &res);
+}
+
 static int rockchip_inno_csidphy_probe(struct platform_device *pdev)
 {
 	struct rockchip_inno_csidphy *priv;
@@ -425,7 +461,7 @@ static int rockchip_inno_csidphy_probe(struct platform_device *pdev)
 		return PTR_ERR(priv->grf);
 	}
 
-	priv->phy_base = devm_platform_ioremap_resource(pdev, 0);
+	priv->phy_base = rockchip_inno_csidphy_map_registers(pdev);
 	if (IS_ERR(priv->phy_base))
 		return PTR_ERR(priv->phy_base);
 

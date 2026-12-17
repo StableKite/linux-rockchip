@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/iommu/rockchip,rk3588-isp-unite-iommu.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip RK3588 combined ISP IOMMU
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+description: |
+  When both ISP banks operate as one device, both IOMMU banks use a
+  single translation domain. The individual ISP and IOMMU nodes must
+  all be disabled in this mode. The shared ISP and IOMMU lists describe
+  matching banks, first ISP0 at 0xfdcb0000 and then ISP1 at 0xfdcc0000.
+  The combined rockchip,rk3588-rkisp-unite device can get its register
+  resources from these ISP nodes via its iommus reference instead of
+  declaring two reg entries.
+
+properties:
+  compatible:
+    const: rockchip,rk3588-isp-unite-iommu
+
+  rockchip,shared-isp:
+    $ref: /schemas/types.yaml#/definitions/phandle-array
+    items:
+      - items:
+          - description: Disabled ISP0 node
+      - items:
+          - description: Disabled ISP1 node
+
+  rockchip,shared-registers:
+    $ref: /schemas/types.yaml#/definitions/phandle-array
+    items:
+      - items:
+          - description: Disabled ISP0 IOMMU node at 0xfdcb7f00
+      - items:
+          - description: Disabled ISP1 IOMMU node at 0xfdcc7f00
+
+  interrupts:
+    items:
+      - description: ISP0 MMU interrupt
+      - description: ISP1 MMU interrupt
+
+  interrupt-names:
+    items:
+      - const: isp0_mmu
+      - const: isp1_mmu
+
+  clocks:
+    minItems: 4
+    maxItems: 4
+
+  clock-names:
+    items:
+      - const: aclk0
+      - const: iface0
+      - const: aclk1
+      - const: iface1
+
+  power-domains:
+    maxItems: 1
+
+  '#iommu-cells':
+    const: 0
+
+  rockchip,disable-mmu-reset:
+    $ref: /schemas/types.yaml#/definitions/flag
+    description: Do not reset the IOMMU using the MMU reset command.
+
+required:
+  - compatible
+  - rockchip,shared-isp
+  - rockchip,shared-registers
+  - interrupts
+  - interrupt-names
+  - clocks
+  - clock-names
+  - power-domains
+  - '#iommu-cells'
+
+additionalProperties: false

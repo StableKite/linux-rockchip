@@ -636,7 +636,7 @@
 	use-reg-check-work;
 	vpower-supply = <&lcd5_vcc12v_buck>;
 
-	himax@45 {
+	himax {
 		himax,irq-gpio = <&gpio3 RK_PD5 IRQ_TYPE_EDGE_FALLING>;
 	};
 };

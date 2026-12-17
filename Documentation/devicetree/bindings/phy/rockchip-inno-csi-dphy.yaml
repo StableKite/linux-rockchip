@@ -25,6 +25,12 @@ properties:
   reg:
     maxItems: 1
 
+  rockchip,shared-registers:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description:
+      On PX30, reference to the disabled rockchip,rk3326-mipi-dphy node
+      that describes the same 16 KiB register bank at 0xff2f0000.
+
   clocks:
     maxItems: 1
 
@@ -53,7 +59,6 @@ properties:
 
 required:
   - compatible
-  - reg
   - clocks
   - clock-names
   - '#phy-cells'
@@ -62,6 +67,20 @@ required:
   - rockchip,grf
 
 allOf:
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,px30-csi-dphy
+    then:
+      oneOf:
+        - required: [reg]
+        - required: [rockchip,shared-registers]
+    else:
+      properties:
+        rockchip,shared-registers: false
+      required: [reg]
+
   - if:
       properties:
         compatible:

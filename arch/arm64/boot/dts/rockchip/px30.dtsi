@@ -1332,9 +1332,9 @@
 		status = "disabled";
 	};
 
-	csi_dphy: phy@ff2f0000 {
+	csi_dphy: phy {
 		compatible = "rockchip,px30-csi-dphy";
-		reg = <0x0 0xff2f0000 0x0 0x4000>;
+		rockchip,shared-registers = <&mipi_dphy_rx0>;
 		clocks = <&cru PCLK_MIPICSIPHY>;
 		clock-names = "pclk";
 		#phy-cells = <0>;
@@ -1644,9 +1644,9 @@
 		power-domains = <&power PX30_PD_VPU>;
 	};
 
-	vdpu: vdpu@ff442400 {
+	vdpu: vdpu {
 		compatible = "rockchip,vpu-decoder-px30";
-		reg = <0x0 0xff442400 0x0 0x400>;
+		rockchip,shared-registers = <&vpu>;
 		interrupts = <GIC_SPI 79 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "irq_dec";
 		clocks = <&cru ACLK_VPU>, <&cru HCLK_VPU>;
@@ -1673,9 +1673,9 @@
 		status = "disabled";
 	};
 
-	vepu: vepu@ff442000 {
+	vepu: vepu {
 		compatible = "rockchip,vpu-encoder-px30";
-		reg = <0x0 0xff442000 0x0 0x400>;
+		rockchip,shared-registers = <&vpu>;
 		interrupts = <GIC_SPI 80 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "irq_enc";
 		clocks = <&cru ACLK_VPU>, <&cru HCLK_VPU>;
@@ -1892,9 +1892,9 @@
 		status = "disabled";
 	};
 
-	cif_new: cif-new@ff490000 {
+	cif_new: cif-new {
 		compatible = "rockchip,px30-cif";
-		reg = <0x0 0xff490000 0x0 0x200>;
+		rockchip,shared-registers = <&cif>;
 		interrupts = <GIC_SPI 69 IRQ_TYPE_LEVEL_HIGH>;
 		clocks = <&cru ACLK_CIF>, <&cru HCLK_CIF>, <&cru PCLK_CIF>, <&cru SCLK_CIF_OUT>;
 		clock-names = "aclk_cif", "hclk_cif", "pclk_cif", "cif_out";
@@ -1917,9 +1917,9 @@
 		status = "disabled";
 	};
 
-	isp: isp@ff4a0000 {
-		compatible = "rockchip,px30-cif-isp"; /*rk3326-rkisp1*/
-		reg = <0x0 0xff4a0000 0x0 0x8000>;
+	isp: isp {
+		compatible = "rockchip,px30-cif-isp";
+		rockchip,shared-registers = <&rk_isp>;
 		interrupts = <GIC_SPI 70 IRQ_TYPE_LEVEL_HIGH>,
 			     <GIC_SPI 73 IRQ_TYPE_LEVEL_HIGH>,
 			     <GIC_SPI 74 IRQ_TYPE_LEVEL_HIGH>;
@@ -1972,9 +1972,9 @@
 		status = "disabled";
 	};
 
-	rkisp1: rkisp1@ff4a0000 {
+	rkisp1: rkisp1 {
 		compatible = "rockchip,rk3326-rkisp1";
-		reg = <0x0 0xff4a0000 0x0 0x8000>;
+		rockchip,shared-registers = <&isp>, <&rk_isp>;
 		interrupts = <GIC_SPI 70 IRQ_TYPE_LEVEL_HIGH>,
 			     <GIC_SPI 73 IRQ_TYPE_LEVEL_HIGH>,
 			     <GIC_SPI 74 IRQ_TYPE_LEVEL_HIGH>;

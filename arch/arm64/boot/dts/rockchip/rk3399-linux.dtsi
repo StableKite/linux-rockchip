@@ -56,6 +56,8 @@
 		pinctrl-0 = <&uart2c_xfer>;
 	};
 
+#ifdef RK3399_LEGACY_CIF_ISP
+	/* Board profiles using the original CIF ISP binding opt in here. */
 	cif_isp0: cif_isp@ff910000 {
 		compatible = "rockchip,rk3399-cif-isp";
 		rockchip,grf = <&grf>;
@@ -109,6 +111,7 @@
 		iommus = <&isp1_mmu>;
 		status = "disabled";
 	};
+#endif
 
 	rga: rga@ff680000 {
 		compatible = "rockchip,rga2";

@@ -2165,21 +2165,32 @@ static int mpp_shared_register_resource(struct device *dev, struct resource *res
 	struct device_node *node = dev->of_node;
 	const char *compatible, *status;
 	struct device_node *provider;
+	unsigned int offset = 0;
+	bool px30;
 	int ret;
 
-	if (!of_machine_is_compatible("rockchip,rk3399") &&
+	px30 = of_machine_is_compatible("rockchip,px30") ||
+	       of_machine_is_compatible("rockchip,rk3326");
+	if (!px30 && !of_machine_is_compatible("rockchip,rk3399") &&
 	    !of_machine_is_compatible("rockchip,rk3399pro"))
 		return -EINVAL;
 	if (of_property_present(node, "reg") ||
 	    of_property_count_u32_elems(node, "rockchip,shared-registers") != 1)
 		return -EINVAL;
 
-	if (of_device_is_compatible(node, "rockchip,vpu-encoder-v2"))
+	if (px30) {
+		if (of_device_is_compatible(node, "rockchip,vpu-decoder-px30"))
+			offset = SZ_1K;
+		else if (!of_device_is_compatible(node, "rockchip,vpu-encoder-px30"))
+			return -EINVAL;
+		compatible = "rockchip,px30-vpu";
+	} else if (of_device_is_compatible(node, "rockchip,vpu-encoder-v2")) {
 		compatible = "rockchip,rk3399-vpu";
-	else if (of_device_is_compatible(node, "rockchip,rkv-decoder-rk3399"))
+	} else if (of_device_is_compatible(node, "rockchip,rkv-decoder-rk3399")) {
 		compatible = "rockchip,rk3399-vdec";
-	else
+	} else {
 		return -EINVAL;
+	}
 
 	provider = of_parse_phandle(node, "rockchip,shared-registers", 0);
 	if (!provider)
@@ -2187,8 +2198,8 @@ static int mpp_shared_register_resource(struct device *dev, struct resource *res
 
 	if (!of_device_is_compatible(provider, compatible)) {
 		ret = -EINVAL;
-	} else if (of_property_read_string(provider, "status", &status) ||
-		   strcmp(status, "disabled")) {
+	} else if (!px30 && (of_property_read_string(provider, "status", &status) ||
+			    strcmp(status, "disabled"))) {
 		ret = -EBUSY;
 	} else {
 		ret = of_address_to_resource(provider, 0, res);
@@ -2201,6 +2212,11 @@ static int mpp_shared_register_resource(struct device *dev, struct resource *res
 	    resource_size(res) < SZ_1K)
 		return -EINVAL;
 
+	if (px30 && (res->start != 0xff442000 || resource_size(res) != SZ_2K))
+		return -EINVAL;
+
+	/* Hantro claims the full PX30 aperture. MPP claims only its own half. */
+	res->start += offset;
 	res->name = NULL;
 	res->end = res->start + SZ_1K - 1;
 	return 0;

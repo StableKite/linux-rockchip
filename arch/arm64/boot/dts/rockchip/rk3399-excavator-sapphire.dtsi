@@ -171,6 +171,7 @@
 	i2c-scl-rising-time-ns = <600>;
 	i2c-scl-falling-time-ns = <20>;
 
+#ifdef ROCKCHIP_LEGACY_MPU6500
 	mpu6500@68 {
 		status = "disabled";
 		compatible = "invensense,mpu6500";
@@ -184,6 +185,7 @@
 		orientation-z= <0>;
 		mpu-debug = <1>;
 	};
+#endif
 
 	mpu6500_acc: mpu_acc@68 {
 		compatible = "mpu6500_acc";

@@ -10,6 +10,7 @@
 #include <linux/module.h>
 #include <linux/nvmem-consumer.h>
 #include <linux/of.h>
+#include <linux/of_address.h>
 #include <linux/of_gpio.h>
 #include <linux/of_graph.h>
 #include <linux/of_platform.h>
@@ -1849,6 +1850,47 @@ static int rkcif_get_speciand_package_number(struct device_node *np)
 	return -EINVAL;
 }
 
+static int rkcif_px30_shared_resource(struct device_node *node,
+				     struct resource *res)
+{
+	struct device_node *provider, *iommu, *provider_iommu;
+	const char *status;
+	int ret = -EINVAL;
+
+	if (!of_device_is_compatible(node, "rockchip,px30-cif") ||
+	    of_property_present(node, "reg") ||
+	    of_property_count_u32_elems(node, "rockchip,shared-registers") != 1)
+		return -EINVAL;
+
+	provider = of_parse_phandle(node, "rockchip,shared-registers", 0);
+	if (!provider)
+		return -EINVAL;
+
+	if (!of_device_is_compatible(provider, "rockchip,cif") ||
+	    of_property_read_string(provider, "status", &status) ||
+	    strcmp(status, "disabled") ||
+	    of_property_count_u32_elems(node, "iommus") != 1 ||
+	    of_property_count_u32_elems(provider, "iommus") != 1)
+		goto put_provider;
+
+	iommu = of_parse_phandle(node, "iommus", 0);
+	provider_iommu = of_parse_phandle(provider, "iommus", 0);
+	if (iommu && iommu == provider_iommu)
+		ret = of_address_to_resource(provider, 0, res);
+	of_node_put(provider_iommu);
+	of_node_put(iommu);
+put_provider:
+	of_node_put(provider);
+	if (ret)
+		return ret;
+	if (resource_type(res) != IORESOURCE_MEM ||
+	    res->start != 0xff490000 || resource_size(res) != 0x200)
+		return -EINVAL;
+
+	res->name = NULL;
+	return 0;
+}
+
 static int rkcif_plat_hw_probe(struct platform_device *pdev)
 {
 	const struct of_device_id *match;
@@ -1858,7 +1900,7 @@ static int rkcif_plat_hw_probe(struct platform_device *pdev)
 	struct rkcif_hw *cif_hw;
 	struct rkcif_device *cif_dev;
 	const struct rkcif_hw_match_data *data;
-	struct resource *res;
+	struct resource *res = NULL;
 	int i, ret, irq;
 	bool is_mem_reserved = false;
 	struct notifier_block *notifier;
@@ -1883,6 +1925,15 @@ static int rkcif_plat_hw_probe(struct platform_device *pdev)
 	} else {
 		cif_hw->is_rk3588s2 = false;
 	}
+	if (of_property_present(np, "rockchip,shared-registers")) {
+		res = devm_kzalloc(dev, sizeof(*res), GFP_KERNEL);
+		if (!res)
+			return -ENOMEM;
+		ret = rkcif_px30_shared_resource(np, res);
+		if (ret)
+			return ret;
+	}
+
 	irq = platform_get_irq(pdev, 0);
 	if (irq < 0)
 		return irq;
@@ -1929,7 +1980,8 @@ static int rkcif_plat_hw_probe(struct platform_device *pdev)
 			}
 		}
 	} else {
-		res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+		if (!res)
+			res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 		cif_hw->base_addr = devm_ioremap_resource(dev, res);
 		if (IS_ERR(cif_hw->base_addr))
 			return PTR_ERR(cif_hw->base_addr);

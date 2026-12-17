@@ -22,6 +22,12 @@ properties:
   reg:
     maxItems: 1
 
+  rockchip,shared-registers:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description:
+      PX30 can reference the disabled rockchip,px30-isp alternative that
+      describes the 32 KiB bank at 0xff4a0000 and uses the same IOMMU.
+
   interrupts:
     minItems: 1
     maxItems: 3
@@ -109,7 +115,6 @@ properties:
 
 required:
   - compatible
-  - reg
   - interrupts
   - clocks
   - clock-names
@@ -126,7 +131,9 @@ allOf:
           contains:
             const: rockchip,rk3399-cif-isp
     then:
+      required: [reg]
       properties:
+        rockchip,shared-registers: false
         clocks:
           minItems: 3
           maxItems: 4
@@ -142,6 +149,9 @@ allOf:
     then:
       required:
         - interrupt-names
+      oneOf:
+        - required: [reg]
+        - required: [rockchip,shared-registers]
 
 additionalProperties: false
 

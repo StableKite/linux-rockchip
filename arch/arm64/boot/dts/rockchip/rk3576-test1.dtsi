@@ -10,7 +10,8 @@
 #include "rk3576-rk806.dtsi"
 
 / {
-	es8388_sound: es8388-sound {
+#ifndef RK3576_TEST1_ES8390
+	test1_analog_sound: es8388_sound: es8388-sound {
 		status = "okay";
 		compatible = "rockchip,multicodecs-card";
 		rockchip,card-name = "rockchip-es8388";
@@ -48,9 +49,9 @@
 			press-threshold-microvolt = <2000>;
 		};
 	};
-
-	es8390_sound: es8390-sound {
-		status = "disabled";
+#else
+	test1_analog_sound: es8390_sound: es8390-sound {
+		status = "okay";
 		compatible = "rockchip,multicodecs-card";
 		rockchip,card-name = "rockchip-es8390";
 		hp-det-gpio = <&gpio2 RK_PD3 GPIO_ACTIVE_LOW>;
@@ -87,6 +88,7 @@
 			press-threshold-microvolt = <2000>;
 		};
 	};
+#endif
 
 	vcc_1v8_s0: vcc-1v8-s0 {
 		compatible = "regulator-fixed";
@@ -457,6 +459,7 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c7m1_xfer>;
 
+#ifndef RK3576_TEST1_ES8390
 	es8388: es8388@10 {
 		status = "okay";
 		#sound-dai-cells = <0>;
@@ -469,9 +472,9 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&sai4m3_mclk>;
 	};
-
+#else
 	es8390: es8390@10 {
-		status = "disabled";
+		status = "okay";
 		#sound-dai-cells = <0>;
 		compatible = "everest,es8390", "everest,es8389";
 		reg = <0x10>;
@@ -482,6 +485,7 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&sai4m3_mclk>;
 	};
+#endif
 };
 
 &mipidcphy0 {

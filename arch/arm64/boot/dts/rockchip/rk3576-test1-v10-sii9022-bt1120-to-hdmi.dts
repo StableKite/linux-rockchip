@@ -21,9 +21,9 @@
 };
 
 /*
- * The pins of es8388_sound and sii9022 are multiplexed
+ * The analog sound card and sii9022 share pins
  */
-&es8388_sound {
+&test1_analog_sound {
 	status = "disabled";
 };
 

@@ -48,6 +48,13 @@ respectively, whose reg starts at the same address. MPP owns only the first
 must be disabled while the MPP alternative is enabled. Legacy nodes with
 their own reg remain supported.
 
+PX30/RK3326 MPP VEPU2 and VDPU2 can reference the rockchip,px30-vpu
+node at 0xff442000 using the same single phandle. The provider describes
+the full 0x800-byte aperture. The encoder claims the first 0x400 bytes
+and the decoder claims the second 0x400 bytes. A native VPU driver
+claim on the full aperture excludes both MPP drivers, and either MPP
+claim excludes the native driver. The MPP nodes have no reg of their own.
+
 Example:
 
 DT entry:

@@ -27,6 +27,7 @@
 #include <linux/slab.h>
 #include <linux/spinlock.h>
 #include <soc/rockchip/rockchip_iommu.h>
+#include <soc/rockchip/rk3588-isp-unite.h>
 
 #include "dma-iommu.h"
 
@@ -1515,14 +1516,29 @@ static int rk_iommu_of_xlate(struct device *dev,
 {
 	struct platform_device *iommu_dev;
 	struct rk_iommudata *data;
-
-	data = devm_kzalloc(dma_dev, sizeof(*data), GFP_KERNEL);
-	if (!data)
-		return -ENOMEM;
+	struct rk_iommu *iommu;
+	bool shared_unite = of_device_is_compatible(args->np, RK3588_ISP_UNITE_MMU);
+	int ret = -EPROBE_DEFER;
 
 	iommu_dev = of_find_device_by_node(args->np);
+	if (!iommu_dev)
+		goto clear_incomplete_fwspec;
 
-	data->iommu = platform_get_drvdata(iommu_dev);
+	/* The combined provider needs both banks before accepting a client. */
+	if (shared_unite && !device_trylock(&iommu_dev->dev))
+		goto put_device;
+	iommu = platform_get_drvdata(iommu_dev);
+	if (shared_unite)
+		device_unlock(&iommu_dev->dev);
+	if (!iommu)
+		goto put_device;
+
+	data = devm_kzalloc(dma_dev, sizeof(*data), GFP_KERNEL);
+	if (!data) {
+		ret = -ENOMEM;
+		goto put_device;
+	}
+	data->iommu = iommu;
 
 	if (strstr(dev_name(dev), "vop"))
 		data->defer_attach = true;
@@ -1532,6 +1548,14 @@ static int rk_iommu_of_xlate(struct device *dev,
 	platform_device_put(iommu_dev);
 
 	return 0;
+
+put_device:
+	platform_device_put(iommu_dev);
+clear_incomplete_fwspec:
+	/* OF has already cached the ops. Let the next probe retry xlate. */
+	if (!dev_iommu_priv_get(dev))
+		iommu_fwspec_free(dev);
+	return ret;
 }
 
 static void rk_iommu_get_resv_regions(struct device *dev, struct list_head *head)
@@ -1600,9 +1624,18 @@ static int rk_iommu_probe(struct platform_device *pdev)
 	struct device *dev = &pdev->dev;
 	struct rk_iommu *iommu;
 	struct resource *res;
+	struct rk3588_isp_unite_regs shared;
 	const struct rk_iommu_ops *ops;
+	bool shared_unite = of_device_is_compatible(dev->of_node, RK3588_ISP_UNITE_MMU);
 	int num_res = pdev->num_resources;
 	int err, i;
+
+	if (shared_unite) {
+		err = rk3588_isp_unite_get_regs(dev->of_node, &shared);
+		if (err)
+			return dev_err_probe(dev, err, "shared ISP MMU banks unavailable\n");
+		num_res = RK3588_ISP_UNITE_BANKS;
+	}
 
 	iommu = devm_kzalloc(dev, sizeof(*iommu), GFP_KERNEL);
 	if (!iommu)
@@ -1636,12 +1669,15 @@ static int rk_iommu_probe(struct platform_device *pdev)
 		return -ENOMEM;
 
 	for (i = 0; i < num_res; i++) {
-		res = platform_get_resource(pdev, IORESOURCE_MEM, i);
+		res = shared_unite ? &shared.mmu[i] : platform_get_resource(pdev, IORESOURCE_MEM, i);
 		if (!res)
 			continue;
-		iommu->bases[i] = devm_ioremap_resource(&pdev->dev, res);
-		if (IS_ERR(iommu->bases[i]))
+		iommu->bases[i] = devm_ioremap_resource(dev, res);
+		if (IS_ERR(iommu->bases[i])) {
+			if (shared_unite)
+				return PTR_ERR(iommu->bases[i]);
 			continue;
+		}
 		iommu->num_mmu++;
 	}
 	if (iommu->num_mmu == 0)
@@ -1650,6 +1686,8 @@ static int rk_iommu_probe(struct platform_device *pdev)
 	iommu->num_irq = platform_irq_count(pdev);
 	if (iommu->num_irq < 0)
 		return iommu->num_irq;
+	if (shared_unite && iommu->num_irq != RK3588_ISP_UNITE_BANKS)
+		return -EINVAL;
 
 	iommu->reset_disabled = device_property_read_bool(dev,
 					"rockchip,disable-mmu-reset");
@@ -1850,6 +1888,9 @@ static const struct of_device_id rk_iommu_dt_ids[] = {
 		.data = &iommu_data_ops_v1,
 	},
 	{	.compatible = "rockchip,iommu-v2",
+		.data = &iommu_data_ops_v2,
+	},
+	{	.compatible = RK3588_ISP_UNITE_MMU,
 		.data = &iommu_data_ops_v2,
 	},
 	{	.compatible = "rockchip,iommu-v3",
