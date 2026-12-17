@@ -33,7 +33,9 @@ properties:
       - const: allwinner,sun50i-h6-i2s
       - const: allwinner,sun50i-r329-i2s
       - items:
-          - const: allwinner,sun20i-d1-i2s
+          - enum:
+              - allwinner,sun20i-d1-i2s
+              - allwinner,sun60i-a733-i2s
           - const: allwinner,sun50i-r329-i2s
 
   reg:
@@ -60,7 +62,23 @@ properties:
   resets:
     maxItems: 1
 
+  allwinner,hdmi-audio:
+    type: boolean
+    description:
+      The four serial data outputs are wired to the internal HDMI
+      transmitter. Each output carries one pair of PCM channels.
+
 allOf:
+  - if:
+      properties:
+        compatible:
+          not:
+            contains:
+              const: allwinner,sun60i-a733-i2s
+    then:
+      properties:
+        allwinner,hdmi-audio: false
+
   - if:
       properties:
         compatible:

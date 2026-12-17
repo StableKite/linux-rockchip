@@ -1,5 +1,6 @@
 config AIC8800_WLAN_SUPPORT
-	tristate "AIC8800 wlan Support"
+	tristate "AIC8800 SDIO Wi-Fi"
+	depends on MMC && CFG80211 && m
 	help
 	  This is support for aic wifi driver.
 

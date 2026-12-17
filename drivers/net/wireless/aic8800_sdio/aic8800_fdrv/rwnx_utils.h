@@ -82,8 +82,6 @@ struct rwnx_ipc_dbgdump_elem {
 	struct rwnx_ipc_elem_var buf;
 };
 
-static const u32 rwnx_rxbuff_pattern = 0xCAFEFADE;
-
 /*
  * Maximum Length of Radiotap header vendor specific data(in bytes)
  */
@@ -130,4 +128,6 @@ struct rwnx_ipc_rxbuf_elems {
 };
 
 #endif /* CONFIG_RWNX_FULLMAC */
+int rwnx_init_aic(struct rwnx_hw *rwnx_hw);
+
 #endif /* _RWNX_IPC_UTILS_H_ */

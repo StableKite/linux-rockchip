@@ -113,6 +113,7 @@ EXPORT_SYMBOL_GPL(xenbus_strstate);
 
 /**
  * xenbus_watch_path - register a watch
+ * @will_handle: Optional predicate that accepts an event for callback delivery
  * @dev: xenbus device
  * @path: path to watch
  * @watch: watch to register
@@ -154,6 +155,7 @@ EXPORT_SYMBOL_GPL(xenbus_watch_path);
 
 /**
  * xenbus_watch_pathfmt - register a watch on a sprintf-formatted path
+ * @will_handle: Optional predicate that accepts an event for callback delivery
  * @dev: xenbus device
  * @watch: watch to register
  * @callback: callback to register
@@ -195,7 +197,7 @@ int xenbus_watch_pathfmt(struct xenbus_device *dev,
 }
 EXPORT_SYMBOL_GPL(xenbus_watch_pathfmt);
 
-static void xenbus_switch_fatal(struct xenbus_device *, int, int,
+static __printf(4, 5) void xenbus_switch_fatal(struct xenbus_device *, int, int,
 				const char *, ...);
 
 static int
@@ -278,7 +280,7 @@ int xenbus_frontend_closed(struct xenbus_device *dev)
 }
 EXPORT_SYMBOL_GPL(xenbus_frontend_closed);
 
-static void xenbus_va_dev_error(struct xenbus_device *dev, int err,
+static __printf(3, 0) void xenbus_va_dev_error(struct xenbus_device *dev, int err,
 				const char *fmt, va_list ap)
 {
 	unsigned int len;
@@ -346,7 +348,7 @@ void xenbus_dev_fatal(struct xenbus_device *dev, int err, const char *fmt, ...)
 }
 EXPORT_SYMBOL_GPL(xenbus_dev_fatal);
 
-/**
+/*
  * Equivalent to xenbus_dev_fatal(dev, err, fmt, args), but helps
  * avoiding recursion within xenbus_switch_state.
  */
@@ -453,7 +455,7 @@ void xenbus_teardown_ring(void **vaddr, unsigned int nr_pages,
 }
 EXPORT_SYMBOL_GPL(xenbus_teardown_ring);
 
-/**
+/*
  * Allocate an event channel for the given xenbus_device, assigning the newly
  * created local port to *port.  Return 0 on success, or -errno on error.  On
  * error, the device will switch to XenbusStateClosing, and the error will be
@@ -480,7 +482,11 @@ EXPORT_SYMBOL_GPL(xenbus_alloc_evtchn);
 
 
 /**
- * Free an existing event channel. Returns 0 on success or -errno on error.
+ * xenbus_free_evtchn - Close an existing event channel
+ * @dev: Xenbus device associated with the event channel
+ * @port: Local event-channel port to close
+ *
+ * Return: 0 on success or a negative error code.
  */
 int xenbus_free_evtchn(struct xenbus_device *dev, evtchn_port_t port)
 {

@@ -13,6 +13,11 @@
  * Marek Szyprowski, <m.szyprowski@samsung.com>
  */
 
+#include <linux/dma-buf.h>
+#include <linux/mm.h>
+#include <linux/pm_runtime.h>
+#include <linux/slab.h>
+#include <linux/soc/sunxi/sun60i-iommu.h>
 #include <media/v4l2-device.h>
 #include <media/v4l2-ioctl.h>
 #include <media/v4l2-event.h>
@@ -21,6 +26,298 @@
 #include "cedrus.h"
 #include "cedrus_dec.h"
 #include "cedrus_hw.h"
+
+int cedrus_a733_input_alloc(struct cedrus_ctx *ctx)
+{
+	struct device *dev = ctx->dev->dev;
+	struct cedrus_a733_input *input;
+	size_t capacity = ctx->src_fmt.sizeimage;
+	int ret;
+
+	if (!sun60i_iommu_dma_ready(dev))
+		return -EIO;
+	if (!capacity || capacity > U32_MAX / 8)
+		return -EINVAL;
+	input = kzalloc(sizeof(*input), GFP_KERNEL);
+	if (!input)
+		return -ENOMEM;
+
+	/* The bitstream end register can point to the first byte after the payload. */
+	input->size = PAGE_ALIGN(capacity + 1);
+	input->cpu = dma_alloc_coherent(dev, input->size, &input->dma, GFP_KERNEL);
+	if (!input->cpu) {
+		ret = -ENOMEM;
+		goto free_input;
+	}
+	if (input->dma > U32_MAX || input->size - 1 > U32_MAX - input->dma) {
+		ret = -ERANGE;
+		goto free_dma;
+	}
+	ctx->a733_input = input;
+	return 0;
+
+free_dma:
+	dma_free_coherent(dev, input->size, input->cpu, input->dma);
+free_input:
+	kfree(input);
+	return ret;
+}
+
+void cedrus_a733_input_free(struct cedrus_ctx *ctx)
+{
+	struct cedrus_a733_input *input = ctx->a733_input;
+
+	if (!input)
+		return;
+	ctx->a733_input = NULL;
+	dma_free_coherent(ctx->dev->dev, input->size, input->cpu, input->dma);
+	kfree(input);
+}
+
+void cedrus_a733_dma_retain(struct cedrus_ctx *ctx)
+{
+	struct cedrus_dev *dev = ctx->dev;
+	struct cedrus_a733_dma_state *dma = ctx->a733_dma;
+
+	mutex_lock(&dma->lock);
+	if (!dma->retained) {
+		sun60i_iommu_dma_quarantine(dev->dev);
+		WRITE_ONCE(dma->retained, true);
+		pm_runtime_get_noresume(dev->dev);
+		dev->a733_retained_dma = dma;
+		dev->a733_retained_input = ctx->a733_input;
+		ctx->a733_input = NULL;
+		vb2_queue_error(v4l2_m2m_get_src_vq(ctx->fh.m2m_ctx));
+		vb2_queue_error(v4l2_m2m_get_dst_vq(ctx->fh.m2m_ctx));
+	}
+	mutex_unlock(&dma->lock);
+}
+
+static int cedrus_a733_input_stage(struct cedrus_ctx *ctx, struct vb2_buffer *src)
+{
+	struct cedrus_a733_input *input = ctx->a733_input;
+	struct dma_buf *dmabuf = src->planes[0].dbuf;
+	size_t payload = vb2_get_plane_payload(src, 0);
+	const void *bytes;
+	int ret;
+
+	if (!input || !payload || payload > ctx->src_fmt.sizeimage ||
+	    payload > vb2_plane_size(src, 0) || src->planes[0].data_offset)
+		return -EINVAL;
+	bytes = vb2_plane_vaddr(src, 0);
+	if (!bytes)
+		return -EFAULT;
+	if (dmabuf) {
+		ret = dma_buf_begin_cpu_access(dmabuf, DMA_FROM_DEVICE);
+		if (ret)
+			return ret;
+	}
+	memcpy(input->cpu, bytes, payload);
+	if (dmabuf) {
+		ret = dma_buf_end_cpu_access(dmabuf, DMA_FROM_DEVICE);
+		if (ret)
+			return ret;
+	}
+	memset(input->cpu + payload, 0, input->size - payload);
+	dma_wmb();
+	return 0;
+}
+
+static struct cedrus_a733_dma_buffer *
+cedrus_a733_alloc_buffer(struct cedrus_ctx *ctx, size_t size, unsigned long attrs)
+{
+	struct device *dev = ctx->dev->dev;
+	struct cedrus_a733_dma_buffer *buffer;
+	int ret;
+
+	if (!size || !sun60i_iommu_dma_ready(dev))
+		return ERR_PTR(-EIO);
+	buffer = kzalloc(sizeof(*buffer), GFP_KERNEL);
+	if (!buffer)
+		return ERR_PTR(-ENOMEM);
+	buffer->cpu = dma_alloc_attrs(dev, size, &buffer->dma, GFP_KERNEL, attrs);
+	if (!buffer->cpu) {
+		ret = -ENOMEM;
+		goto free_buffer;
+	}
+	if (buffer->dma > U32_MAX || size - 1 > U32_MAX - buffer->dma) {
+		ret = -ERANGE;
+		goto free_dma;
+	}
+	buffer->size = size;
+	buffer->attrs = attrs;
+	return buffer;
+
+free_dma:
+	dma_free_attrs(dev, size, buffer->cpu, buffer->dma, attrs);
+free_buffer:
+	kfree(buffer);
+	return ERR_PTR(ret);
+}
+
+static void cedrus_a733_free_buffer(struct cedrus_ctx *ctx, struct cedrus_a733_dma_buffer *buffer)
+{
+	dma_free_attrs(ctx->dev->dev, buffer->size, buffer->cpu, buffer->dma, buffer->attrs);
+	kfree(buffer);
+}
+
+int cedrus_a733_dma_init(struct cedrus_ctx *ctx)
+{
+	struct cedrus_a733_dma_state *dma;
+
+	if (!ctx->dev->a733)
+		return 0;
+	dma = kzalloc(sizeof(*dma), GFP_KERNEL);
+	if (!dma)
+		return -ENOMEM;
+	mutex_init(&dma->lock);
+	INIT_LIST_HEAD(&dma->workspace);
+	ctx->a733_dma = dma;
+	return 0;
+}
+
+void *cedrus_dma_alloc(struct cedrus_ctx *ctx, size_t size, dma_addr_t *addr, unsigned long attrs)
+{
+	struct cedrus_a733_dma_state *dma = ctx->a733_dma;
+	struct cedrus_a733_dma_buffer *buffer;
+	void *cpu = NULL;
+
+	if (!dma)
+		return dma_alloc_attrs(ctx->dev->dev, size, addr, GFP_KERNEL, attrs);
+	mutex_lock(&dma->lock);
+	if (!dma->retained) {
+		buffer = cedrus_a733_alloc_buffer(ctx, size, attrs);
+		if (!IS_ERR(buffer)) {
+			list_add(&buffer->entry, &dma->workspace);
+			*addr = buffer->dma;
+			cpu = buffer->cpu;
+		}
+	}
+	mutex_unlock(&dma->lock);
+	return cpu;
+}
+
+void cedrus_dma_free(struct cedrus_ctx *ctx, size_t size, void *cpu, dma_addr_t addr, unsigned long attrs)
+{
+	struct cedrus_a733_dma_state *dma = ctx->a733_dma;
+	struct cedrus_a733_dma_buffer *buffer;
+
+	if (!dma) {
+		dma_free_attrs(ctx->dev->dev, size, cpu, addr, attrs);
+		return;
+	}
+	mutex_lock(&dma->lock);
+	if (!dma->retained) {
+		list_for_each_entry(buffer, &dma->workspace, entry) {
+			if (buffer->cpu == cpu && buffer->dma == addr) {
+				list_del(&buffer->entry);
+				cedrus_a733_free_buffer(ctx, buffer);
+				break;
+			}
+		}
+	}
+	mutex_unlock(&dma->lock);
+}
+
+void cedrus_a733_workspace_cleanup(struct cedrus_ctx *ctx)
+{
+	struct cedrus_a733_dma_state *dma = ctx->a733_dma;
+	struct cedrus_a733_dma_buffer *buffer, *next;
+
+	if (!dma)
+		return;
+	mutex_lock(&dma->lock);
+	if (!dma->retained) {
+		list_for_each_entry_safe(buffer, next, &dma->workspace, entry) {
+			list_del(&buffer->entry);
+			cedrus_a733_free_buffer(ctx, buffer);
+		}
+	}
+	mutex_unlock(&dma->lock);
+}
+
+void cedrus_a733_dma_cleanup(struct cedrus_ctx *ctx)
+{
+	struct cedrus_a733_dma_state *dma = ctx->a733_dma;
+	unsigned int i;
+
+	/* Queue release has drained the current mem2mem job and its callbacks. */
+	if (!dma || dma->retained)
+		return;
+	cedrus_a733_input_free(ctx);
+	cedrus_a733_workspace_cleanup(ctx);
+	for (i = 0; i < ARRAY_SIZE(dma->capture); i++)
+		if (dma->capture[i])
+			cedrus_a733_free_buffer(ctx, dma->capture[i]);
+	kfree(dma);
+}
+
+int cedrus_a733_capture_prepare(struct cedrus_ctx *ctx, struct vb2_buffer *vb)
+{
+	struct cedrus_a733_dma_state *dma = ctx->a733_dma;
+	struct cedrus_a733_dma_buffer *old, *frame;
+	size_t size = ctx->dst_fmt.sizeimage;
+	int ret = 0;
+
+	if (vb->index >= ARRAY_SIZE(dma->capture) || !size)
+		return -EINVAL;
+	mutex_lock(&dma->lock);
+	if (dma->retained) {
+		ret = -EIO;
+		goto unlock;
+	}
+	/*
+	 * Keep the private frame by queue slot even when VB2 replaces an
+	 * imported DMA-BUF. An admitted job may still read it as a reference.
+	 * A format size change requires an idle CAPTURE queue.
+	 */
+	old = dma->capture[vb->index];
+	if (old) {
+		if (old->size == size)
+			goto unlock;
+		/* Size negotiation must not replace a live reference. */
+		if (vb2_is_streaming(vb->vb2_queue)) {
+			ret = -EBUSY;
+			goto unlock;
+		}
+	}
+	frame = cedrus_a733_alloc_buffer(ctx, size, 0);
+	if (IS_ERR(frame)) {
+		ret = PTR_ERR(frame);
+		goto unlock;
+	}
+	dma->capture[vb->index] = frame;
+	if (old)
+		cedrus_a733_free_buffer(ctx, old);
+unlock:
+	mutex_unlock(&dma->lock);
+	return ret;
+}
+
+int cedrus_a733_capture_publish(struct cedrus_ctx *ctx, struct vb2_buffer *vb)
+{
+	struct cedrus_a733_dma_state *dma = ctx->a733_dma;
+	struct cedrus_a733_dma_buffer *frame;
+	struct dma_buf *dmabuf = vb->planes[0].dbuf;
+	size_t size = ctx->dst_fmt.sizeimage;
+	void *dst;
+	int ret;
+
+	if (READ_ONCE(dma->retained) || vb->index >= ARRAY_SIZE(dma->capture))
+		return -EIO;
+	frame = dma->capture[vb->index];
+	dst = vb2_plane_vaddr(vb, 0);
+	if (!frame || !dst || frame->size != size || size > vb2_plane_size(vb, 0))
+		return -EINVAL;
+	if (dmabuf) {
+		ret = dma_buf_begin_cpu_access(dmabuf, DMA_TO_DEVICE);
+		if (ret)
+			return ret;
+	}
+	dma_rmb();
+	memcpy(dst, frame->cpu, size);
+	return dmabuf ? dma_buf_end_cpu_access(dmabuf, DMA_TO_DEVICE) : 0;
+}
 
 void cedrus_device_run(void *priv)
 {
@@ -38,6 +335,22 @@ void cedrus_device_run(void *priv)
 
 	if (src_req)
 		v4l2_ctrl_request_setup(src_req, &ctx->hdl);
+
+	if (dev->a733 && (!READ_ONCE(dev->a733_online) || !sun60i_iommu_dma_ready(dev->dev))) {
+		vb2_queue_error(v4l2_m2m_get_src_vq(ctx->fh.m2m_ctx));
+		vb2_queue_error(v4l2_m2m_get_dst_vq(ctx->fh.m2m_ctx));
+		error = -EIO;
+		goto complete_request;
+	}
+	if (dev->a733) {
+		if (!cedrus_dst_buf_addr(ctx, &run.dst->vb2_buf, 0)) {
+			error = -EINVAL;
+			goto complete_request;
+		}
+		error = cedrus_a733_input_stage(ctx, &run.src->vb2_buf);
+		if (error)
+			goto complete_request;
+	}
 
 	switch (ctx->src_fmt.pixelformat) {
 	case V4L2_PIX_FMT_MPEG2_SLICE:
@@ -95,10 +408,15 @@ void cedrus_device_run(void *priv)
 	cedrus_dst_format_set(dev, &ctx->dst_fmt);
 
 	error = dev->dec_ops[ctx->current_codec]->setup(ctx, &run);
+	if (!error && dev->a733 && !sun60i_iommu_dma_ready(dev->dev)) {
+		cedrus_a733_dma_retain(ctx);
+		error = -EIO;
+	}
 	if (error)
 		v4l2_err(&ctx->dev->v4l2_dev,
 			 "Failed to setup decoding job: %d\n", error);
 
+complete_request:
 	/* Complete request(s) controls if needed. */
 
 	if (src_req)

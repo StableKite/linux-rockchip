@@ -139,6 +139,10 @@ void media_devnode_unregister_prepare(struct media_devnode *devnode);
  */
 void media_devnode_unregister(struct media_devnode *devnode);
 
+struct media_device *
+media_devnode_get_media(struct media_devnode *devnode,
+			void (**put)(struct media_device *mdev));
+
 /**
  * media_devnode_data - returns a pointer to the &media_devnode
  *

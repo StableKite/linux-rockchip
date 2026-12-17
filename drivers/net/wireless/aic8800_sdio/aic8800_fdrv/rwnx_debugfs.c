@@ -1,4 +1,4 @@
-/**
+/*
  ******************************************************************************
  *
  * @file rwnx_debugfs.c
@@ -530,89 +530,6 @@ static ssize_t rwnx_dbgfs_acsinfo_read(struct file *file,
 }
 
 DEBUGFS_READ_FILE_OPS(acsinfo);
-
-static ssize_t rwnx_dbgfs_fw_dbg_read(struct file *file,
-										   char __user *user_buf,
-										   size_t count, loff_t *ppos)
-{
-	char help[] = "usage: [MOD:<ALL|KE|DBG|IPC|DMA|MM|TX|RX|PHY>]* "
-		"[DBG:<NONE|CRT|ERR|WRN|INF|VRB>]\n";
-
-	return simple_read_from_buffer(user_buf, count, ppos, help, sizeof(help));
-}
-
-
-static ssize_t rwnx_dbgfs_fw_dbg_write(struct file *file,
-											const char __user *user_buf,
-											size_t count, loff_t *ppos)
-{
-	struct rwnx_hw *priv = file->private_data;
-	char buf[32];
-	int idx = 0;
-	u32 mod = 0;
-	size_t len = min_t(size_t, count, sizeof(buf) - 1);
-
-	if (copy_from_user(buf, user_buf, len))
-		return -EFAULT;
-	buf[len] = '\0';
-
-#define RWNX_MOD_TOKEN(str, val)                                        \
-	do {								\
-		if (strncmp(&buf[idx], str, sizeof(str) - 1) == 0) {               \
-			idx += sizeof(str) - 1;                                         \
-			mod |= val;                                                     \
-			continue;                                                       \
-		}									\
-	} while (0)
-
-#define RWNX_DBG_TOKEN(str, val)                                \
-	do {							\
-		if (strncmp(&buf[idx], str, sizeof(str) - 1) == 0) {        \
-			idx += sizeof(str) - 1;                                 \
-			dbg = val;                                              \
-			goto dbg_done;                                          \
-		}								\
-	} while (0)
-
-	while ((idx + 4) < len) {
-		if (strncmp(&buf[idx], "MOD:", 4) == 0) {
-			idx += 4;
-			RWNX_MOD_TOKEN("ALL", 0xffffffff);
-			RWNX_MOD_TOKEN("KE",  BIT(0));
-			RWNX_MOD_TOKEN("DBG", BIT(1));
-			RWNX_MOD_TOKEN("IPC", BIT(2));
-			RWNX_MOD_TOKEN("DMA", BIT(3));
-			RWNX_MOD_TOKEN("MM",  BIT(4));
-			RWNX_MOD_TOKEN("TX",  BIT(5));
-			RWNX_MOD_TOKEN("RX",  BIT(6));
-			RWNX_MOD_TOKEN("PHY", BIT(7));
-			idx++;
-		} else if (strncmp(&buf[idx], "DBG:", 4) == 0) {
-			u32 dbg = 0;
-			idx += 4;
-			RWNX_DBG_TOKEN("NONE", 0);
-			RWNX_DBG_TOKEN("CRT",  1);
-			RWNX_DBG_TOKEN("ERR",  2);
-			RWNX_DBG_TOKEN("WRN",  3);
-			RWNX_DBG_TOKEN("INF",  4);
-			RWNX_DBG_TOKEN("VRB",  5);
-			idx++;
-			continue;
-		  dbg_done:
-			rwnx_send_dbg_set_sev_filter_req(priv, dbg);
-		} else {
-			idx++;
-		}
-	}
-
-	if (mod) {
-		rwnx_send_dbg_set_mod_filter_req(priv, mod);
-	}
-
-	return count;
-}
-
-DEBUGFS_READ_WRITE_FILE_OPS(fw_dbg);
 
 static ssize_t rwnx_dbgfs_sys_stats_read(struct file *file,
 										 char __user *user_buf,
@@ -1232,23 +1149,24 @@ static ssize_t rwnx_dbgfs_regdbg_write(struct file *file,
 {
 	struct rwnx_hw *priv = file->private_data;
 	char buf[32];
-	u32 addr,val, oper;
+	u32 addr, oper;
 	size_t len = min_t(size_t, count, sizeof(buf) - 1);
-    	struct dbg_mem_read_cfm mem_read_cfm;
-    	int ret;
+	struct dbg_mem_read_cfm mem_read_cfm;
+	int ret;
 
 	if (copy_from_user(buf, user_buf, len))
 		return -EFAULT;
 
-    	buf[len] = '\0';
+	buf[len] = '\0';
 
-	if (sscanf(buf, "%x %x %x" , &oper, &addr, &val ) > 0)
-		printk("addr=%x, val=%x,oper=%d\n", addr, val, oper);
+	if (sscanf(buf, "%x %x", &oper, &addr) != 2 || oper)
+		return -EINVAL;
 
-    	if(oper== 0) {
-		ret = rwnx_send_dbg_mem_read_req(priv, addr, &mem_read_cfm);
-        	printk("[0x%x] = [0x%x]\n", mem_read_cfm.memaddr, mem_read_cfm.memdata);
-    	}
+	ret = rwnx_send_dbg_mem_read_req(priv, addr, &mem_read_cfm);
+	if (ret)
+		return ret;
+
+	pr_info("[0x%x] = [0x%x]\n", mem_read_cfm.memaddr, mem_read_cfm.memdata);
 
 	return count;
 }
@@ -2265,7 +2183,7 @@ error:
 			"Error while (un)registering debug entry for sta %d\n", sta_idx);
 }
 
-void _rwnx_dbgfs_rc_stat_write(struct rwnx_debugfs *rwnx_debugfs, uint8_t sta_idx)
+static void _rwnx_dbgfs_rc_stat_write(struct rwnx_debugfs *rwnx_debugfs, uint8_t sta_idx)
 {
 	uint8_t widx = rwnx_debugfs->rc_write;
 	if (rwnx_debugfs->rc_sta[widx] != 0XFF) {

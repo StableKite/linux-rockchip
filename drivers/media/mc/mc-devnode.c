@@ -45,6 +45,26 @@ static dev_t media_dev_t;
 static DEFINE_MUTEX(media_devnode_lock);
 static DECLARE_BITMAP(media_devnode_nums, MEDIA_NUM_DEVICES);
 
+struct media_device *
+media_devnode_get_media(struct media_devnode *devnode,
+			void (**put)(struct media_device *mdev))
+{
+	struct media_device *mdev = NULL;
+
+	*put = NULL;
+	mutex_lock(&media_devnode_lock);
+	if (media_devnode_is_registered(devnode)) {
+		mdev = devnode->media_dev;
+		if (mdev && mdev->ops && mdev->ops->get) {
+			mdev->ops->get(mdev);
+			*put = mdev->ops->put;
+		}
+	}
+	mutex_unlock(&media_devnode_lock);
+
+	return mdev;
+}
+
 /* Called when the last user of the media device exits. */
 static void media_devnode_release(struct device *cd)
 {

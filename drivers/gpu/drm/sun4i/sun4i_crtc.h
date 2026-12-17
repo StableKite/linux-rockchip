@@ -12,6 +12,7 @@
 struct sun4i_crtc {
 	struct drm_crtc			crtc;
 	struct drm_pending_vblank_event	*event;
+	int				modeset_error;
 
 	struct sunxi_engine		*engine;
 	struct sun4i_tcon		*tcon;

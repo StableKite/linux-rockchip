@@ -5425,6 +5425,12 @@ int xhci_gen_setup(struct usb_hcd *hcd, xhci_get_quirks_t get_quirks)
 		return retval;
 	xhci_dbg(xhci, "Reset complete\n");
 
+	if (xhci->post_setup_reset) {
+		retval = xhci->post_setup_reset(hcd);
+		if (retval)
+			return retval;
+	}
+
 	/*
 	 * On some xHCI controllers (e.g. R-Car SoCs), the AC64 bit (bit 0)
 	 * of HCCPARAMS1 is set to 1. However, the xHCs don't support 64-bit

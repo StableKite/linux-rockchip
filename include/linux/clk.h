@@ -200,6 +200,7 @@ bool clk_is_match(const struct clk *p, const struct clk *q);
  * Returns success (0) or negative errno.
  */
 int clk_rate_exclusive_get(struct clk *clk);
+int devm_clk_rate_exclusive_get(struct device *dev, struct clk *clk);
 
 /**
  * clk_rate_exclusive_put - release exclusivity over the rate control of a
@@ -287,6 +288,11 @@ static inline bool clk_is_match(const struct clk *p, const struct clk *q)
 }
 
 static inline int clk_rate_exclusive_get(struct clk *clk)
+{
+	return 0;
+}
+
+static inline int devm_clk_rate_exclusive_get(struct device *dev, struct clk *clk)
 {
 	return 0;
 }

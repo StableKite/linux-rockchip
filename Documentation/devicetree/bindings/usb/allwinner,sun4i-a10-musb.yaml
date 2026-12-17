@@ -17,6 +17,7 @@ properties:
       - const: allwinner,sun6i-a31-musb
       - const: allwinner,sun8i-a33-musb
       - const: allwinner,sun8i-h3-musb
+      - const: allwinner,sun60i-a733-musb
       - items:
           - enum:
               - allwinner,sun8i-a83t-musb
@@ -37,7 +38,14 @@ properties:
     const: mc
 
   clocks:
-    maxItems: 1
+    minItems: 1
+    maxItems: 3
+
+  clock-names:
+    items:
+      - const: bus
+      - const: sys
+      - const: mbus
 
   resets:
     maxItems: 1
@@ -49,6 +57,11 @@ properties:
     const: usb
 
   extcon:
+    $ref: /schemas/types.yaml#/definitions/phandle-array
+    maxItems: 1
+    items:
+      minItems: 1
+      maxItems: 2
     description: Extcon specifier for the OTG PHY
 
   dr_mode:
@@ -72,18 +85,39 @@ required:
   - dr_mode
   - extcon
 
-if:
-  properties:
-    compatible:
-      contains:
-        enum:
-          - allwinner,sun6i-a31-musb
-          - allwinner,sun8i-a33-musb
-          - allwinner,sun8i-h3-musb
+allOf:
+  - if:
+      properties:
+        compatible:
+          contains:
+            enum:
+              - allwinner,sun6i-a31-musb
+              - allwinner,sun8i-a33-musb
+              - allwinner,sun8i-h3-musb
+              - allwinner,sun60i-a733-musb
+    then:
+      required:
+        - resets
 
-then:
-  required:
-    - resets
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: allwinner,sun60i-a733-musb
+    then:
+      properties:
+        clocks:
+          items:
+            - description: OTG AHB bus clock
+            - description: USB subsystem AHB bus clock
+            - description: MSI-Lite2 MBUS clock
+      required:
+        - clock-names
+    else:
+      properties:
+        clocks:
+          maxItems: 1
+        clock-names: false
 
 additionalProperties: false
 

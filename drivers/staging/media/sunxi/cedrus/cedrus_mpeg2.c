@@ -145,7 +145,7 @@ static int cedrus_mpeg2_setup(struct cedrus_ctx *ctx, struct cedrus_run *run)
 
 	/* Source beginning and end addresses. */
 
-	src_buf_addr = vb2_dma_contig_plane_dma_addr(&run->src->vb2_buf, 0);
+	src_buf_addr = cedrus_src_buf_addr(ctx, &run->src->vb2_buf);
 
 	reg = VE_DEC_MPEG_VLD_ADDR_BASE(src_buf_addr);
 	reg |= VE_DEC_MPEG_VLD_ADDR_VALID_PIC_DATA;

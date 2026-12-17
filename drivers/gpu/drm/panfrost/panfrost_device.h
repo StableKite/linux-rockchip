@@ -24,6 +24,13 @@ struct panfrost_perfcnt;
 #define NUM_JOB_SLOTS 3
 #define MAX_PM_DOMAINS 3
 
+enum panfrost_drv_comp_bits {
+	PANFROST_COMP_BIT_GPU,
+	PANFROST_COMP_BIT_JOB,
+	PANFROST_COMP_BIT_MMU,
+	PANFROST_COMP_BIT_MAX
+};
+
 struct panfrost_features {
 	u16 id;
 	u16 revision;
@@ -60,7 +67,13 @@ struct panfrost_features {
  * Features that cannot be automatically detected and need matching using the
  * compatible string, typically SoC-specific.
  */
+enum panfrost_gpu_pm {
+	/* Gate clocks and assert reset before genpd powers the GPU off. */
+	GPU_PM_RT,
+};
+
 struct panfrost_compatible {
+	unsigned long pm_features;
 	/* Supplies count and names. */
 	int num_supplies;
 	const char * const *supply_names;
@@ -82,6 +95,8 @@ struct panfrost_device {
 	struct platform_device *pdev;
 
 	void __iomem *iomem;
+	int gpu_irq;
+	int mmu_irq;
 	struct clk *clock;
 	struct clk *bus_clock;
 	struct regulator_bulk_data *regulators;
@@ -93,6 +108,7 @@ struct panfrost_device {
 
 	struct panfrost_features features;
 	const struct panfrost_compatible *comp;
+	DECLARE_BITMAP(is_suspended, PANFROST_COMP_BIT_MAX);
 
 	spinlock_t as_lock;
 	unsigned long as_in_use_mask;

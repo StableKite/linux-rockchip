@@ -455,7 +455,8 @@ static ssize_t dwc3_mode_write(struct file *file,
 		mode = DWC3_GCTL_PRTCAP_OTG;
 
 #if defined(CONFIG_ARCH_ROCKCHIP) && defined(CONFIG_NO_GKI)
-	dwc->desired_role_sw_mode = mode;
+	if (dwc->rockchip_role_switch_quirk)
+		dwc->desired_role_sw_mode = mode;
 #endif
 
 	dwc3_set_mode(dwc, mode);

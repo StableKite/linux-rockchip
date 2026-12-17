@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: (GPL-2.0+ OR MIT) */
+
+&{/aliases} {
+	ethernet0 = "/soc/ethernet@5030000";
+};
+
+&emac1 {
+	phy-handle = <&expansion_phy>;
+	status = "okay";
+};
+
+&pwm {
+	assigned-clocks = <&pwm 5>;
+	assigned-clock-rates = <24000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm5_pin>;
+	status = "okay";
+};

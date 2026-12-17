@@ -27,6 +27,16 @@ allOf:
       $ref: usb.yaml#
     else:
       $ref: usb-xhci.yaml#
+  - if:
+      properties:
+        compatible:
+          not:
+            contains:
+              const: allwinner,sun60i-a733-dwc3
+    then:
+      properties:
+        resets:
+          maxItems: 1
 
 properties:
   compatible:
@@ -69,6 +79,7 @@ properties:
         - true
 
   dma-coherent: true
+  power-domains: true
 
   iommus:
     maxItems: 1
@@ -93,6 +104,7 @@ properties:
 
   resets:
     minItems: 1
+    maxItems: 2
 
   snps,usb2-lpm-disable:
     description: Indicate if we don't want to enable USB2 HW LPM for host

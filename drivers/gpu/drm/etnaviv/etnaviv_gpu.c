@@ -8,11 +8,16 @@
 #include <linux/delay.h>
 #include <linux/dma-fence.h>
 #include <linux/dma-mapping.h>
+#include <linux/interrupt.h>
+#include <linux/iopoll.h>
 #include <linux/module.h>
+#include <linux/of_clk.h>
 #include <linux/of_device.h>
 #include <linux/platform_device.h>
 #include <linux/pm_runtime.h>
 #include <linux/regulator/consumer.h>
+#include <linux/reset.h>
+#include <linux/soc/sunxi/sunxi_sram.h>
 #include <linux/thermal.h>
 
 #include "etnaviv_cmdbuf.h"
@@ -26,6 +31,40 @@
 #include "state.xml.h"
 #include "state_hi.xml.h"
 #include "cmdstream.xml.h"
+
+#define ETNA_VIP_IRQ_ERRORS			(VIVS_HI_INTR_ACKNOWLEDGE_AXI_BUS_ERROR | \
+						 VIVS_HI_INTR_ACKNOWLEDGE_MMU_EXCEPTION)
+
+struct etnaviv_vip_power {
+	struct clk_bulk_data clocks[4];
+	struct reset_control_bulk_data resets[4];
+	struct clk *parent;
+	struct regulator *supply;
+	unsigned int clocks_on;
+	bool sram_claimed;
+	bool irq_enabled;
+	int resume_error;
+};
+
+int etnaviv_gpu_pm_get_sync(struct etnaviv_gpu *gpu)
+{
+	int ret = pm_runtime_get_sync(gpu->dev);
+
+	if (ret >= 0 && gpu->vip_power) {
+		int err = READ_ONCE(gpu->vip_power->resume_error);
+
+		if (err)
+			return err;
+	}
+
+	return ret;
+}
+
+static void etnaviv_vip_power_fault(struct etnaviv_gpu *gpu, int error)
+{
+	WRITE_ONCE(gpu->a733_fe_faulted, true);
+	WRITE_ONCE(gpu->vip_power->resume_error, error);
+}
 
 static const struct platform_device_id gpu_ids[] = {
 	{ .name = "etnaviv-gpu,2d" },
@@ -329,6 +368,16 @@ static void etnaviv_hw_specs(struct etnaviv_gpu *gpu)
 		gpu->identity.varyings_count -= 1;
 }
 
+bool etnaviv_gpu_is_a733_vip9000(const struct etnaviv_gpu *gpu)
+{
+	const struct etnaviv_chip_identity *id = &gpu->identity;
+
+	return id->model == 0x9000 && id->revision == 0x9202 &&
+	       id->product_id == 0x05090009 && id->customer_id == 0x1000003b &&
+	       id->eco_id == 0x08000000 &&
+	       of_device_is_compatible(gpu->dev->of_node, ETNAVIV_A733_NPU_COMPATIBLE);
+}
+
 static void etnaviv_hw_identify(struct etnaviv_gpu *gpu)
 {
 	u32 chipIdentity;
@@ -479,6 +528,10 @@ static void etnaviv_gpu_load_clock(struct etnaviv_gpu *gpu, u32 clock)
 
 static void etnaviv_gpu_update_clock(struct etnaviv_gpu *gpu)
 {
+	/* Keep the verified A733 module rate and its parent fixed. */
+	if (gpu->vip_power)
+		return;
+
 	if (gpu->identity.minor_features2 &
 	    chipMinorFeatures2_DYNAMIC_FREQUENCY_SCALING) {
 		clk_set_rate(gpu->clk_core,
@@ -495,11 +548,23 @@ static void etnaviv_gpu_update_clock(struct etnaviv_gpu *gpu)
 	}
 }
 
+static int etnaviv_vip_wait_idle(struct etnaviv_gpu *gpu, bool include_fe,
+				 unsigned int timeout_us)
+{
+	/* VIPLite distinguishes all-module idle from idle with FE in WAIT/LINK. */
+	u32 mask = include_fe ? 0x7fffffff : 0x7ffffffe;
+	u32 state;
+
+	return read_poll_timeout(gpu_read, state, (state & mask) == mask,
+				 10, timeout_us, false, gpu, VIVS_HI_IDLE_STATE);
+}
+
 static int etnaviv_hw_reset(struct etnaviv_gpu *gpu)
 {
 	u32 control, idle;
 	unsigned long timeout;
 	bool failed = true;
+	int ret;
 
 	/* We hope that the GPU resets in under one second */
 	timeout = jiffies + msecs_to_jiffies(1000);
@@ -573,7 +638,17 @@ static int etnaviv_hw_reset(struct etnaviv_gpu *gpu)
 		return -EBUSY;
 	}
 
-	/* We rely on the GPU running, so program the clock */
+	if (etnaviv_gpu_is_a733_vip9000(gpu)) {
+		ret = etnaviv_vip_wait_idle(gpu, true, 100000);
+		if (ret)
+			return ret;
+		if (gpu_read(gpu, VIVS_MMUv2_SEC_CONTROL) & VIVS_MMUv2_SEC_CONTROL_ENABLE) {
+			dev_err(gpu->dev, "VIP9000 reset left the page directory active\n");
+			return -EIO;
+		}
+	}
+
+	/* We rely on the GPU running, so program the clock. */
 	etnaviv_gpu_update_clock(gpu);
 
 	gpu->fe_running = false;
@@ -641,9 +716,10 @@ static void etnaviv_gpu_enable_mlcg(struct etnaviv_gpu *gpu)
 void etnaviv_gpu_start_fe(struct etnaviv_gpu *gpu, u32 address, u16 prefetch)
 {
 	gpu_write(gpu, VIVS_FE_COMMAND_ADDRESS, address);
-	gpu_write(gpu, VIVS_FE_COMMAND_CONTROL,
-		  VIVS_FE_COMMAND_CONTROL_ENABLE |
-		  VIVS_FE_COMMAND_CONTROL_PREFETCH(prefetch));
+	if (!etnaviv_gpu_is_a733_vip9000(gpu))
+		gpu_write(gpu, VIVS_FE_COMMAND_CONTROL,
+			  VIVS_FE_COMMAND_CONTROL_ENABLE |
+			  VIVS_FE_COMMAND_CONTROL_PREFETCH(prefetch));
 
 	if (gpu->sec_mode == ETNA_SEC_KERNEL) {
 		gpu_write(gpu, VIVS_MMUv2_SEC_COMMAND_CONTROL,
@@ -654,7 +730,7 @@ void etnaviv_gpu_start_fe(struct etnaviv_gpu *gpu, u32 address, u16 prefetch)
 	gpu->fe_running = true;
 }
 
-static void etnaviv_gpu_start_fe_idleloop(struct etnaviv_gpu *gpu,
+static int etnaviv_gpu_start_fe_idleloop(struct etnaviv_gpu *gpu,
 					  struct etnaviv_iommu_context *context)
 {
 	u16 prefetch;
@@ -662,6 +738,10 @@ static void etnaviv_gpu_start_fe_idleloop(struct etnaviv_gpu *gpu,
 
 	/* setup the MMU */
 	etnaviv_iommu_restore(gpu, context);
+	if (etnaviv_gpu_is_a733_vip9000(gpu) && gpu->mmu_context != context) {
+		WRITE_ONCE(gpu->a733_fe_faulted, true);
+		return -EIO;
+	}
 
 	/* Start command processor */
 	prefetch = etnaviv_buffer_init(gpu);
@@ -669,6 +749,7 @@ static void etnaviv_gpu_start_fe_idleloop(struct etnaviv_gpu *gpu,
 					&gpu->mmu_context->cmdbuf_mapping);
 
 	etnaviv_gpu_start_fe(gpu, address, prefetch);
+	return 0;
 }
 
 static void etnaviv_gpu_setup_pulse_eater(struct etnaviv_gpu *gpu)
@@ -704,6 +785,8 @@ static void etnaviv_gpu_setup_pulse_eater(struct etnaviv_gpu *gpu)
 
 static void etnaviv_gpu_hw_init(struct etnaviv_gpu *gpu)
 {
+	bool arm_vip_irq = gpu->vip_power && !gpu->vip_power->irq_enabled;
+
 	if ((etnaviv_is_model_rev(gpu, GC320, 0x5007) ||
 	     etnaviv_is_model_rev(gpu, GC320, 0x5220)) &&
 	    gpu_read(gpu, VIVS_HI_CHIP_TIME) != 0x2062400) {
@@ -749,7 +832,15 @@ static void etnaviv_gpu_hw_init(struct etnaviv_gpu *gpu)
 	/* setup the pulse eater */
 	etnaviv_gpu_setup_pulse_eater(gpu);
 
+	if (arm_vip_irq) {
+		gpu_read(gpu, VIVS_HI_INTR_ACKNOWLEDGE);
+		atomic_set(&gpu->vip_pending_irq, 0);
+	}
 	gpu_write(gpu, VIVS_HI_INTR_ENBL, ~0U);
+	if (arm_vip_irq) {
+		gpu->vip_power->irq_enabled = true;
+		enable_irq(gpu->irq);
+	}
 }
 
 int etnaviv_gpu_init(struct etnaviv_gpu *gpu)
@@ -758,13 +849,21 @@ int etnaviv_gpu_init(struct etnaviv_gpu *gpu)
 	dma_addr_t cmdbuf_paddr;
 	int ret, i;
 
-	ret = pm_runtime_get_sync(gpu->dev);
+	ret = etnaviv_gpu_pm_get_sync(gpu);
 	if (ret < 0) {
 		dev_err(gpu->dev, "Failed to enable GPU power domain\n");
+		if (gpu->vip_power && READ_ONCE(gpu->vip_power->resume_error)) {
+			pm_runtime_put_noidle(gpu->dev);
+			return ret;
+		}
 		goto pm_put;
 	}
 
 	etnaviv_hw_identify(gpu);
+	if (gpu->vip_power && !etnaviv_gpu_is_a733_vip9000(gpu)) {
+		ret = -ENODEV;
+		goto fail;
+	}
 
 	if (gpu->identity.model == 0) {
 		dev_err(gpu->dev, "Unknown GPU model\n");
@@ -791,6 +890,11 @@ int etnaviv_gpu_init(struct etnaviv_gpu *gpu)
 	ret = etnaviv_hw_reset(gpu);
 	if (ret) {
 		dev_err(gpu->dev, "GPU reset failed\n");
+		if (gpu->vip_power) {
+			etnaviv_vip_power_fault(gpu, ret);
+			pm_runtime_put_noidle(gpu->dev);
+			return ret;
+		}
 		goto fail;
 	}
 
@@ -800,7 +904,7 @@ int etnaviv_gpu_init(struct etnaviv_gpu *gpu)
 
 	/* Create buffer: */
 	ret = etnaviv_cmdbuf_init(priv->cmdbuf_suballoc, &gpu->buffer,
-				  PAGE_SIZE);
+				  PAGE_SIZE, 0);
 	if (ret) {
 		dev_err(gpu->dev, "could not create command buffer\n");
 		goto fail;
@@ -891,7 +995,7 @@ int etnaviv_gpu_debugfs(struct etnaviv_gpu *gpu, struct seq_file *m)
 
 	seq_printf(m, "%s Status:\n", dev_name(gpu->dev));
 
-	ret = pm_runtime_get_sync(gpu->dev);
+	ret = etnaviv_gpu_pm_get_sync(gpu);
 	if (ret < 0)
 		goto pm_put;
 
@@ -1044,32 +1148,72 @@ pm_put:
 }
 #endif
 
-void etnaviv_gpu_recover_hang(struct etnaviv_gpu *gpu)
+static void etnaviv_vip_complete_events(struct etnaviv_gpu *gpu, u32 events, int error);
+
+static void etnaviv_vip_mask_irq(struct etnaviv_gpu *gpu)
+{
+	gpu_write(gpu, VIVS_HI_INTR_ENBL, 0);
+	gpu_read(gpu, VIVS_HI_INTR_ENBL);
+	synchronize_irq(gpu->irq);
+}
+
+static int etnaviv_gpu_recover_locked(struct etnaviv_gpu *gpu, bool vip)
 {
 	unsigned int i;
+	int err;
 
-	dev_err(gpu->dev, "recover hung GPU!\n");
+	lockdep_assert_held(&gpu->lock);
 
-	if (pm_runtime_get_sync(gpu->dev) < 0)
-		goto pm_put;
+	if (vip)
+		etnaviv_vip_mask_irq(gpu);
+	err = etnaviv_hw_reset(gpu);
+	if (vip && err) {
+		/* The FE can still use the old event, mappings and command buffer. */
+		WRITE_ONCE(gpu->a733_fe_faulted, true);
+		return err;
+	}
 
-	mutex_lock(&gpu->lock);
-
-	etnaviv_hw_reset(gpu);
-
-	/* complete all events, the GPU won't do it after the reset */
-	spin_lock(&gpu->event_spinlock);
-	for_each_set_bit(i, gpu->event_bitmap, ETNA_NR_EVENTS)
-		complete(&gpu->event_free);
-	bitmap_zero(gpu->event_bitmap, ETNA_NR_EVENTS);
-	spin_unlock(&gpu->event_spinlock);
+	if (vip) {
+		/* Discard old status before event IDs can be reused. */
+		gpu_read(gpu, VIVS_HI_INTR_ACKNOWLEDGE);
+		atomic_set(&gpu->vip_pending_irq, 0);
+		etnaviv_vip_complete_events(gpu, VIVS_HI_INTR_ACKNOWLEDGE_INTR_VEC__MASK, -EIO);
+		WRITE_ONCE(gpu->a733_fe_faulted, false);
+	} else {
+		/* The GPU won't report the events that were pending before reset. */
+		spin_lock(&gpu->event_spinlock);
+		for_each_set_bit(i, gpu->event_bitmap, ETNA_NR_EVENTS)
+			complete(&gpu->event_free);
+		bitmap_zero(gpu->event_bitmap, ETNA_NR_EVENTS);
+		spin_unlock(&gpu->event_spinlock);
+	}
 
 	etnaviv_gpu_hw_init(gpu);
 
+	return 0;
+}
+
+int etnaviv_gpu_recover_hang(struct etnaviv_gpu *gpu)
+{
+	bool vip = etnaviv_gpu_is_a733_vip9000(gpu);
+	int err;
+
+	dev_err(gpu->dev, "recover hung GPU!\n");
+
+	err = etnaviv_gpu_pm_get_sync(gpu);
+	if (err < 0) {
+		if (vip)
+			WRITE_ONCE(gpu->a733_fe_faulted, true);
+		goto pm_put;
+	}
+
+	mutex_lock(&gpu->lock);
+	err = etnaviv_gpu_recover_locked(gpu, vip);
 	mutex_unlock(&gpu->lock);
 	pm_runtime_mark_last_busy(gpu->dev);
 pm_put:
 	pm_runtime_put_autosuspend(gpu->dev);
+	return vip ? err : 0;
 }
 
 /* fence object management */
@@ -1340,22 +1484,64 @@ static void sync_point_perfmon_sample_post(struct etnaviv_gpu *gpu,
 }
 
 
+static int etnaviv_vip_prepare_submit(struct etnaviv_gpu *gpu,
+				      struct etnaviv_iommu_context *context)
+{
+	int ret;
+
+	lockdep_assert_held(&gpu->lock);
+
+	if (gpu->a733_fe_faulted)
+		return -EIO;
+	if (!gpu->fe_running || gpu->mmu_context == context)
+		return 0;
+
+	/* PDMODE has no command to switch the page directory in flight. */
+	etnaviv_buffer_end(gpu);
+	ret = etnaviv_gpu_wait_idle(gpu, 100);
+	if (!ret)
+		ret = etnaviv_hw_reset(gpu);
+	if (ret) {
+		/* Retain the old context and refuse any further submission. */
+		WRITE_ONCE(gpu->a733_fe_faulted, true);
+		return ret;
+	}
+
+	gpu->flush_seq = 0;
+	etnaviv_gpu_hw_init(gpu);
+	return 0;
+}
+
 /* add bo's to gpu's ring, and kick gpu: */
 struct dma_fence *etnaviv_gpu_submit(struct etnaviv_gem_submit *submit)
 {
 	struct etnaviv_gpu *gpu = submit->gpu;
 	struct dma_fence *gpu_fence;
 	unsigned int i, nr_events = 1, event[3];
+	bool vip = etnaviv_gpu_is_a733_vip9000(gpu);
 	int ret;
 
+	if (vip && READ_ONCE(gpu->a733_fe_faulted))
+		return ERR_PTR(-EIO);
+	if (vip && (submit->nr_pmrs || submit->exec_state != ETNA_PIPE_3D))
+		return ERR_PTR(-EOPNOTSUPP);
+	if (vip) {
+		ret = etnaviv_vip_cmd_seal(submit);
+		if (ret)
+			return ERR_PTR(ret);
+	}
+
 	if (!submit->runtime_resumed) {
-		ret = pm_runtime_get_sync(gpu->dev);
+		ret = etnaviv_gpu_pm_get_sync(gpu);
 		if (ret < 0) {
 			pm_runtime_put_noidle(gpu->dev);
 			return NULL;
 		}
 		submit->runtime_resumed = true;
 	}
+
+	if (vip && READ_ONCE(gpu->a733_fe_faulted))
+		return ERR_PTR(-EIO);
 
 	/*
 	 * if there are performance monitor requests we need to have
@@ -1370,22 +1556,37 @@ struct dma_fence *etnaviv_gpu_submit(struct etnaviv_gem_submit *submit)
 	ret = event_alloc(gpu, nr_events, event);
 	if (ret) {
 		DRM_ERROR("no free events\n");
+		if (vip)
+			return ERR_PTR(ret);
 		pm_runtime_put_noidle(gpu->dev);
 		return NULL;
 	}
 
 	mutex_lock(&gpu->lock);
 
-	gpu_fence = etnaviv_gpu_fence_alloc(gpu);
-	if (!gpu_fence) {
-		for (i = 0; i < nr_events; i++)
-			event_free(gpu, event[i]);
-
-		goto out_unlock;
+	if (vip) {
+		ret = etnaviv_vip_prepare_submit(gpu, submit->mmu_context);
+		if (ret) {
+			gpu_fence = ERR_PTR(ret);
+			goto err_events;
+		}
 	}
 
-	if (!gpu->fe_running)
-		etnaviv_gpu_start_fe_idleloop(gpu, submit->mmu_context);
+	gpu_fence = etnaviv_gpu_fence_alloc(gpu);
+	if (!gpu_fence) {
+		if (vip)
+			gpu_fence = ERR_PTR(-ENOMEM);
+		goto err_events;
+	}
+
+	if (!gpu->fe_running) {
+		ret = etnaviv_gpu_start_fe_idleloop(gpu, submit->mmu_context);
+		if (ret) {
+			dma_fence_put(gpu_fence);
+			gpu_fence = ERR_PTR(ret);
+			goto err_events;
+		}
+	}
 
 	if (submit->prev_mmu_context)
 		etnaviv_iommu_context_put(submit->prev_mmu_context);
@@ -1398,7 +1599,16 @@ struct dma_fence *etnaviv_gpu_submit(struct etnaviv_gem_submit *submit)
 		etnaviv_sync_point_queue(gpu, event[1]);
 	}
 
-	gpu->event[event[0]].fence = gpu_fence;
+	if (vip) {
+		/* Firmware ownership outlives removal of the scheduler callback. */
+		spin_lock(&gpu->event_spinlock);
+		kref_get(&submit->refcount);
+		gpu->event[event[0]].submit = submit;
+		gpu->event[event[0]].fence = dma_fence_get(gpu_fence);
+		spin_unlock(&gpu->event_spinlock);
+	} else {
+		gpu->event[event[0]].fence = gpu_fence;
+	}
 	submit->cmdbuf.user_size = submit->cmdbuf.size - 8;
 	etnaviv_buffer_queue(gpu, submit->exec_state, submit->mmu_context,
 			     event[0], &submit->cmdbuf);
@@ -1410,9 +1620,13 @@ struct dma_fence *etnaviv_gpu_submit(struct etnaviv_gem_submit *submit)
 		etnaviv_sync_point_queue(gpu, event[2]);
 	}
 
-out_unlock:
 	mutex_unlock(&gpu->lock);
+	return gpu_fence;
 
+err_events:
+	for (i = 0; i < nr_events; i++)
+		event_free(gpu, event[i]);
+	mutex_unlock(&gpu->lock);
 	return gpu_fence;
 }
 
@@ -1458,6 +1672,134 @@ static void dump_mmu_fault(struct etnaviv_gpu *gpu)
 		dev_err_ratelimited(gpu->dev, "MMU %d fault addr 0x%08x\n", i,
 				    gpu_read(gpu, address_reg));
 	}
+}
+
+static void etnaviv_vip_complete_events(struct etnaviv_gpu *gpu, u32 events, int error)
+{
+	while (events) {
+		unsigned int id = __ffs(events);
+		struct etnaviv_gem_submit *submit;
+		struct dma_fence *fence;
+
+		events &= ~BIT(id);
+		if (id >= ETNA_NR_EVENTS)
+			continue;
+
+		spin_lock(&gpu->event_spinlock);
+		fence = gpu->event[id].fence;
+		if (!fence) {
+			spin_unlock(&gpu->event_spinlock);
+			continue;
+		}
+		submit = gpu->event[id].submit;
+		gpu->event[id].fence = NULL;
+		gpu->event[id].submit = NULL;
+		event_free(gpu, id);
+		spin_unlock(&gpu->event_spinlock);
+
+		if (error)
+			dma_fence_set_error(fence, error);
+		else if (fence_after(fence->seqno, gpu->completed_fence))
+			gpu->completed_fence = fence->seqno;
+		dma_fence_signal(fence);
+		dma_fence_put(fence);
+		etnaviv_submit_put(submit);
+	}
+}
+
+static bool etnaviv_vip_has_owned_event(struct etnaviv_gpu *gpu)
+{
+	unsigned int i;
+	bool owned = false;
+
+	spin_lock(&gpu->event_spinlock);
+	for (i = 0; i < ETNA_NR_EVENTS; i++) {
+		if (gpu->event[i].fence) {
+			owned = true;
+			break;
+		}
+	}
+	spin_unlock(&gpu->event_spinlock);
+
+	return owned;
+}
+
+static void etnaviv_vip_recovery_worker(struct work_struct *work)
+{
+	struct etnaviv_gpu *gpu = container_of(work, struct etnaviv_gpu,
+					       vip_recovery_work);
+
+	mutex_lock(&gpu->lock);
+	if (READ_ONCE(gpu->vip_recovery_stopped) ||
+	    !READ_ONCE(gpu->a733_fe_faulted))
+		goto out_unlock;
+
+	/* The scheduler timeout handler only runs when a job is pending. */
+	if (etnaviv_vip_has_owned_event(gpu))
+		drm_sched_fault(&gpu->sched);
+	else
+		etnaviv_gpu_recover_locked(gpu, true);
+
+out_unlock:
+	mutex_unlock(&gpu->lock);
+	pm_runtime_mark_last_busy(gpu->dev);
+	pm_runtime_put_autosuspend(gpu->dev);
+}
+
+static irqreturn_t etnaviv_vip_irq(int irq, void *data)
+{
+	struct etnaviv_gpu *gpu = data;
+	u32 status;
+
+	if (pm_runtime_get_if_active(gpu->dev, true) <= 0)
+		return IRQ_NONE;
+
+	status = gpu_read(gpu, VIVS_HI_INTR_ACKNOWLEDGE);
+	/* The oneshot thread inherits one reference per pending batch. */
+	if (!status || atomic_fetch_or(status, &gpu->vip_pending_irq))
+		pm_runtime_put_autosuspend(gpu->dev);
+
+	return status ? IRQ_WAKE_THREAD : IRQ_NONE;
+}
+
+static void etnaviv_vip_report_fault(struct etnaviv_gpu *gpu, u32 status, int error)
+{
+	if (status & VIVS_HI_INTR_ACKNOWLEDGE_MMU_EXCEPTION)
+		dump_mmu_fault(gpu);
+	dev_err_ratelimited(gpu->dev, "VIP9000 completion unconfirmed: IRQ %#x, error %d\n",
+			    status, error);
+	WRITE_ONCE(gpu->a733_fe_faulted, true);
+}
+
+static irqreturn_t etnaviv_vip_irq_thread(int irq, void *data)
+{
+	struct etnaviv_gpu *gpu = data;
+	u32 status = atomic_xchg(&gpu->vip_pending_irq, 0);
+	int ret;
+
+	if (!status)
+		return IRQ_NONE;
+	if (READ_ONCE(gpu->a733_fe_faulted))
+		goto out_put;
+
+	ret = (status & ETNA_VIP_IRQ_ERRORS) ? -EIO : etnaviv_vip_wait_idle(gpu, false, 5000);
+	if (ret) {
+		etnaviv_vip_report_fault(gpu, status, ret);
+		/* Transfer the reference only when a new worker takes ownership. */
+		if (!READ_ONCE(gpu->vip_recovery_stopped) &&
+		    queue_work(gpu->wq, &gpu->vip_recovery_work))
+			return IRQ_HANDLED;
+		goto out_put;
+	}
+
+	/* The event may precede the final writes from the NN engines. */
+	dma_rmb();
+	etnaviv_vip_complete_events(gpu, status & VIVS_HI_INTR_ACKNOWLEDGE_INTR_VEC__MASK, 0);
+
+out_put:
+	pm_runtime_mark_last_busy(gpu->dev);
+	pm_runtime_put_autosuspend(gpu->dev);
+	return IRQ_HANDLED;
 }
 
 static irqreturn_t irq_handler(int irq, void *data)
@@ -1526,9 +1868,221 @@ static irqreturn_t irq_handler(int irq, void *data)
 	return ret;
 }
 
+static int etnaviv_gpu_request_irq(struct etnaviv_gpu *gpu)
+{
+	struct device *dev = gpu->dev;
+
+	if (of_device_is_compatible(dev->of_node, ETNAVIV_A733_NPU_COMPATIBLE)) {
+		atomic_set(&gpu->vip_pending_irq, 0);
+		return devm_request_threaded_irq(dev, gpu->irq, etnaviv_vip_irq,
+						 etnaviv_vip_irq_thread,
+						 IRQF_ONESHOT | IRQF_NO_AUTOEN,
+						 dev_name(dev), gpu);
+	}
+
+	return devm_request_irq(dev, gpu->irq, irq_handler, 0, dev_name(dev), gpu);
+}
+
+static void etnaviv_vip_put_parent(void *data)
+{
+	clk_put(data);
+}
+
+static void etnaviv_vip_put_supply(void *data)
+{
+	regulator_disable(data);
+}
+
+static int etnaviv_vip_power_resources(struct etnaviv_gpu *gpu)
+{
+	struct device *dev = gpu->dev;
+	struct etnaviv_vip_power *power;
+	struct of_phandle_args clock;
+	int ret;
+
+	power = devm_kzalloc(dev, sizeof(*power), GFP_KERNEL);
+	if (!power)
+		return -ENOMEM;
+
+	power->clocks[0].id = "ahb";
+	power->clocks[1].id = "bus";
+	power->clocks[2].id = "reg";
+	power->clocks[3].id = "core";
+	ret = devm_clk_bulk_get(dev, ARRAY_SIZE(power->clocks), power->clocks);
+	if (ret)
+		return ret;
+
+	power->resets[0].id = "ahb";
+	power->resets[1].id = "axi";
+	power->resets[2].id = "core";
+	power->resets[3].id = "sram";
+	ret = devm_reset_control_bulk_get_exclusive(dev, ARRAY_SIZE(power->resets),
+						   power->resets);
+	if (ret)
+		return ret;
+
+	ret = of_parse_phandle_with_args(dev->of_node, "assigned-clock-parents",
+					 "#clock-cells", 0, &clock);
+	if (ret)
+		return ret;
+	power->parent = of_clk_get_from_provider(&clock);
+	of_node_put(clock.np);
+	if (IS_ERR(power->parent))
+		return PTR_ERR(power->parent);
+	ret = devm_add_action_or_reset(dev, etnaviv_vip_put_parent, power->parent);
+	if (ret)
+		return ret;
+
+	power->supply = devm_regulator_get_optional(dev, "npu");
+	if (IS_ERR(power->supply))
+		return PTR_ERR(power->supply);
+	ret = regulator_enable(power->supply);
+	if (ret)
+		return ret;
+	/* DCDC2 is shared. Keep a consumer vote without changing its voltage. */
+	ret = devm_add_action_or_reset(dev, etnaviv_vip_put_supply, power->supply);
+	if (ret)
+		return ret;
+
+	gpu->clk_core = power->clocks[3].clk;
+	gpu->vip_power = power;
+	return 0;
+}
+
+static int etnaviv_vip_reset_status(struct etnaviv_vip_power *power, unsigned int count,
+				   bool asserted)
+{
+	unsigned int i;
+
+	for (i = 0; i < count; i++) {
+		int ret = reset_control_status(power->resets[i].rstc);
+
+		if (ret < 0)
+			return ret;
+		if (!!ret != asserted)
+			return -EIO;
+	}
+
+	return 0;
+}
+
+static int etnaviv_vip_assert_resets(struct etnaviv_vip_power *power, unsigned int count)
+{
+	int ret;
+
+	ret = reset_control_bulk_assert(count, power->resets);
+	if (ret)
+		return ret;
+
+	return etnaviv_vip_reset_status(power, count, true);
+}
+
+static void etnaviv_vip_release_power(struct etnaviv_gpu *gpu)
+{
+	struct etnaviv_vip_power *power = gpu->vip_power;
+
+	while (power->clocks_on)
+		clk_disable_unprepare(power->clocks[--power->clocks_on].clk);
+	if (IS_ENABLED(CONFIG_SUNXI_SRAM) && power->sram_claimed) {
+		sunxi_sram_release(gpu->dev);
+		power->sram_claimed = false;
+	}
+	clk_rate_exclusive_put(gpu->clk_core);
+}
+
+static int etnaviv_vip_power_on(struct etnaviv_gpu *gpu)
+{
+	struct etnaviv_vip_power *power = gpu->vip_power;
+	const unsigned int resets = ARRAY_SIZE(power->resets);
+	int ret, rollback;
+
+	if (!IS_ENABLED(CONFIG_SUNXI_SRAM))
+		return -EOPNOTSUPP;
+
+	ret = clk_rate_exclusive_get(gpu->clk_core);
+	if (ret)
+		return ret;
+
+	if (!clk_is_match(clk_get_parent(gpu->clk_core), power->parent) ||
+	    clk_get_rate(power->parent) != 800000000 ||
+	    clk_get_rate(gpu->clk_core) != 400000000) {
+		ret = -ERANGE;
+		goto put_rate;
+	}
+	ret = regulator_get_voltage(power->supply);
+	if (ret < 0)
+		goto put_rate;
+	if (ret < 800000) {
+		ret = -ERANGE;
+		goto put_rate;
+	}
+
+	/* Isolate the VIP core and buses before switching the shared SRAM. */
+	ret = etnaviv_vip_assert_resets(power, resets - 1);
+	if (ret) {
+		etnaviv_vip_power_fault(gpu, ret);
+		return ret;
+	}
+	ret = sunxi_sram_claim(gpu->dev);
+	if (ret)
+		goto put_rate;
+	power->sram_claimed = true;
+	ret = etnaviv_vip_assert_resets(power, resets);
+	if (ret)
+		goto assert_resets;
+	ret = reset_control_bulk_deassert(resets, power->resets);
+	if (ret)
+		goto assert_resets;
+	ret = etnaviv_vip_reset_status(power, resets, false);
+	if (ret)
+		goto assert_resets;
+
+	while (power->clocks_on < ARRAY_SIZE(power->clocks)) {
+		ret = clk_prepare_enable(power->clocks[power->clocks_on].clk);
+		if (ret)
+			goto assert_resets;
+		power->clocks_on++;
+	}
+
+	return 0;
+
+assert_resets:
+	rollback = etnaviv_vip_assert_resets(power, resets);
+	if (rollback) {
+		etnaviv_vip_power_fault(gpu, ret);
+		dev_err(gpu->dev, "VIP9000 power-on failed: %d, reset rollback failed: %d\n",
+			ret, rollback);
+		return ret;
+	}
+	etnaviv_vip_release_power(gpu);
+	return ret;
+
+put_rate:
+	clk_rate_exclusive_put(gpu->clk_core);
+	return ret;
+}
+
+static int etnaviv_vip_power_off(struct etnaviv_gpu *gpu)
+{
+	struct etnaviv_vip_power *power = gpu->vip_power;
+	int ret;
+
+	ret = etnaviv_vip_assert_resets(power, ARRAY_SIZE(power->resets));
+	if (ret) {
+		etnaviv_vip_power_fault(gpu, ret);
+		return ret;
+	}
+
+	etnaviv_vip_release_power(gpu);
+	return 0;
+}
+
 static int etnaviv_gpu_clk_enable(struct etnaviv_gpu *gpu)
 {
 	int ret;
+
+	if (gpu->vip_power)
+		return etnaviv_vip_power_on(gpu);
 
 	ret = clk_prepare_enable(gpu->clk_reg);
 	if (ret)
@@ -1560,6 +2114,9 @@ disable_clk_reg:
 
 static int etnaviv_gpu_clk_disable(struct etnaviv_gpu *gpu)
 {
+	if (gpu->vip_power)
+		return etnaviv_vip_power_off(gpu);
+
 	clk_disable_unprepare(gpu->clk_shader);
 	clk_disable_unprepare(gpu->clk_core);
 	clk_disable_unprepare(gpu->clk_bus);
@@ -1591,25 +2148,76 @@ int etnaviv_gpu_wait_idle(struct etnaviv_gpu *gpu, unsigned int timeout_ms)
 
 static int etnaviv_gpu_hw_suspend(struct etnaviv_gpu *gpu)
 {
+	bool vip = etnaviv_gpu_is_a733_vip9000(gpu);
+	int ret;
+
+	if (vip)
+		mutex_lock(&gpu->lock);
+
+	if (READ_ONCE(gpu->a733_fe_faulted) ||
+	    (vip && etnaviv_vip_has_owned_event(gpu))) {
+		ret = -EBUSY;
+		goto out_unlock;
+	}
+
 	if (gpu->initialized && gpu->fe_running) {
 		/* Replace the last WAIT with END */
-		mutex_lock(&gpu->lock);
+		if (!vip)
+			mutex_lock(&gpu->lock);
 		etnaviv_buffer_end(gpu);
-		mutex_unlock(&gpu->lock);
+		if (!vip)
+			mutex_unlock(&gpu->lock);
 
 		/*
 		 * We know that only the FE is busy here, this should
 		 * happen quickly (as the WAIT is only 200 cycles).  If
 		 * we fail, just warn and continue.
 		 */
-		etnaviv_gpu_wait_idle(gpu, 100);
+		if (gpu->vip_power)
+			ret = etnaviv_vip_wait_idle(gpu, true, 100000);
+		else
+			ret = etnaviv_gpu_wait_idle(gpu, 100);
+		if (ret && vip) {
+			/* The NPU may still be fetching from the old context. */
+			WRITE_ONCE(gpu->a733_fe_faulted, true);
+			goto out_unlock;
+		}
 
 		gpu->fe_running = false;
 	}
 
 	gpu->exec_state = -1;
+	if (vip) {
+		u32 status;
 
-	return etnaviv_gpu_clk_disable(gpu);
+		etnaviv_vip_mask_irq(gpu);
+		/* An IRQ may have requested recovery while we were stopping the FE. */
+		if (READ_ONCE(gpu->a733_fe_faulted)) {
+			ret = -EBUSY;
+			goto out_unlock;
+		}
+
+		/* Runtime PM can reject the IRQ's reference during this transition. */
+		status = gpu_read(gpu, VIVS_HI_INTR_ACKNOWLEDGE);
+		if (status & ETNA_VIP_IRQ_ERRORS) {
+			etnaviv_vip_report_fault(gpu, status, -EIO);
+			etnaviv_gpu_recover_locked(gpu, true);
+			ret = -EBUSY;
+			goto out_unlock;
+		}
+		if (gpu->vip_power && gpu->vip_power->irq_enabled) {
+			disable_irq(gpu->irq);
+			gpu->vip_power->irq_enabled = false;
+		}
+	}
+
+	ret = etnaviv_gpu_clk_disable(gpu);
+
+out_unlock:
+	if (vip)
+		mutex_unlock(&gpu->lock);
+
+	return ret;
 }
 
 #ifdef CONFIG_PM
@@ -1621,12 +2229,20 @@ static int etnaviv_gpu_hw_resume(struct etnaviv_gpu *gpu)
 	if (ret)
 		return ret;
 
-	etnaviv_gpu_update_clock(gpu);
+	if (etnaviv_gpu_is_a733_vip9000(gpu)) {
+		/* The genpd can retain power, including the previous page directory. */
+		ret = etnaviv_hw_reset(gpu);
+		if (ret)
+			goto out_unlock;
+		gpu->flush_seq = 0;
+	} else {
+		etnaviv_gpu_update_clock(gpu);
+	}
 	etnaviv_gpu_hw_init(gpu);
 
+out_unlock:
 	mutex_unlock(&gpu->lock);
-
-	return 0;
+	return ret;
 }
 #endif
 
@@ -1679,6 +2295,10 @@ static int etnaviv_gpu_bind(struct device *dev, struct device *master,
 	struct etnaviv_gpu *gpu = dev_get_drvdata(dev);
 	int ret;
 
+	/* Wait for command validation and DMA-safe teardown before binding. */
+	if (gpu->vip_power)
+		return -ENODEV;
+
 	if (IS_ENABLED(CONFIG_DRM_ETNAVIV_THERMAL)) {
 		gpu->cooling = thermal_of_cooling_device_register(dev->of_node,
 				(char *)dev_name(dev), gpu, &cooling_ops);
@@ -1697,7 +2317,9 @@ static int etnaviv_gpu_bind(struct device *dev, struct device *master,
 		goto out_workqueue;
 
 #ifdef CONFIG_PM
-	ret = pm_runtime_get_sync(gpu->dev);
+	ret = etnaviv_gpu_pm_get_sync(gpu);
+	if (ret < 0)
+		pm_runtime_put_noidle(gpu->dev);
 #else
 	ret = etnaviv_gpu_clk_enable(gpu);
 #endif
@@ -1711,6 +2333,10 @@ static int etnaviv_gpu_bind(struct device *dev, struct device *master,
 	spin_lock_init(&gpu->fence_spinlock);
 
 	INIT_WORK(&gpu->sync_point_work, sync_point_worker);
+	if (gpu->vip_power) {
+		INIT_WORK(&gpu->vip_recovery_work, etnaviv_vip_recovery_worker);
+		WRITE_ONCE(gpu->vip_recovery_stopped, false);
+	}
 	init_waitqueue_head(&gpu->fence_event);
 
 	priv->gpu[priv->num_gpus++] = gpu;
@@ -1740,12 +2366,17 @@ static void etnaviv_gpu_unbind(struct device *dev, struct device *master,
 
 	DBG("%s", dev_name(gpu->dev));
 
+	if (gpu->vip_power) {
+		WRITE_ONCE(gpu->vip_recovery_stopped, true);
+		synchronize_irq(gpu->irq);
+		flush_work(&gpu->vip_recovery_work);
+	}
 	destroy_workqueue(gpu->wq);
 
 	etnaviv_sched_fini(gpu);
 
 #ifdef CONFIG_PM
-	pm_runtime_get_sync(gpu->dev);
+	etnaviv_gpu_pm_get_sync(gpu);
 	pm_runtime_put_sync_suspend(gpu->dev);
 #else
 	etnaviv_gpu_hw_suspend(gpu);
@@ -1784,8 +2415,13 @@ MODULE_DEVICE_TABLE(of, etnaviv_gpu_match);
 static int etnaviv_gpu_platform_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
+	bool vip = of_device_is_compatible(dev->of_node, ETNAVIV_A733_NPU_COMPATIBLE);
 	struct etnaviv_gpu *gpu;
 	int err;
+
+	if (vip && (!IS_ENABLED(CONFIG_PM) || !IS_ENABLED(CONFIG_SUNXI_SRAM) ||
+		    !dev->pm_domain))
+		return -ENODEV;
 
 	gpu = devm_kzalloc(dev, sizeof(*gpu), GFP_KERNEL);
 	if (!gpu)
@@ -1805,35 +2441,40 @@ static int etnaviv_gpu_platform_probe(struct platform_device *pdev)
 	if (gpu->irq < 0)
 		return gpu->irq;
 
-	err = devm_request_irq(&pdev->dev, gpu->irq, irq_handler, 0,
-			       dev_name(gpu->dev), gpu);
+	err = etnaviv_gpu_request_irq(gpu);
 	if (err) {
 		dev_err(dev, "failed to request IRQ%u: %d\n", gpu->irq, err);
 		return err;
 	}
 
-	/* Get Clocks: */
-	gpu->clk_reg = devm_clk_get_optional(&pdev->dev, "reg");
-	DBG("clk_reg: %p", gpu->clk_reg);
-	if (IS_ERR(gpu->clk_reg))
-		return PTR_ERR(gpu->clk_reg);
+	if (vip) {
+		err = etnaviv_vip_power_resources(gpu);
+		if (err)
+			return dev_err_probe(dev, err,
+					     "failed to acquire VIP9000 power resources\n");
+	} else {
+		gpu->clk_reg = devm_clk_get_optional(dev, "reg");
+		DBG("clk_reg: %p", gpu->clk_reg);
+		if (IS_ERR(gpu->clk_reg))
+			return PTR_ERR(gpu->clk_reg);
 
-	gpu->clk_bus = devm_clk_get_optional(&pdev->dev, "bus");
-	DBG("clk_bus: %p", gpu->clk_bus);
-	if (IS_ERR(gpu->clk_bus))
-		return PTR_ERR(gpu->clk_bus);
+		gpu->clk_bus = devm_clk_get_optional(dev, "bus");
+		DBG("clk_bus: %p", gpu->clk_bus);
+		if (IS_ERR(gpu->clk_bus))
+			return PTR_ERR(gpu->clk_bus);
 
-	gpu->clk_core = devm_clk_get(&pdev->dev, "core");
-	DBG("clk_core: %p", gpu->clk_core);
-	if (IS_ERR(gpu->clk_core))
-		return PTR_ERR(gpu->clk_core);
-	gpu->base_rate_core = clk_get_rate(gpu->clk_core);
+		gpu->clk_core = devm_clk_get(dev, "core");
+		DBG("clk_core: %p", gpu->clk_core);
+		if (IS_ERR(gpu->clk_core))
+			return PTR_ERR(gpu->clk_core);
+		gpu->base_rate_core = clk_get_rate(gpu->clk_core);
 
-	gpu->clk_shader = devm_clk_get_optional(&pdev->dev, "shader");
-	DBG("clk_shader: %p", gpu->clk_shader);
-	if (IS_ERR(gpu->clk_shader))
-		return PTR_ERR(gpu->clk_shader);
-	gpu->base_rate_shader = clk_get_rate(gpu->clk_shader);
+		gpu->clk_shader = devm_clk_get_optional(dev, "shader");
+		DBG("clk_shader: %p", gpu->clk_shader);
+		if (IS_ERR(gpu->clk_shader))
+			return PTR_ERR(gpu->clk_shader);
+		gpu->base_rate_shader = clk_get_rate(gpu->clk_shader);
+	}
 
 	/* TODO: figure out max mapped size */
 	dev_set_drvdata(dev, gpu);
@@ -1849,6 +2490,7 @@ static int etnaviv_gpu_platform_probe(struct platform_device *pdev)
 
 	err = component_add(&pdev->dev, &gpu_ops);
 	if (err < 0) {
+		pm_runtime_disable(gpu->dev);
 		dev_err(&pdev->dev, "failed to register component: %d\n", err);
 		return err;
 	}
@@ -1868,6 +2510,9 @@ static int etnaviv_gpu_rpm_suspend(struct device *dev)
 {
 	struct etnaviv_gpu *gpu = dev_get_drvdata(dev);
 	u32 idle, mask;
+
+	if (gpu->vip_power && READ_ONCE(gpu->vip_power->resume_error))
+		return -EBUSY;
 
 	/* If there are any jobs in the HW queue, we're not idle */
 	if (atomic_read(&gpu->sched.credit_count))
@@ -1889,17 +2534,25 @@ static int etnaviv_gpu_rpm_suspend(struct device *dev)
 static int etnaviv_gpu_rpm_resume(struct device *dev)
 {
 	struct etnaviv_gpu *gpu = dev_get_drvdata(dev);
-	int ret;
+	int ret, cleanup;
 
 	ret = etnaviv_gpu_clk_enable(gpu);
+	/* A retained VIP failure is reported to clients, not to genpd. */
 	if (ret)
-		return ret;
+		return gpu->vip_power && READ_ONCE(gpu->vip_power->resume_error) ? 0 : ret;
 
 	/* Re-initialise the basic hardware state */
 	if (gpu->drm && gpu->initialized) {
 		ret = etnaviv_gpu_hw_resume(gpu);
 		if (ret) {
-			etnaviv_gpu_clk_disable(gpu);
+			/* Keep genpd on if reset assertion could not be verified. */
+			cleanup = etnaviv_gpu_clk_disable(gpu);
+			if (cleanup && gpu->vip_power) {
+				etnaviv_vip_power_fault(gpu, ret);
+				dev_err(gpu->dev, "VIP9000 resume failed: %d, rollback failed: %d\n",
+					ret, cleanup);
+				return 0;
+			}
 			return ret;
 		}
 	}
@@ -1908,9 +2561,48 @@ static int etnaviv_gpu_rpm_resume(struct device *dev)
 }
 #endif
 
+static int __maybe_unused etnaviv_gpu_system_suspend(struct device *dev)
+{
+	struct etnaviv_gpu *gpu = dev_get_drvdata(dev);
+
+	if (!gpu->vip_power)
+		return 0;
+
+	return pm_runtime_force_suspend(dev);
+}
+
+static int __maybe_unused etnaviv_gpu_system_suspend_noirq(struct device *dev)
+{
+	struct etnaviv_gpu *gpu = dev_get_drvdata(dev);
+	struct etnaviv_vip_power *power = gpu->vip_power;
+
+	if (!power)
+		return 0;
+
+	/* genpd can cut the domain immediately after this callback succeeds. */
+	if (!pm_runtime_status_suspended(dev) || READ_ONCE(gpu->a733_fe_faulted) ||
+	    READ_ONCE(power->resume_error) || READ_ONCE(power->clocks_on) ||
+	    READ_ONCE(power->sram_claimed))
+		return -EBUSY;
+
+	return 0;
+}
+
+static int __maybe_unused etnaviv_gpu_system_resume(struct device *dev)
+{
+	struct etnaviv_gpu *gpu = dev_get_drvdata(dev);
+
+	if (!gpu->vip_power)
+		return 0;
+
+	return pm_runtime_force_resume(dev);
+}
+
 static const struct dev_pm_ops etnaviv_gpu_pm_ops = {
 	SET_RUNTIME_PM_OPS(etnaviv_gpu_rpm_suspend, etnaviv_gpu_rpm_resume,
 			   NULL)
+	SET_SYSTEM_SLEEP_PM_OPS(etnaviv_gpu_system_suspend, etnaviv_gpu_system_resume)
+	SET_NOIRQ_SYSTEM_SLEEP_PM_OPS(etnaviv_gpu_system_suspend_noirq, NULL)
 };
 
 struct platform_driver etnaviv_gpu_driver = {

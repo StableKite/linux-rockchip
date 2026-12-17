@@ -77,6 +77,41 @@ int register_pm_notifier(struct notifier_block *nb)
 }
 EXPORT_SYMBOL_GPL(register_pm_notifier);
 
+/**
+ * register_pm_notifier_if_idle - Start observing PM before any prepare event
+ * @nb: The system PM notifier.
+ *
+ * A notifier that controls whether work may start after a prepare event
+ * cannot join during a transition. A /dev/snapshot session may still own
+ * hibernation between ioctls, while system_transition_mutex is unlocked.
+ *
+ * Return: 0 on success or -EBUSY if a system transition is in progress.
+ */
+int register_pm_notifier_if_idle(struct notifier_block *nb)
+{
+	int ret;
+
+	if (!mutex_trylock(&system_transition_mutex))
+		return -EBUSY;
+
+#ifdef CONFIG_HIBERNATION
+	if (!hibernate_acquire()) {
+		mutex_unlock(&system_transition_mutex);
+		return -EBUSY;
+	}
+#endif
+
+	ret = register_pm_notifier(nb);
+
+#ifdef CONFIG_HIBERNATION
+	hibernate_release();
+#endif
+	mutex_unlock(&system_transition_mutex);
+
+	return ret;
+}
+EXPORT_SYMBOL_GPL(register_pm_notifier_if_idle);
+
 int unregister_pm_notifier(struct notifier_block *nb)
 {
 	return blocking_notifier_chain_unregister(&pm_chain_head, nb);

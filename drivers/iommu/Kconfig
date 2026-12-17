@@ -237,6 +237,14 @@ config SUN50I_IOMMU
 	help
 	  Support for the IOMMU introduced in the Allwinner H6 SoCs.
 
+config SUN60I_IOMMU
+	bool "Allwinner A733 multimedia IOMMU"
+	depends on ARM64 && OF && IOMMU_DMA
+	depends on ARCH_SUNXI || COMPILE_TEST
+	help
+	  Support strict DMA domains for the Allwinner A733 video encoder
+	  and decoder. Each video engine has its own translation bank.
+
 config TEGRA_IOMMU_GART
 	bool "Tegra GART IOMMU Support"
 	depends on ARCH_TEGRA_2x_SOC

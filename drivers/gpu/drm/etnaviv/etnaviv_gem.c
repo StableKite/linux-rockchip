@@ -17,17 +17,18 @@
 static struct lock_class_key etnaviv_shm_lock_class;
 static struct lock_class_key etnaviv_userptr_lock_class;
 
-static void etnaviv_gem_scatter_map(struct etnaviv_gem_object *etnaviv_obj)
+static int etnaviv_gem_scatter_map(struct etnaviv_gem_object *etnaviv_obj,
+				   struct sg_table *sgt)
 {
 	struct drm_device *dev = etnaviv_obj->base.dev;
-	struct sg_table *sgt = etnaviv_obj->sgt;
 
 	/*
 	 * For non-cached buffers, ensure the new pages are clean
 	 * because display controller, GPU, etc. are not coherent.
 	 */
 	if (etnaviv_obj->flags & ETNA_BO_CACHE_MASK)
-		dma_map_sgtable(dev->dev, sgt, DMA_BIDIRECTIONAL, 0);
+		return dma_map_sgtable(dev->dev, sgt, DMA_BIDIRECTIONAL, 0);
+	return 0;
 }
 
 static void etnaviv_gem_scatterlist_unmap(struct etnaviv_gem_object *etnaviv_obj)
@@ -111,9 +112,13 @@ struct page **etnaviv_gem_get_pages(struct etnaviv_gem_object *etnaviv_obj)
 			return ERR_CAST(sgt);
 		}
 
+		ret = etnaviv_gem_scatter_map(etnaviv_obj, sgt);
+		if (ret) {
+			sg_free_table(sgt);
+			kfree(sgt);
+			return ERR_PTR(ret);
+		}
 		etnaviv_obj->sgt = sgt;
-
-		etnaviv_gem_scatter_map(etnaviv_obj);
 	}
 
 	return etnaviv_obj->pages;
@@ -595,12 +600,11 @@ static int etnaviv_gem_new_impl(struct drm_device *dev, u32 size, u32 flags,
 	return 0;
 }
 
-/* convenience method to construct a GEM buffer object, and userspace handle */
-int etnaviv_gem_new_handle(struct drm_device *dev, struct drm_file *file,
-	u32 size, u32 flags, u32 *handle)
+static struct drm_gem_object *etnaviv_gem_new_shmem(struct drm_device *dev,
+						    u32 size, u32 flags, bool gpu_read_only)
 {
 	struct etnaviv_drm_private *priv = dev->dev_private;
-	struct drm_gem_object *obj = NULL;
+	struct drm_gem_object *obj;
 	int ret;
 
 	size = PAGE_ALIGN(size);
@@ -608,13 +612,16 @@ int etnaviv_gem_new_handle(struct drm_device *dev, struct drm_file *file,
 	ret = etnaviv_gem_new_impl(dev, size, flags,
 				   &etnaviv_gem_shmem_ops, &obj);
 	if (ret)
-		goto fail;
+		return ERR_PTR(ret);
 
 	lockdep_set_class(&to_etnaviv_bo(obj)->lock, &etnaviv_shm_lock_class);
 
 	ret = drm_gem_object_init(dev, obj, size);
-	if (ret)
-		goto fail;
+	if (ret) {
+		drm_gem_private_object_fini(obj);
+		kfree(to_etnaviv_bo(obj));
+		return ERR_PTR(ret);
+	}
 
 	/*
 	 * Our buffers are kept pinned, so allocating them from the MOVABLE
@@ -624,12 +631,28 @@ int etnaviv_gem_new_handle(struct drm_device *dev, struct drm_file *file,
 	 */
 	mapping_set_gfp_mask(obj->filp->f_mapping, priv->shm_gfp_mask);
 
+	to_etnaviv_bo(obj)->gpu_read_only = gpu_read_only;
 	etnaviv_gem_obj_add(dev, obj);
 
-	ret = drm_gem_handle_create(file, obj, handle);
+	return obj;
+}
 
-	/* drop reference from allocate - handle holds it now */
-fail:
+struct drm_gem_object *etnaviv_gem_new_kernel_ro(struct drm_device *dev, u32 size)
+{
+	return etnaviv_gem_new_shmem(dev, size, ETNA_BO_WC, true);
+}
+
+/* convenience method to construct a GEM buffer object, and userspace handle */
+int etnaviv_gem_new_handle(struct drm_device *dev, struct drm_file *file,
+	u32 size, u32 flags, u32 *handle)
+{
+	struct drm_gem_object *obj = etnaviv_gem_new_shmem(dev, size, flags, false);
+	int ret;
+
+	if (IS_ERR(obj))
+		return PTR_ERR(obj);
+
+	ret = drm_gem_handle_create(file, obj, handle);
 	drm_gem_object_put(obj);
 
 	return ret;

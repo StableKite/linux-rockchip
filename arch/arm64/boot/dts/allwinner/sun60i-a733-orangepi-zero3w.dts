@@ -1,0 +1,373 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
+
+/dts-v1/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/usb/pd.h>
+#include "sun60i-a733.dtsi"
+
+/ {
+	model = "Orange Pi Zero 3W";
+	compatible = "xunlong,orangepi-zero3w", "allwinner,sun60i-a733";
+
+	aliases {
+		mmc0 = &mmc0;
+		mmc1 = &mmc1;
+		serial0 = &uart0;
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+
+	fan: pwm-fan {
+		compatible = "pwm-fan";
+		#cooling-cells = <2>;
+		cooling-levels = <0 50 102 170 255>;
+		fan-supply = <&reg_vcc_5v>;
+		pwms = <&pwm0 5 25000 0>;
+	};
+
+	reg_vcc_5v: regulator-vcc-5v {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc-5v";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		regulator-always-on;
+	};
+
+	reg_typec_vbus: regulator-typec-vbus {
+		compatible = "regulator-fixed";
+		regulator-name = "typec-vbus";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		gpio = <&r_pio 0 8 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	wifi_pwrseq: wifi-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		reset-gpios = <&r_pio 1 1 GPIO_ACTIVE_LOW>;
+		post-power-on-delay-ms = <50>;
+		power-off-delay-us = <6000>;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		led-0 {
+			gpios = <&r_pio 0 7 GPIO_ACTIVE_HIGH>;
+			function = "status";
+			linux,default-trigger = "heartbeat";
+		};
+	};
+};
+
+&ce {
+	status = "okay";
+};
+
+&gpadc {
+	status = "okay";
+
+	channel@0 {
+		reg = <0>;
+		label = "boot-media";
+	};
+
+	channel@1 {
+		reg = <1>;
+		label = "ddr-parameters";
+	};
+
+	channel@2 {
+		reg = <2>;
+		label = "board-id";
+	};
+
+	channel@3 {
+		reg = <3>;
+		label = "usb-upgrade-combo1";
+	};
+
+	channel@4 {
+		reg = <4>;
+		label = "lcd-select";
+	};
+};
+
+&hosc {
+	clock-frequency = <26000000>;
+};
+
+&mmc0 {
+	bus-width = <4>;
+	cap-sd-highspeed;
+	cd-gpios = <&pio 5 6 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+	cd-debounce-delay-ms = <40>;
+	disable-wp;
+	no-1-8-v;
+	no-mmc;
+	no-sdio;
+	vmmc-supply = <&reg_vcc_card>;
+	status = "okay";
+};
+
+&cpu0_thermal {
+	trips {
+		cpu0_fan_trip: fan-trip {
+			temperature = <55000>;
+			hysteresis = <2000>;
+			type = "active";
+		};
+	};
+
+	cooling-maps {
+		map0 {
+			trip = <&cpu0_fan_trip>;
+			cooling-device = <&fan 0 4>;
+		};
+	};
+};
+
+&cpu3_thermal {
+	trips {
+		cpu3_fan_trip: fan-trip {
+			temperature = <55000>;
+			hysteresis = <2000>;
+			type = "active";
+		};
+	};
+
+	cooling-maps {
+		map0 {
+			trip = <&cpu3_fan_trip>;
+			cooling-device = <&fan 0 4>;
+		};
+	};
+};
+
+&dwc3 {
+	clocks = <&ccu CLK_BUS_USB2>, <&ccu CLK_USB2_MF>,
+		 <&ccu CLK_USB2_SUSPEND>, <&ccu CLK_AHB_USB_SYS>,
+		 <&ccu CLK_USB2_U2_REF>, <&ccu CLK_USB2_U3_UTMI>,
+		 <&ccu CLK_USB2_U2_PIPE>, <&ccu CLK_USB2_SYS>,
+		 <&ccu CLK_MBUS_MSI_LITE2>, <&serdes CLK_SERDES_USB3_HCLK>,
+		 <&serdes CLK_SERDES_USB3_ACLK>;
+	clock-names = "bus_early", "ref", "suspend", "ahb", "utmi-ref",
+		      "utmi", "pipe", "sys", "mbus", "serdes-ahb", "serdes-axi";
+	resets = <&ccu RST_BUS_USB2>, <&serdes RST_SERDES_USB3_STARTUP>;
+	phys = <&u2phy>, <&comb0_usb3>;
+	phy-names = "usb2-phy", "usb3-phy";
+	maximum-speed = "super-speed-plus";
+	dr_mode = "host";
+	snps,dis-u1-entry-quirk;
+	snps,dis-u2-entry-quirk;
+	snps,dis_u3_susphy_quirk;
+	status = "okay";
+
+	port {
+		dwc3_hs: endpoint {
+			remote-endpoint = <&typec_hs>;
+		};
+	};
+};
+
+&comb0_usb3 {
+	vdda-supply = <&reg_vcc_serdes>;
+	orientation-switch;
+	status = "okay";
+
+	port {
+		comb0_ss: endpoint {
+			remote-endpoint = <&typec_ss>;
+		};
+	};
+};
+
+&serdes {
+	status = "okay";
+};
+
+&mmc1 {
+	bus-width = <4>;
+	cap-sd-highspeed;
+	cap-sdio-irq;
+	keep-power-in-suspend;
+	max-frequency = <50000000>;
+	mmc-pwrseq = <&wifi_pwrseq>;
+	non-removable;
+	no-mmc;
+	no-sd;
+	vmmc-supply = <&reg_dcdc1>;
+	vqmmc-supply = <&reg_dcdc8>;
+	status = "okay";
+};
+
+&pcie {
+	reset-gpios = <&pio 3 22 GPIO_ACTIVE_LOW>;
+	power-gpios = <&pio 3 23 GPIO_ACTIVE_HIGH>;
+};
+
+&pio {
+	vcc-pg-supply = <&reg_vcc_pg>;
+
+	pwm0_fan_pin: pwm0-fan-pin {
+		pins = "PD5";
+		function = "pwm0";
+		allwinner,pinmux = <7>;
+		bias-pull-down;
+		drive-strength = <10>;
+	};
+};
+
+&npu {
+	/* Derive the bring-up rate locally instead of retuning a shared PLL. */
+	assigned-clocks = <&ccu CLK_NPU>;
+	assigned-clock-parents = <&ccu CLK_PLL_PERIPH0_800M>;
+	assigned-clock-rates = <400000000>;
+	npu-supply = <&reg_dcdc2>;
+};
+
+&pwm0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm0_fan_pin>;
+	status = "okay";
+};
+
+&r_i2c0 {
+	clock-frequency = <400000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&r_i2c0_pl_pins>;
+	status = "okay";
+
+	pmic@36 {
+		compatible = "x-powers,axp318w";
+		reg = <0x36>;
+		interrupt-parent = <&nmi_intc>;
+		interrupts = <0 IRQ_TYPE_LEVEL_LOW>;
+		interrupt-controller;
+		#interrupt-cells = <1>;
+
+		zero3w_regulators: regulators {
+			reg_dcdc1: dcdc1 {
+				regulator-always-on;
+				regulator-boot-on;
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-name = "vcc-3v3";
+			};
+
+			/* Shared with SYS, DRAM, VE, UFS, COMB and HDMI. */
+			reg_dcdc2: dcdc2 {
+				regulator-always-on;
+				regulator-boot-on;
+				regulator-name = "dcdc2-0v8";
+			};
+
+			reg_dcdc8: dcdc8 {
+				regulator-always-on;
+				regulator-boot-on;
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-name = "vcc-1v8-io";
+			};
+
+			reg_vcc_pg: bldo5 {
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-name = "vcc-pg";
+			};
+
+			reg_vcc_pm: cldo1 {
+				regulator-always-on;
+				regulator-boot-on;
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-name = "vcc-pm";
+			};
+
+			reg_vcc_serdes: cldo5 {
+				regulator-always-on;
+				regulator-boot-on;
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-name = "vcc-serdes-1v8";
+			};
+
+			reg_vcc_card: swout2 {
+				regulator-always-on;
+				regulator-boot-on;
+				regulator-name = "vcc-card";
+			};
+		};
+	};
+};
+
+&r_i2c1 {
+	clock-frequency = <400000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&r_i2c1_pl_pins>;
+	status = "okay";
+
+	usb-typec@22 {
+		compatible = "fcs,fusb302";
+		reg = <0x22>;
+		interrupt-parent = <&r_pio>;
+		interrupts = <0 9 IRQ_TYPE_LEVEL_LOW>;
+		vbus-supply = <&reg_typec_vbus>;
+
+		connector {
+			compatible = "usb-c-connector";
+			label = "USB-C";
+			data-role = "host";
+			power-role = "source";
+			source-pdos = <PDO_FIXED(5000, 500, PDO_FIXED_USB_COMM)>;
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+
+					typec_hs: endpoint {
+						remote-endpoint = <&dwc3_hs>;
+					};
+				};
+
+				port@1 {
+					reg = <1>;
+
+					typec_ss: endpoint {
+						remote-endpoint = <&comb0_ss>;
+					};
+				};
+			};
+		};
+	};
+};
+
+&r_pio {
+	vcc-pm-supply = <&reg_vcc_pm>;
+};
+
+&uart0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart0_pb_pins>;
+	status = "okay";
+};
+
+&u2phy {
+	status = "okay";
+};
+
+/* USB0 is the Type-C power inlet, with passive Rd on both CC pins. */
+&usb_otg {
+	dr_mode = "peripheral";
+	status = "okay";
+};
+
+&usbphy {
+	status = "okay";
+};

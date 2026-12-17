@@ -55,6 +55,35 @@ struct regulator *devm_regulator_get(struct device *dev, const char *id)
 EXPORT_SYMBOL_GPL(devm_regulator_get);
 
 /**
+ * devm_of_regulator_get - obtain a supply described by an explicit OF node
+ * @dev: device managing the consumer reference
+ * @consumer: device node containing the supply phandle
+ * @id: supply name
+ *
+ * Return: regulator handle, or an ERR_PTR() on failure.
+ */
+struct regulator *devm_of_regulator_get(struct device *dev, struct device_node *consumer,
+				       const char *id)
+{
+	struct regulator **ptr, *regulator;
+
+	ptr = devres_alloc(devm_regulator_release, sizeof(*ptr), GFP_KERNEL);
+	if (!ptr)
+		return ERR_PTR(-ENOMEM);
+
+	regulator = _of_regulator_get(dev, consumer, id);
+	if (IS_ERR(regulator)) {
+		devres_free(ptr);
+		return regulator;
+	}
+
+	*ptr = regulator;
+	devres_add(dev, ptr);
+	return regulator;
+}
+EXPORT_SYMBOL_GPL(devm_of_regulator_get);
+
+/**
  * devm_regulator_get_exclusive - Resource managed regulator_get_exclusive()
  * @dev: device to supply
  * @id:  supply name or regulator ID.

@@ -1,4 +1,4 @@
-/**
+/*
  ******************************************************************************
  *
  * @file rwnx_main.c
@@ -42,6 +42,7 @@
 #include "rwnx_version.h"
 #include "rwnx_main.h"
 #include "aicwf_txrxif.h"
+#include "rwnx_rx.h"
 #ifdef AICWF_SDIO_SUPPORT
 #include "aicwf_sdio.h"
 #endif
@@ -52,6 +53,7 @@
 #include "aicwf_compat_8800dc.h"
 #include "aicwf_compat_8800d80.h"
 #include "rwnx_wakelock.h"
+#include "aic_vendor.h"
 
 
 #define RW_DRV_DESCRIPTION  "RivieraWaves 11nac driver for Linux cfg80211"
@@ -511,8 +513,6 @@ u8 chip_sub_id = 0;
 u8 chip_mcu_id = 0;
 u8 chip_id = 0;
 
-int rwnx_init_cmd_array(void);
-void rwnx_free_cmd_array(void);
 
 
 /*********************************************************************
@@ -631,7 +631,7 @@ static void rwnx_del_bcn(struct rwnx_bcn *bcn)
 	bcn->len = 0;
 }
 
-/**
+/*
  * Link channel ctxt to a vif and thus increments count for this context.
  */
 void rwnx_chanctx_link(struct rwnx_vif *vif, u8 ch_idx,
@@ -659,7 +659,7 @@ void rwnx_chanctx_link(struct rwnx_vif *vif, u8 ch_idx,
 	}
 }
 
-/**
+/*
  * Unlink channel ctxt from a vif and thus decrements count for this context
  */
 void rwnx_chanctx_unlink(struct rwnx_vif *vif)
@@ -831,7 +831,7 @@ void rwnx_external_auth_disable(struct rwnx_vif *vif)
  *
  * If there is no link then the power mode for next peer is used;
  */
-void rwnx_update_mesh_power_mode(struct rwnx_vif *vif)
+static void rwnx_update_mesh_power_mode(struct rwnx_vif *vif)
 {
 	enum nl80211_mesh_power_mode mesh_pm;
 	struct rwnx_sta *sta;
@@ -910,7 +910,7 @@ void netdev_br_init(struct net_device *netdev)
 /*********************************************************************
  * netdev callbacks
  ********************************************************************/
-/**
+/*
  * int (*ndo_open)(struct net_device *dev);
  *     This function is called when network device transistions to the up
  *     state.
@@ -1074,7 +1074,7 @@ static int rwnx_open(struct net_device *dev)
 	return error;
 }
 
-/**
+/*
  * int (*ndo_stop)(struct net_device *dev);
  *     This function is called when network device transistions to the down
  *     state.
@@ -1446,7 +1446,7 @@ static int parse_line (char *line, char *argv[])
 	return nargs;
 }
 
-unsigned int command_strtoul(const char *cp, char **endp, unsigned int base)
+static unsigned int command_strtoul(const char *cp, char **endp, unsigned int base)
 {
 	unsigned int result = 0, value, is_neg = 0;
 
@@ -1480,7 +1480,7 @@ unsigned int command_strtoul(const char *cp, char **endp, unsigned int base)
 }
 
 
-int handle_private_cmd(struct net_device *net, char *command, u32 cmd_len)
+static int handle_private_cmd(struct net_device *net, char *command, u32 cmd_len)
 {
 	int bytes_written = 0;
 	char *para = NULL;
@@ -2317,8 +2317,6 @@ int handle_private_cmd(struct net_device *net, char *command, u32 cmd_len)
 #define CMD_SET_VENDOR_EX_IE "SET_VENDOR_EX_IE"
 #define CMD_SET_AP_WPS_P2P_IE "SET_AP_WPS_P2P_IE"
 
-struct ieee80211_regdomain *getRegdomainFromRwnxDB(struct wiphy *wiphy, char *alpha2);
-struct ieee80211_regdomain *getRegdomainFromRwnxDBIndex(struct wiphy *wiphy, int index);
 extern int reg_regdb_size;
 
 #ifdef CONFIG_SET_VENDOR_EXTENSION_IE
@@ -2349,7 +2347,7 @@ void set_vendor_extension_ie(char *command){
 #endif//CONFIG_SET_VENDOR_EXTENSION_IE
 
 
-int android_priv_cmd(struct net_device *net, struct ifreq *ifr, int cmd)
+static int android_priv_cmd(struct net_device *net, struct ifreq *ifr, int cmd)
 {
 #define PRIVATE_COMMAND_MAX_LEN 8192
 #define PRIVATE_COMMAND_DEF_LEN 4096
@@ -2728,7 +2726,7 @@ static int rwnx_do_ioctl(struct net_device *net, struct ifreq *req, int cmd)
 	return ret;
 }
 
-/**
+/*
  * struct net_device_stats* (*ndo_get_stats)(struct net_device *dev);
  *	Called when a user wants to get the network device usage
  *	statistics. Drivers must do one of the following:
@@ -2748,20 +2746,20 @@ static struct net_device_stats *rwnx_get_stats(struct net_device *dev)
 	return &vif->net_stats;
 }
 
-/**
+/*
  * u16 (*ndo_select_queue)(struct net_device *dev, struct sk_buff *skb,
  *                         struct net_device *sb_dev);
  *	Called to decide which queue to when device supports multiple
  *	transmit queues.
  */
-u16 rwnx_select_queue(struct net_device *dev, struct sk_buff *skb,
+static u16 rwnx_select_queue(struct net_device *dev, struct sk_buff *skb,
 					  struct net_device *sb_dev)
 {
 	struct rwnx_vif *rwnx_vif = netdev_priv(dev);
 	return rwnx_select_txq(rwnx_vif, skb);
 }
 
-/**
+/*
  * int (*ndo_set_mac_address)(struct net_device *dev, void *addr);
  *	This function  is called when the Media Access Control address
  *	needs to be changed. If this interface is not defined, the
@@ -3021,7 +3019,7 @@ err:
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 15, 0)
 void aicwf_p2p_alive_timeout(ulong data)
 #else
-void aicwf_p2p_alive_timeout(struct timer_list *t)
+static void aicwf_p2p_alive_timeout(struct timer_list *t)
 #endif
 {
 	struct rwnx_hw *rwnx_hw;
@@ -3212,7 +3210,7 @@ static struct rwnx_sta *rwnx_retrieve_sta(struct rwnx_hw *rwnx_hw,
 	return NULL;
 }
 
-/**
+/*
  * @add_virtual_intf: create a new virtual interface with the given name,
  *	must set the struct wireless_dev's iftype. Beware: You must create
  *	the new netdev in the wiphy's network namespace! Returns the struct
@@ -3245,7 +3243,7 @@ static struct wireless_dev *rwnx_cfg80211_add_iface(struct wiphy *wiphy,
 	}
 }
 
-/**
+/*
  * @del_virtual_intf: remove the virtual interface
  */
 static int rwnx_cfg80211_del_iface(struct wiphy *wiphy, struct wireless_dev *wdev)
@@ -3291,7 +3289,7 @@ static int rwnx_cfg80211_del_iface(struct wiphy *wiphy, struct wireless_dev *wde
 	return 0;
 }
 
-/**
+/*
  * @change_virtual_intf: change type/configuration of virtual interface,
  *	keep the struct wireless_dev's iftype updated.
  */
@@ -3484,7 +3482,7 @@ static void rwnx_cfgp2p_stop_p2p_device(struct wiphy *wiphy, struct wireless_dev
 }
 
 
-/**
+/*
  * @scan: Request to do a scan. If returning zero, the scan request is given
  *	the driver, and will be valid until passed to cfg80211_scan_done().
  *	For scan results, call cfg80211_inform_bss(); you can call this outside
@@ -3535,7 +3533,7 @@ static int rwnx_cfg80211_scan(struct wiphy *wiphy,
 }
 
 bool key_flag = false;
-/**
+/*
  * @add_key: add a key with the given parameters. @mac_addr will be %NULL
  *	when adding a group key.
  */
@@ -3628,7 +3626,7 @@ bool key_flag = false;
 	return 0;
 }
 
-/**
+/*
  * @get_key: get information about the key with the given parameters.
  *	@mac_addr will be %NULL when requesting information for a group
  *	key. All pointers given to the @callback function need not be valid
@@ -3650,7 +3648,7 @@ static int rwnx_cfg80211_get_key(struct wiphy *wiphy, struct net_device *netdev,
 }
 
 
-/**
+/*
  * @del_key: remove a key given the @mac_addr (%NULL for a group key)
  *	and @key_index, return -ENOENT if the key doesn't exist.
  */
@@ -3689,7 +3687,7 @@ static int rwnx_cfg80211_del_key(struct wiphy *wiphy, struct net_device *netdev,
 	return error;
 }
 
-/**
+/*
  * @set_default_key: set the default key on an interface
  */
 static int rwnx_cfg80211_set_default_key(struct wiphy *wiphy,
@@ -3704,7 +3702,7 @@ static int rwnx_cfg80211_set_default_key(struct wiphy *wiphy,
 	return 0;
 }
 
-/**
+/*
  * @set_default_mgmt_key: set the default management frame key on an interface
  */
 static int rwnx_cfg80211_set_default_mgmt_key(struct wiphy *wiphy,
@@ -3717,7 +3715,7 @@ static int rwnx_cfg80211_set_default_mgmt_key(struct wiphy *wiphy,
 	return 0;
 }
 
-/**
+/*
  * @connect: Connect to the ESS with the specified parameters. When connected,
  *	call cfg80211_connect_result() with status code %WLAN_STATUS_SUCCESS.
  *	If the connection fails for some reason, call cfg80211_connect_result()
@@ -3842,7 +3840,7 @@ static int rwnx_cfg80211_connect(struct wiphy *wiphy, struct net_device *dev,
 	return error;
 }
 
-/**
+/*
  * @disconnect: Disconnect from the BSS/ESS.
  *	(invoked with the wireless_dev mutex held)
  */
@@ -3996,7 +3994,7 @@ static int rwnx_cfg80211_sched_scan_start(struct wiphy *wiphy,
 #endif //CONFIG_SCHED_SCAN
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0) || defined(CONFIG_WPA3_FOR_OLD_KERNEL)
-/**
+/*
  * @external_auth: indicates result of offloaded authentication processing from
  *     user space
  */
@@ -4015,7 +4013,7 @@ static int rwnx_cfg80211_external_auth(struct wiphy *wiphy, struct net_device *d
 }
 #endif
 
-/**
+/*
  * @add_station: Add a new station.
  */
 static int rwnx_cfg80211_add_station(struct wiphy *wiphy,
@@ -4143,7 +4141,7 @@ static int rwnx_cfg80211_add_station(struct wiphy *wiphy,
 	return error;
 }
 
-/**
+/*
  * @del_station: Remove a station
  */
 static int rwnx_cfg80211_del_station_compat(struct wiphy *wiphy,
@@ -4274,7 +4272,7 @@ static int rwnx_cfg80211_del_station_compat(struct wiphy *wiphy,
 }
 
 
-void apm_staloss_work_process(struct work_struct *work)
+static void apm_staloss_work_process(struct work_struct *work)
 {
 	struct rwnx_hw *rwnx_hw = container_of(work, struct rwnx_hw, apmStalossWork);
 	struct rwnx_sta *cur, *tmp;
@@ -4286,29 +4284,41 @@ void apm_staloss_work_process(struct work_struct *work)
 	struct aicwf_rx_priv *rx_priv;
 #endif
 	struct rwnx_vif *rwnx_vif;
-    bool_l found = false;
-	const u8 *mac = rwnx_hw->sta_mac_addr;
+	bool found = false;
+	u8 mac[ETH_ALEN], vif_idx;
 
 	RWNX_DBG(RWNX_FN_ENTRY_STR);
 
-    // Look for VIF entry
-    list_for_each_entry(rwnx_vif, &rwnx_hw->vifs, list) {
-        if (rwnx_vif->vif_index == rwnx_hw->apm_vif_idx) {
-            found = true;
-            break;
-        }
-    }
+	/*
+	 * Keep the VIF registered and serialize with cfg80211 station
+	 * operations until the firmware command and local cleanup finish.
+	 * The full-device teardown drains this work before taking RTNL.
+	 */
+	rtnl_lock();
+	wiphy_lock(rwnx_hw->wiphy);
+	spin_lock_bh(&rwnx_hw->apm_staloss_lock);
+	if (!rwnx_hw->apmStaloss_wq) {
+		spin_unlock_bh(&rwnx_hw->apm_staloss_lock);
+		goto unlock;
+	}
+	memcpy(mac, rwnx_hw->sta_mac_addr, sizeof(mac));
+	vif_idx = rwnx_hw->apm_vif_idx;
+	spin_unlock_bh(&rwnx_hw->apm_staloss_lock);
 
-    printk("apm vif idx=%d, found=%d, mac addr=%pM\n", rwnx_hw->apm_vif_idx, found, mac);
-    if (!found || !rwnx_vif || (RWNX_VIF_TYPE(rwnx_vif) != NL80211_IFTYPE_AP && RWNX_VIF_TYPE(rwnx_vif) != NL80211_IFTYPE_P2P_GO))
-    {
-        return;
-    }
+	if (vif_idx >= ARRAY_SIZE(rwnx_hw->vif_table))
+		goto unlock;
 
-	found = false;
 	spin_lock_bh(&rwnx_hw->cb_lock);
+	rwnx_vif = rwnx_hw->vif_table[vif_idx];
+	if (!rwnx_vif || !rwnx_vif->up || !rwnx_vif->ndev ||
+	    (RWNX_VIF_TYPE(rwnx_vif) != NL80211_IFTYPE_AP &&
+	     RWNX_VIF_TYPE(rwnx_vif) != NL80211_IFTYPE_P2P_GO)) {
+		spin_unlock_bh(&rwnx_hw->cb_lock);
+		goto unlock;
+	}
+
 	list_for_each_entry_safe(cur, tmp, &rwnx_vif->ap.sta_list, list) {
-		if ((mac) && (!memcmp(cur->mac_addr, mac, ETH_ALEN))) {
+		if (!memcmp(cur->mac_addr, mac, ETH_ALEN)) {
 			found = true;
 			break;
 		}
@@ -4322,10 +4332,11 @@ void apm_staloss_work_process(struct work_struct *work)
 
 	if(found) {
 		netdev_info(rwnx_vif->ndev, "Del sta %d (%pM)", cur->sta_idx, cur->mac_addr);
-		if (cur->vif_idx != cur->vlan_idx) {
+		if (cur->vif_idx != cur->vlan_idx &&
+		    cur->vlan_idx < ARRAY_SIZE(rwnx_hw->vif_table)) {
 			struct rwnx_vif *vlan_vif;
 			vlan_vif = rwnx_hw->vif_table[cur->vlan_idx];
-			if (vlan_vif->up) {
+			if (vlan_vif && vlan_vif->up) {
 				if ((RWNX_VIF_TYPE(vlan_vif) == NL80211_IFTYPE_AP_VLAN) &&
 					(vlan_vif->use_4addr)) {
 					vlan_vif->ap_vlan.sta_4a = NULL;
@@ -4364,7 +4375,7 @@ void apm_staloss_work_process(struct work_struct *work)
 		rwnx_txq_sta_deinit(rwnx_hw, cur);
 		error = rwnx_send_me_sta_del(rwnx_hw, cur->sta_idx, false);
 		if ((error != 0) && (error != -EPIPE))
-			return;
+			goto unlock;
 
 #ifdef CONFIG_RWNX_BFMER
 		// Disable Beamformer if supported
@@ -4377,14 +4388,32 @@ void apm_staloss_work_process(struct work_struct *work)
 #endif
 	}else {
 		printk("sta not found: %pM\n", mac);
-		return;
+		goto unlock;
 	}
 
 	rwnx_update_mesh_power_mode(rwnx_vif);
+
+unlock:
+	wiphy_unlock(rwnx_hw->wiphy);
+	rtnl_unlock();
+}
+
+static void rwnx_stop_apm_staloss(struct rwnx_hw *rwnx_hw)
+{
+	struct workqueue_struct *workqueue;
+
+	spin_lock_bh(&rwnx_hw->apm_staloss_lock);
+	workqueue = rwnx_hw->apmStaloss_wq;
+	rwnx_hw->apmStaloss_wq = NULL;
+	spin_unlock_bh(&rwnx_hw->apm_staloss_lock);
+
+	if (workqueue)
+		destroy_workqueue(workqueue);
 }
 
 
-void apm_probe_sta_work_process(struct work_struct *work)
+
+static void apm_probe_sta_work_process(struct work_struct *work)
 {
        struct apm_probe_sta *probe_sta = container_of(work, struct apm_probe_sta, apmprobestaWork);
        struct rwnx_vif *rwnx_vif = container_of(probe_sta, struct rwnx_vif, sta_probe);
@@ -4419,7 +4448,7 @@ void apm_probe_sta_work_process(struct work_struct *work)
 #endif
        rwnx_vif->sta_probe.probe_id ++;
 }
-/**
+/*
  * @change_station: Modify a given station. Note that flags changes are not much
  *	validated in cfg80211, in particular the auth/assoc/authorized flags
  *	might come to the driver in invalid combinations -- make sure to check
@@ -4585,7 +4614,7 @@ static int rwnx_cfg80211_change_station(struct wiphy *wiphy,
 	return 0;
 }
 
-/**
+/*
  * @start_ap: Start acting in AP mode defined by the parameters.
  */
 static int rwnx_cfg80211_start_ap(struct wiphy *wiphy, struct net_device *dev,
@@ -4682,7 +4711,7 @@ end:
 }
 
 
-/**
+/*
  * @change_beacon: Change the beacon parameters for an access point mode
  *	interface. This should reject the call when AP mode wasn't started.
  */
@@ -4692,10 +4721,8 @@ static int rwnx_cfg80211_change_beacon(struct wiphy *wiphy, struct net_device *d
 	struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
 	struct rwnx_vif *vif = netdev_priv(dev);
 	struct rwnx_bcn *bcn = &vif->ap.bcn;
-	struct rwnx_ipc_elem_var elem;
 	u8 *buf;
 	int error = 0;
-	elem.dma_addr = 0;
 
 	RWNX_DBG(RWNX_FN_ENTRY_STR);
 
@@ -4713,7 +4740,7 @@ static int rwnx_cfg80211_change_beacon(struct wiphy *wiphy, struct net_device *d
 	return error;
 }
 
-/**
+/*
  * * @stop_ap: Stop being an AP, including stopping beaconing.
  */
 #if (LINUX_VERSION_CODE >= HIGH_KERNEL_VERSION)
@@ -4724,7 +4751,6 @@ static int rwnx_cfg80211_stop_ap(struct wiphy *wiphy, struct net_device *dev)
 {
 	struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
 	struct rwnx_vif *rwnx_vif = netdev_priv(dev);
-	struct rwnx_sta *sta;
 
 	RWNX_DBG(RWNX_FN_ENTRY_STR);
 
@@ -4745,7 +4771,6 @@ static int rwnx_cfg80211_stop_ap(struct wiphy *wiphy, struct net_device *dev)
 	}
 
 	/* delete BC/MC STA */
-	sta = &rwnx_hw->sta_table[rwnx_vif->ap.bcmc_index];
 	rwnx_txq_vif_deinit(rwnx_hw, rwnx_vif);
 	rwnx_del_bcn(&rwnx_vif->ap.bcn);
 	rwnx_del_csa(rwnx_vif);
@@ -4758,7 +4783,7 @@ static int rwnx_cfg80211_stop_ap(struct wiphy *wiphy, struct net_device *dev)
 	return 0;
 }
 
-/**
+/*
  * @set_monitor_channel: Set the monitor mode channel for the device. If other
  *	interfaces are active this callback should reject the configuration.
  *	If no interfaces are active or the device is down, the channel should
@@ -4820,11 +4845,11 @@ static int rwnx_cfg80211_set_monitor_channel(struct wiphy *wiphy,
 	return 0;
 }
 
-/**
+/*
  * @probe_client: probe an associated client, must return a cookie that it
  *	later passes to cfg80211_probe_status().
  */
-int rwnx_cfg80211_probe_client(struct wiphy *wiphy, struct net_device *dev,
+static int rwnx_cfg80211_probe_client(struct wiphy *wiphy, struct net_device *dev,
 			const u8 *peer, u64 *cookie)
 {
 //       struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
@@ -4856,18 +4881,7 @@ int rwnx_cfg80211_probe_client(struct wiphy *wiphy, struct net_device *dev,
 
 }
 
-/**
- * @mgmt_frame_register: Notify driver that a management frame type was
- *	registered. Note that this callback may not sleep, and cannot run
- *	concurrently with itself.
- */
-void rwnx_cfg80211_mgmt_frame_register(struct wiphy *wiphy,
-				   struct wireless_dev *wdev,
-				   u16 frame_type, bool reg)
-{
-}
-
-/**
+/*
  * @set_wiphy_params: Notify that wiphy parameters have changed;
  *	@changed bitfield (see &enum wiphy_params_flags) describes which values
  *	have changed. The actual parameter values are available in
@@ -4879,7 +4893,7 @@ static int rwnx_cfg80211_set_wiphy_params(struct wiphy *wiphy, u32 changed)
 }
 
 
-/**
+/*
  * @set_tx_power: set the transmit power according to the parameters,
  *	the power passed is in mBm, to get dBm use MBM_TO_DBM(). The
  *	wdev may be %NULL if power was set for the wiphy, and will
@@ -4914,7 +4928,7 @@ static int rwnx_cfg80211_set_tx_power(struct wiphy *wiphy, struct wireless_dev *
 	return res;
 }
 
-/**
+/*
  * @set_power_mgmt: set the power save to one of those two modes:
  *  Power-save off
  *  Power-save on - Dynamic mode
@@ -4978,7 +4992,7 @@ static int rwnx_cfg80211_set_txq_params(struct wiphy *wiphy, struct net_device *
 }
 
 
-/**
+/*
  * @remain_on_channel: Request the driver to remain awake on the specified
  *	channel for the specified duration to complete an off-channel
  *	operation (e.g., public action frame exchange). When the driver is
@@ -5090,7 +5104,7 @@ rwnx_cfg80211_remain_on_channel(struct wiphy *wiphy, struct wireless_dev *wdev,
 	return error;
 }
 
-/**
+/*
  * @cancel_remain_on_channel: Cancel an on-going remain-on-channel operation.
  *	This allows the operation to be terminated prior to timeout based on
  *	the duration value.
@@ -5123,7 +5137,7 @@ static int rwnx_cfg80211_cancel_remain_on_channel(struct wiphy *wiphy,
 #define DEFAULT_NOISE_FLOOR_2GHZ (-89)
 #define DEFAULT_NOISE_FLOOR_5GHZ (-92)
 
-/**
+/*
  * @dump_survey: get site survey information.
  */
 static int rwnx_cfg80211_dump_survey(struct wiphy *wiphy, struct net_device *netdev,
@@ -5183,7 +5197,7 @@ static int rwnx_cfg80211_dump_survey(struct wiphy *wiphy, struct net_device *net
 	return 0;
 }
 
-/**
+/*
  * @get_channel: Get the current operating channel for the virtual interface.
  *	For monitor interfaces, it should return %NULL unless there's a single
  *	current monitoring channel.
@@ -5219,7 +5233,7 @@ static int rwnx_cfg80211_get_channel(struct wiphy *wiphy,
 	return 0;
 }
 
-/**
+/*
  * @mgmt_tx: Transmit a management frame.
  */
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0))
@@ -5331,7 +5345,7 @@ send_frame:
 	#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0) */
 }
 
-/**
+/*
  * @start_radar_detection: Start radar detection in the driver.
  */
 static
@@ -5367,7 +5381,7 @@ int rwnx_cfg80211_start_radar_detection(struct wiphy *wiphy,
 	return 0;
 }
 
-/**
+/*
  * @update_ft_ies: Provide updated Fast BSS Transition information to the
  *	driver. If the SME is in the driver/firmware, this information can be
  *	used in building Authentication and Reassociation Request frames.
@@ -5381,7 +5395,7 @@ int rwnx_cfg80211_update_ft_ies(struct wiphy *wiphy,
 	return 0;
 }
 
-/**
+/*
  * @set_cqm_rssi_config: Configure connection quality monitor RSSI threshold.
  */
 static
@@ -5396,7 +5410,7 @@ int rwnx_cfg80211_set_cqm_rssi_config(struct wiphy *wiphy,
 }
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 16, 0)
-/**
+/*
  *
  * @channel_switch: initiate channel-switch procedure (with CSA). Driver is
  *	responsible for veryfing if the switch is possible. Since this is
@@ -5405,7 +5419,7 @@ int rwnx_cfg80211_set_cqm_rssi_config(struct wiphy *wiphy,
  *	everything. It should do it's best to verify requests and reject them
  *	as soon as possible.
  */
-int rwnx_cfg80211_channel_switch (struct wiphy *wiphy,
+static int rwnx_cfg80211_channel_switch (struct wiphy *wiphy,
 								 struct net_device *dev,
 								 struct cfg80211_csa_settings *params)
 {
@@ -5726,10 +5740,10 @@ rwnx_cfg80211_tdls_cancel_channel_switch (struct wiphy *wiphy,
 }
 #endif /* version >= 3.19 */
 
-/**
+/*
  * @change_bss: Modify parameters for a given BSS (mainly for AP mode).
  */
-int rwnx_cfg80211_change_bss(struct wiphy *wiphy, struct net_device *dev,
+static int rwnx_cfg80211_change_bss(struct wiphy *wiphy, struct net_device *dev,
 							 struct bss_parameters *params)
 {
 	struct rwnx_vif *rwnx_vif = netdev_priv(dev);
@@ -5935,7 +5949,7 @@ static int rwnx_fill_station_info(struct rwnx_sta *sta, struct rwnx_vif *vif,
 }
 
 
-/**
+/*
  * @get_station: get station information for the station identified by @mac
  */
 static int rwnx_cfg80211_get_station(struct wiphy *wiphy,
@@ -5975,7 +5989,7 @@ static int rwnx_cfg80211_get_station(struct wiphy *wiphy,
 }
 
 
-/**
+/*
  * @dump_station: dump station callback -- resume dump at index @idx
  */
 static int rwnx_cfg80211_dump_station(struct wiphy *wiphy, struct net_device *dev,
@@ -6038,7 +6052,7 @@ static int rwnx_cfg80211_dump_station(struct wiphy *wiphy, struct net_device *de
 	return 0;
 }
 
-/**
+/*
  * @add_mpath: add a fixed mesh path
  */
 static int rwnx_cfg80211_add_mpath(struct wiphy *wiphy, struct net_device *dev,
@@ -6061,7 +6075,7 @@ static int rwnx_cfg80211_add_mpath(struct wiphy *wiphy, struct net_device *dev,
 	return rwnx_send_mesh_path_update_req(rwnx_hw, rwnx_vif, dst, next_hop, &cfm);
 }
 
-/**
+/*
  * @del_mpath: delete a given mesh path
  */
 static int rwnx_cfg80211_del_mpath(struct wiphy *wiphy, struct net_device *dev,
@@ -6082,7 +6096,7 @@ static int rwnx_cfg80211_del_mpath(struct wiphy *wiphy, struct net_device *dev,
 	return rwnx_send_mesh_path_update_req(rwnx_hw, rwnx_vif, dst, NULL, &cfm);
 }
 
-/**
+/*
  * @change_mpath: change a given mesh path
  */
 static int rwnx_cfg80211_change_mpath(struct wiphy *wiphy, struct net_device *dev,
@@ -6105,7 +6119,7 @@ static int rwnx_cfg80211_change_mpath(struct wiphy *wiphy, struct net_device *de
 	return rwnx_send_mesh_path_update_req(rwnx_hw, rwnx_vif, dst, next_hop, &cfm);
 }
 
-/**
+/*
  * @get_mpath: get a mesh path for the given parameters
  */
 static int rwnx_cfg80211_get_mpath(struct wiphy *wiphy, struct net_device *dev,
@@ -6142,7 +6156,7 @@ static int rwnx_cfg80211_get_mpath(struct wiphy *wiphy, struct net_device *dev,
 	return 0;
 }
 
-/**
+/*
  * @dump_mpath: dump mesh path callback -- resume dump at index @idx
  */
 static int rwnx_cfg80211_dump_mpath(struct wiphy *wiphy, struct net_device *dev,
@@ -6183,7 +6197,7 @@ static int rwnx_cfg80211_dump_mpath(struct wiphy *wiphy, struct net_device *dev,
 }
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 19, 0)
-/**
+/*
  * @get_mpp: get a mesh proxy path for the given parameters
  */
 static int rwnx_cfg80211_get_mpp(struct wiphy *wiphy, struct net_device *dev,
@@ -6222,7 +6236,7 @@ static int rwnx_cfg80211_get_mpp(struct wiphy *wiphy, struct net_device *dev,
 	return 0;
 }
 
-/**
+/*
  * @dump_mpp: dump mesh proxy path callback -- resume dump at index @idx
  */
 static int rwnx_cfg80211_dump_mpp(struct wiphy *wiphy, struct net_device *dev,
@@ -6265,7 +6279,7 @@ static int rwnx_cfg80211_dump_mpp(struct wiphy *wiphy, struct net_device *dev,
 }
 #endif /* version >= 3.19 */
 
-/**
+/*
  * @get_mesh_config: Get the current mesh configuration
  */
 static int rwnx_cfg80211_get_mesh_config(struct wiphy *wiphy, struct net_device *dev,
@@ -6279,7 +6293,7 @@ static int rwnx_cfg80211_get_mesh_config(struct wiphy *wiphy, struct net_device 
 	return 0;
 }
 
-/**
+/*
  * @update_mesh_config: Update mesh parameters on a running mesh.
  */
 static int rwnx_cfg80211_update_mesh_config(struct wiphy *wiphy, struct net_device *dev,
@@ -6315,7 +6329,7 @@ static int rwnx_cfg80211_update_mesh_config(struct wiphy *wiphy, struct net_devi
 	return status;
 }
 
-/**
+/*
  * @join_mesh: join the mesh network with the specified parameters
  * (invoked with the wireless_dev mutex held)
  */
@@ -6400,7 +6414,7 @@ static int rwnx_cfg80211_join_mesh(struct wiphy *wiphy, struct net_device *dev,
 	return error;
 }
 
-/**
+/*
  * @leave_mesh: leave the current mesh network
  * (invoked with the wireless_dev mutex held)
  */
@@ -6468,7 +6482,6 @@ static struct cfg80211_ops rwnx_cfg80211_ops = {
 	.stop_ap = rwnx_cfg80211_stop_ap,
 	.set_monitor_channel = rwnx_cfg80211_set_monitor_channel,
 	.probe_client = rwnx_cfg80211_probe_client,
-//	.mgmt_frame_register = rwnx_cfg80211_mgmt_frame_register,
 	.set_wiphy_params = rwnx_cfg80211_set_wiphy_params,
 	.set_txq_params = rwnx_cfg80211_set_txq_params,
 	.set_tx_power = rwnx_cfg80211_set_tx_power,
@@ -6510,6 +6523,16 @@ static void rwnx_wdev_unregister(struct rwnx_hw *rwnx_hw)
 	struct rwnx_vif *rwnx_vif, *tmp;
 
 	rtnl_lock();
+#ifdef AICWF_SDIO_SUPPORT
+	/* Close still needs firmware confirmations. Stop DMA-facing workers
+	 * before any VIF that those workers can access is unregistered.
+	 */
+	list_for_each_entry(rwnx_vif, &rwnx_hw->vifs, list) {
+		if (rwnx_vif->ndev && netif_running(rwnx_vif->ndev))
+			dev_close(rwnx_vif->ndev);
+	}
+	aicwf_sdio_quiesce(rwnx_hw->sdiodev);
+#endif
 	list_for_each_entry_safe(rwnx_vif, tmp, &rwnx_hw->vifs, list) {
 		rwnx_cfg80211_del_iface(rwnx_hw->wiphy, &rwnx_vif->wdev);
 	}
@@ -6574,7 +6597,6 @@ static void rwnx_enable_mesh(struct rwnx_hw *rwnx_hw)
 	rwnx_limits_dfs[0].types |= BIT(NL80211_IFTYPE_MESH_POINT);
 }
 
-extern int rwnx_init_aic(struct rwnx_hw *rwnx_hw);
 
 #if IS_ENABLED(CONFIG_SUNXI_ADDR_MGT)
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
@@ -6588,14 +6610,13 @@ static const struct wiphy_wowlan_support aic_wowlan_support = {
 	.flags = WIPHY_WOWLAN_ANY | WIPHY_WOWLAN_MAGIC_PKT,
 };
 #endif
-/**
+/*
  *
  */
-extern int aicwf_vendor_init(struct wiphy *wiphy);
 extern txpwr_idx_conf_t nvram_txpwr_idx;
 
 
-int rwnx_ic_system_init(struct rwnx_hw *rwnx_hw){
+static int rwnx_ic_system_init(struct rwnx_hw *rwnx_hw){
 	u32 mem_addr;
 	struct dbg_mem_read_cfm rd_mem_addr_cfm;
 
@@ -6646,7 +6667,7 @@ int rwnx_ic_system_init(struct rwnx_hw *rwnx_hw){
 	return 0;
 }
 
-int rwnx_ic_rf_init(struct rwnx_hw *rwnx_hw){
+static int rwnx_ic_rf_init(struct rwnx_hw *rwnx_hw){
 	struct mm_set_rf_calib_cfm cfm;
 	int ret = 0;
 
@@ -6731,7 +6752,6 @@ int rwnx_get_custom_mac_addr(u8_l *mac_addr_efuse){
 }
 #endif
 
-extern void *aicwf_prealloc_txq_alloc(size_t size);
 int rwnx_cfg80211_init(struct rwnx_plat *rwnx_plat, void **platform_data)
 {
 	struct rwnx_hw *rwnx_hw;
@@ -6771,6 +6791,9 @@ int rwnx_cfg80211_init(struct rwnx_plat *rwnx_plat, void **platform_data)
 	}
 
 	rwnx_hw = wiphy_priv(wiphy);
+	INIT_LIST_HEAD(&rwnx_hw->vifs);
+	rwnx_rx_defrag_init(rwnx_hw);
+	spin_lock_init(&rwnx_hw->apm_staloss_lock);
 	rwnx_hw->wiphy = wiphy;
 	rwnx_hw->plat = rwnx_plat;
 	rwnx_hw->dev = rwnx_platform_get_dev(rwnx_plat);
@@ -6790,8 +6813,10 @@ int rwnx_cfg80211_init(struct rwnx_plat *rwnx_plat, void **platform_data)
     rwnx_hw->is_sched_scan = false;
 #endif//CONFIG_SCHED_SCAN
 
-    aicwf_wakeup_lock_init(rwnx_hw);
-	rwnx_init_aic(rwnx_hw);
+	aicwf_wakeup_lock_init(rwnx_hw);
+	ret = rwnx_init_aic(rwnx_hw);
+	if (ret)
+		goto err_cache;
 	/* set device pointer for wiphy */
 	set_wiphy_dev(wiphy, rwnx_hw->dev);
 
@@ -6843,9 +6868,6 @@ int rwnx_cfg80211_init(struct rwnx_plat *rwnx_plat, void **platform_data)
 	/* Cookie can not be 0 */
 	rwnx_hw->roc_cookie_cnt = 1;
 
-	INIT_LIST_HEAD(&rwnx_hw->vifs);
-	INIT_LIST_HEAD(&rwnx_hw->defrag_list);
-	spin_lock_init(&rwnx_hw->defrag_lock);
 	mutex_init(&rwnx_hw->mutex);
 	mutex_init(&rwnx_hw->dbgdump_elem.mutex);
 	spin_lock_init(&rwnx_hw->tx_lock);
@@ -6861,6 +6883,13 @@ int rwnx_cfg80211_init(struct rwnx_plat *rwnx_plat, void **platform_data)
 	wiphy->mgmt_stypes = rwnx_default_mgmt_stypes;
 	rwnx_hw->fwlog_en = feature.fwlog_en;
 
+
+#ifdef AICWF_SDIO_SUPPORT
+	/* Firmware events can arrive as soon as the SDIO IRQ is unmasked. */
+	ret = aicwf_bus_start(rwnx_hw->sdiodev->bus_if);
+	if (ret)
+		goto err_cache;
+#endif
 
 	//init ic system
 	if((ret = rwnx_ic_system_init(rwnx_hw))){
@@ -7126,6 +7155,8 @@ int rwnx_cfg80211_init(struct rwnx_plat *rwnx_plat, void **platform_data)
 	return 0;
 
 err_add_interface:
+	rwnx_stop_apm_staloss(rwnx_hw);
+	rwnx_wdev_unregister(rwnx_hw);
 #ifdef CONFIG_DEBUG_FS
 	rwnx_dbgfs_unregister(rwnx_hw);
 err_debugfs:
@@ -7133,27 +7164,33 @@ err_debugfs:
 	wiphy_unregister(rwnx_hw->wiphy);
 err_register_wiphy:
 err_lmac_reqs:
-	printk("err_lmac_reqs\n");
+	rwnx_stop_apm_staloss(rwnx_hw);
 	rwnx_platform_off(rwnx_hw, NULL);
-//err_platon:
-//err_config:
-	kmem_cache_destroy(rwnx_hw->sw_txhdr_cache);
 err_cache:
-    aicwf_wakeup_lock_deinit(rwnx_hw);
+	rwnx_stop_apm_staloss(rwnx_hw);
+#ifdef AICWF_SDIO_SUPPORT
+	aicwf_sdio_quiesce(rwnx_hw->sdiodev);
+#endif
+	rwnx_rx_defrag_stop(rwnx_hw);
+	if (rwnx_hw->sw_txhdr_cache)
+		kmem_cache_destroy(rwnx_hw->sw_txhdr_cache);
+	aicwf_wakeup_lock_deinit(rwnx_hw);
 	wiphy_free(wiphy);
 err_out:
 	return ret;
 }
 
-/**
+/*
  *
  */
 void rwnx_cfg80211_deinit(struct rwnx_hw *rwnx_hw)
 {
 	struct mm_set_stack_start_cfm set_start_cfm;
-	struct defrag_ctrl_info *defrag_ctrl = NULL;
 
 	RWNX_DBG(RWNX_FN_ENTRY_STR);
+
+	/* The station-loss worker uses VIFs and can send firmware commands. */
+	rwnx_stop_apm_staloss(rwnx_hw);
 
 #ifdef AICWF_USB_SUPPORT
 	if (rwnx_hw->usbdev->bus_if->state != BUS_DOWN_ST)
@@ -7163,24 +7200,12 @@ void rwnx_cfg80211_deinit(struct rwnx_hw *rwnx_hw)
 		rwnx_send_set_stack_start_req(rwnx_hw, 0, 0, 0, 0, &set_start_cfm);
 
 	rwnx_hw->fwlog_en = 0;
-	spin_lock_bh(&rwnx_hw->defrag_lock);
-	if (!list_empty(&rwnx_hw->defrag_list)) {
-		list_for_each_entry(defrag_ctrl, &rwnx_hw->defrag_list, list) {
-			list_del_init(&defrag_ctrl->list);
-			if (timer_pending(&defrag_ctrl->defrag_timer))
-				del_timer_sync(&defrag_ctrl->defrag_timer);
-			dev_kfree_skb(defrag_ctrl->skb);
-			kfree(defrag_ctrl);
-		}
-	}
-	spin_unlock_bh(&rwnx_hw->defrag_lock);
 #ifdef CONFIG_DEBUG_FS
 	rwnx_dbgfs_unregister(rwnx_hw);
 #endif
-	flush_workqueue(rwnx_hw->apmStaloss_wq);
-	destroy_workqueue(rwnx_hw->apmStaloss_wq);
 
 	rwnx_wdev_unregister(rwnx_hw);
+	rwnx_rx_defrag_stop(rwnx_hw);
 	wiphy_unregister(rwnx_hw->wiphy);
 	rwnx_radar_detection_deinit(&rwnx_hw->radar);
 	rwnx_platform_off(rwnx_hw, NULL);
@@ -7262,7 +7287,7 @@ static int __init rwnx_mod_init(void)
 #endif
 }
 
-/**
+/*
  *
  */
 static void __exit rwnx_mod_exit(void)

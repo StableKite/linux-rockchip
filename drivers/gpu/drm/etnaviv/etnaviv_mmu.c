@@ -281,9 +281,15 @@ int etnaviv_iommu_map_gem(struct etnaviv_iommu_context *context,
 {
 	struct sg_table *sgt = etnaviv_obj->sgt;
 	struct drm_mm_node *node;
+	int prot = ETNAVIV_PROT_READ;
 	int ret;
 
 	lockdep_assert_held(&etnaviv_obj->lock);
+
+	if (!etnaviv_obj->gpu_read_only)
+		prot |= ETNAVIV_PROT_WRITE;
+	else if (context->global->version != ETNAVIV_IOMMU_V2)
+		return -EOPNOTSUPP;
 
 	mutex_lock(&context->lock);
 
@@ -314,8 +320,7 @@ int etnaviv_iommu_map_gem(struct etnaviv_iommu_context *context,
 		goto unlock;
 
 	mapping->iova = node->start;
-	ret = etnaviv_iommu_map(context, node->start, sgt, etnaviv_obj->base.size,
-				ETNAVIV_PROT_READ | ETNAVIV_PROT_WRITE);
+	ret = etnaviv_iommu_map(context, node->start, sgt, etnaviv_obj->base.size, prot);
 
 	if (ret < 0) {
 		drm_mm_remove_node(node);
@@ -491,6 +496,7 @@ int etnaviv_iommu_global_init(struct etnaviv_gpu *gpu)
 {
 	enum etnaviv_iommu_version version = ETNAVIV_IOMMU_V1;
 	struct etnaviv_drm_private *priv = gpu->drm->dev_private;
+	bool pdmode = etnaviv_gpu_is_a733_vip9000(gpu);
 	struct etnaviv_iommu_global *global;
 	struct device *dev = gpu->drm->dev;
 
@@ -498,7 +504,8 @@ int etnaviv_iommu_global_init(struct etnaviv_gpu *gpu)
 		version = ETNAVIV_IOMMU_V2;
 
 	if (priv->mmu_global) {
-		if (priv->mmu_global->version != version) {
+		if (priv->mmu_global->version != version ||
+		    (version == ETNAVIV_IOMMU_V2 && priv->mmu_global->v2.is_pdmode != pdmode)) {
 			dev_err(gpu->dev,
 				"MMU version doesn't match global version\n");
 			return -ENXIO;
@@ -520,6 +527,7 @@ int etnaviv_iommu_global_init(struct etnaviv_gpu *gpu)
 	memset32(global->bad_page_cpu, 0xdead55aa, SZ_4K / sizeof(u32));
 
 	if (version == ETNAVIV_IOMMU_V2) {
+		global->v2.is_pdmode = pdmode;
 		global->v2.pta_cpu = dma_alloc_wc(dev, ETNAVIV_PTA_SIZE,
 					       &global->v2.pta_dma, GFP_KERNEL);
 		if (!global->v2.pta_cpu)

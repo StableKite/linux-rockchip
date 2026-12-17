@@ -386,6 +386,9 @@ ext2_blks_to_allocate(Indirect * branch, int k, unsigned long blks,
 
 /**
  *	ext2_alloc_blocks: multiple allocate blocks needed for a branch
+ * @inode: Inode that will own the allocated blocks
+ * @goal: Preferred starting block for the allocation
+ * @err: Output error code
  *	@indirect_blks: the number of blocks need to allocate for indirect
  *			blocks
  *	@blks: the number of blocks need to allocate for direct blocks

@@ -433,87 +433,101 @@ static const u8 k_mv_entropy_update_probs[2][V4L2_VP8_MV_PROB_CNT] = {
 	  254, 254, 254, 254, 254, 251, 251, 254, 254, 254 }
 };
 
-static uint8_t read_bits(struct cedrus_dev *dev, unsigned int bits_count,
-			 unsigned int probability)
+struct cedrus_vp8_reader {
+	struct cedrus_dev *dev;
+	int error;
+};
+
+static u8 read_bits(struct cedrus_vp8_reader *reader, unsigned int bits_count,
+		    unsigned int probability)
 {
+	struct cedrus_dev *dev = reader->dev;
+	int ret;
+
+	if (reader->error)
+		return 0;
 	cedrus_write(dev, VE_H264_TRIGGER_TYPE,
 		     VE_H264_TRIGGER_TYPE_VP8_GET_BITS |
 		     VE_H264_TRIGGER_TYPE_BIN_LENS(bits_count) |
 		     VE_H264_TRIGGER_TYPE_PROBABILITY(probability));
 
-	cedrus_wait_for(dev, VE_H264_STATUS, VE_H264_STATUS_VLD_BUSY);
+	ret = cedrus_wait_for(dev, VE_H264_STATUS, VE_H264_STATUS_VLD_BUSY);
+	if (ret && dev->a733) {
+		reader->error = ret;
+		return 0;
+	}
 
 	return cedrus_read(dev, VE_H264_BASIC_BITS);
 }
 
-static void get_delta_q(struct cedrus_dev *dev)
+static void get_delta_q(struct cedrus_vp8_reader *reader)
 {
-	if (read_bits(dev, 1, VP8_PROB_HALF)) {
-		read_bits(dev, 4, VP8_PROB_HALF);
-		read_bits(dev, 1, VP8_PROB_HALF);
+	if (read_bits(reader, 1, VP8_PROB_HALF)) {
+		read_bits(reader, 4, VP8_PROB_HALF);
+		read_bits(reader, 1, VP8_PROB_HALF);
 	}
 }
 
-static void process_segmentation_info(struct cedrus_dev *dev)
+static void process_segmentation_info(struct cedrus_vp8_reader *reader)
 {
 	int update, i;
 
-	update = read_bits(dev, 1, VP8_PROB_HALF);
+	update = read_bits(reader, 1, VP8_PROB_HALF);
 
-	if (read_bits(dev, 1, VP8_PROB_HALF)) {
-		read_bits(dev, 1, VP8_PROB_HALF);
+	if (read_bits(reader, 1, VP8_PROB_HALF)) {
+		read_bits(reader, 1, VP8_PROB_HALF);
 
 		for (i = 0; i < 4; i++)
-			if (read_bits(dev, 1, VP8_PROB_HALF)) {
-				read_bits(dev, 7, VP8_PROB_HALF);
-				read_bits(dev, 1, VP8_PROB_HALF);
+			if (read_bits(reader, 1, VP8_PROB_HALF)) {
+				read_bits(reader, 7, VP8_PROB_HALF);
+				read_bits(reader, 1, VP8_PROB_HALF);
 			}
 
 		for (i = 0; i < 4; i++)
-			if (read_bits(dev, 1, VP8_PROB_HALF)) {
-				read_bits(dev, 6, VP8_PROB_HALF);
-				read_bits(dev, 1, VP8_PROB_HALF);
+			if (read_bits(reader, 1, VP8_PROB_HALF)) {
+				read_bits(reader, 6, VP8_PROB_HALF);
+				read_bits(reader, 1, VP8_PROB_HALF);
 			}
 	}
 
 	if (update)
 		for (i = 0; i < 3; i++)
-			if (read_bits(dev, 1, VP8_PROB_HALF))
-				read_bits(dev, 8, VP8_PROB_HALF);
+			if (read_bits(reader, 1, VP8_PROB_HALF))
+				read_bits(reader, 8, VP8_PROB_HALF);
 }
 
-static void process_ref_lf_delta_info(struct cedrus_dev *dev)
+static void process_ref_lf_delta_info(struct cedrus_vp8_reader *reader)
 {
-	if (read_bits(dev, 1, VP8_PROB_HALF)) {
+	if (read_bits(reader, 1, VP8_PROB_HALF)) {
 		int i;
 
 		for (i = 0; i < 4; i++)
-			if (read_bits(dev, 1, VP8_PROB_HALF)) {
-				read_bits(dev, 6, VP8_PROB_HALF);
-				read_bits(dev, 1, VP8_PROB_HALF);
+			if (read_bits(reader, 1, VP8_PROB_HALF)) {
+				read_bits(reader, 6, VP8_PROB_HALF);
+				read_bits(reader, 1, VP8_PROB_HALF);
 			}
 
 		for (i = 0; i < 4; i++)
-			if (read_bits(dev, 1, VP8_PROB_HALF)) {
-				read_bits(dev, 6, VP8_PROB_HALF);
-				read_bits(dev, 1, VP8_PROB_HALF);
+			if (read_bits(reader, 1, VP8_PROB_HALF)) {
+				read_bits(reader, 6, VP8_PROB_HALF);
+				read_bits(reader, 1, VP8_PROB_HALF);
 			}
 	}
 }
 
-static void process_ref_frame_info(struct cedrus_dev *dev)
+static void process_ref_frame_info(struct cedrus_vp8_reader *reader)
 {
-	u8 refresh_golden_frame = read_bits(dev, 1, VP8_PROB_HALF);
-	u8 refresh_alt_ref_frame = read_bits(dev, 1, VP8_PROB_HALF);
+	u8 refresh_golden_frame = read_bits(reader, 1, VP8_PROB_HALF);
+	u8 refresh_alt_ref_frame = read_bits(reader, 1, VP8_PROB_HALF);
 
 	if (!refresh_golden_frame)
-		read_bits(dev, 2, VP8_PROB_HALF);
+		read_bits(reader, 2, VP8_PROB_HALF);
 
 	if (!refresh_alt_ref_frame)
-		read_bits(dev, 2, VP8_PROB_HALF);
+		read_bits(reader, 2, VP8_PROB_HALF);
 
-	read_bits(dev, 1, VP8_PROB_HALF);
-	read_bits(dev, 1, VP8_PROB_HALF);
+	read_bits(reader, 1, VP8_PROB_HALF);
+	read_bits(reader, 1, VP8_PROB_HALF);
 }
 
 static void cedrus_irq_clear(struct cedrus_dev *dev)
@@ -522,73 +536,80 @@ static void cedrus_irq_clear(struct cedrus_dev *dev)
 		     VE_H264_STATUS_INT_MASK);
 }
 
-static void cedrus_read_header(struct cedrus_dev *dev,
+static int cedrus_read_header(struct cedrus_dev *dev,
 			       const struct v4l2_ctrl_vp8_frame *slice)
 {
-	int i, j;
+	struct cedrus_vp8_reader reader = { .dev = dev };
+	int i, j, ret;
 
 	if (V4L2_VP8_FRAME_IS_KEY_FRAME(slice)) {
-		read_bits(dev, 1, VP8_PROB_HALF);
-		read_bits(dev, 1, VP8_PROB_HALF);
+		read_bits(&reader, 1, VP8_PROB_HALF);
+		read_bits(&reader, 1, VP8_PROB_HALF);
 	}
 
-	if (read_bits(dev, 1, VP8_PROB_HALF))
-		process_segmentation_info(dev);
+	if (read_bits(&reader, 1, VP8_PROB_HALF))
+		process_segmentation_info(&reader);
 
-	read_bits(dev, 1, VP8_PROB_HALF);
-	read_bits(dev, 6, VP8_PROB_HALF);
-	read_bits(dev, 3, VP8_PROB_HALF);
+	read_bits(&reader, 1, VP8_PROB_HALF);
+	read_bits(&reader, 6, VP8_PROB_HALF);
+	read_bits(&reader, 3, VP8_PROB_HALF);
 
-	if (read_bits(dev, 1, VP8_PROB_HALF))
-		process_ref_lf_delta_info(dev);
+	if (read_bits(&reader, 1, VP8_PROB_HALF))
+		process_ref_lf_delta_info(&reader);
 
-	read_bits(dev, 2, VP8_PROB_HALF);
+	read_bits(&reader, 2, VP8_PROB_HALF);
 
 	/* y_ac_qi */
-	read_bits(dev, 7, VP8_PROB_HALF);
+	read_bits(&reader, 7, VP8_PROB_HALF);
 
 	/* Parses y_dc_delta, y2_dc_delta, etc. */
 	for (i = 0; i < QUANT_DELTA_COUNT; i++)
-		get_delta_q(dev);
+		get_delta_q(&reader);
 
 	if (!V4L2_VP8_FRAME_IS_KEY_FRAME(slice))
-		process_ref_frame_info(dev);
+		process_ref_frame_info(&reader);
 
-	read_bits(dev, 1, VP8_PROB_HALF);
+	read_bits(&reader, 1, VP8_PROB_HALF);
 
 	if (!V4L2_VP8_FRAME_IS_KEY_FRAME(slice))
-		read_bits(dev, 1, VP8_PROB_HALF);
+		read_bits(&reader, 1, VP8_PROB_HALF);
 
+	if (reader.error)
+		return reader.error;
 	cedrus_write(dev, VE_H264_TRIGGER_TYPE, VE_H264_TRIGGER_TYPE_VP8_UPDATE_COEF);
-	cedrus_wait_for(dev, VE_H264_STATUS, VE_H264_STATUS_VP8_UPPROB_BUSY);
+	ret = cedrus_wait_for(dev, VE_H264_STATUS, VE_H264_STATUS_VP8_UPPROB_BUSY);
+	if (ret && dev->a733)
+		return ret;
 	cedrus_irq_clear(dev);
 
-	if (read_bits(dev, 1, VP8_PROB_HALF))
-		read_bits(dev, 8, VP8_PROB_HALF);
+	if (read_bits(&reader, 1, VP8_PROB_HALF))
+		read_bits(&reader, 8, VP8_PROB_HALF);
 
 	if (!V4L2_VP8_FRAME_IS_KEY_FRAME(slice)) {
-		read_bits(dev, 8, VP8_PROB_HALF);
-		read_bits(dev, 8, VP8_PROB_HALF);
-		read_bits(dev, 8, VP8_PROB_HALF);
+		read_bits(&reader, 8, VP8_PROB_HALF);
+		read_bits(&reader, 8, VP8_PROB_HALF);
+		read_bits(&reader, 8, VP8_PROB_HALF);
 
-		if (read_bits(dev, 1, VP8_PROB_HALF)) {
-			read_bits(dev, 8, VP8_PROB_HALF);
-			read_bits(dev, 8, VP8_PROB_HALF);
-			read_bits(dev, 8, VP8_PROB_HALF);
-			read_bits(dev, 8, VP8_PROB_HALF);
+		if (read_bits(&reader, 1, VP8_PROB_HALF)) {
+			read_bits(&reader, 8, VP8_PROB_HALF);
+			read_bits(&reader, 8, VP8_PROB_HALF);
+			read_bits(&reader, 8, VP8_PROB_HALF);
+			read_bits(&reader, 8, VP8_PROB_HALF);
 		}
 
-		if (read_bits(dev, 1, VP8_PROB_HALF)) {
-			read_bits(dev, 8, VP8_PROB_HALF);
-			read_bits(dev, 8, VP8_PROB_HALF);
-			read_bits(dev, 8, VP8_PROB_HALF);
+		if (read_bits(&reader, 1, VP8_PROB_HALF)) {
+			read_bits(&reader, 8, VP8_PROB_HALF);
+			read_bits(&reader, 8, VP8_PROB_HALF);
+			read_bits(&reader, 8, VP8_PROB_HALF);
 		}
 
 		for (i = 0; i < 2; i++)
 			for (j = 0; j < V4L2_VP8_MV_PROB_CNT; j++)
-				if (read_bits(dev, 1, k_mv_entropy_update_probs[i][j]))
-					read_bits(dev, 7, VP8_PROB_HALF);
+				if (read_bits(&reader, 1, k_mv_entropy_update_probs[i][j]))
+					read_bits(&reader, 7, VP8_PROB_HALF);
 	}
+
+	return reader.error;
 }
 
 static void cedrus_vp8_update_probs(const struct v4l2_ctrl_vp8_frame *slice,
@@ -659,7 +680,7 @@ static int cedrus_vp8_setup(struct cedrus_ctx *ctx, struct cedrus_run *run)
 	struct cedrus_dev *dev = ctx->dev;
 	dma_addr_t luma_addr, chroma_addr;
 	dma_addr_t src_buf_addr;
-	int header_size;
+	int header_size, ret;
 	u32 reg;
 
 	cedrus_engine_enable(ctx, CEDRUS_CODEC_VP8);
@@ -676,7 +697,7 @@ static int cedrus_vp8_setup(struct cedrus_ctx *ctx, struct cedrus_run *run)
 	reg = slice->first_part_size + header_size;
 	cedrus_write(dev, VE_VP8_PART_SIZE_OFFSET, reg);
 
-	reg = vb2_plane_size(src_buf, 0) * 8;
+	reg = cedrus_src_buf_size(ctx, src_buf) * 8;
 	cedrus_write(dev, VE_H264_VLD_LEN, reg);
 
 	/*
@@ -689,7 +710,7 @@ static int cedrus_vp8_setup(struct cedrus_ctx *ctx, struct cedrus_run *run)
 	reg = header_size * 8;
 	cedrus_write(dev, VE_H264_VLD_OFFSET, reg);
 
-	src_buf_addr = vb2_dma_contig_plane_dma_addr(src_buf, 0);
+	src_buf_addr = cedrus_src_buf_addr(ctx, src_buf);
 	cedrus_write(dev, VE_H264_VLD_END,
 		     src_buf_addr + vb2_get_plane_payload(src_buf, 0));
 	cedrus_write(dev, VE_H264_VLD_ADDR,
@@ -749,7 +770,11 @@ static int cedrus_vp8_setup(struct cedrus_ctx *ctx, struct cedrus_run *run)
 		reg |= VE_VP8_PPS_PIC_TYPE_P_FRAME;
 	cedrus_write(dev, VE_VP8_PPS, reg);
 
-	cedrus_read_header(dev, slice);
+	ret = cedrus_read_header(dev, slice);
+	if (ret) {
+		cedrus_a733_dma_retain(ctx);
+		return ret;
+	}
 
 	/* reset registers changed by HW */
 	cedrus_write(dev, VE_H264_CUR_MB_NUM, 0);
@@ -833,12 +858,9 @@ static int cedrus_vp8_setup(struct cedrus_ctx *ctx, struct cedrus_run *run)
 
 static int cedrus_vp8_start(struct cedrus_ctx *ctx)
 {
-	struct cedrus_dev *dev = ctx->dev;
-
 	ctx->codec.vp8.entropy_probs_buf =
-		dma_alloc_coherent(dev->dev, CEDRUS_ENTROPY_PROBS_SIZE,
-				   &ctx->codec.vp8.entropy_probs_buf_dma,
-				   GFP_KERNEL);
+		cedrus_dma_alloc(ctx, CEDRUS_ENTROPY_PROBS_SIZE,
+				 &ctx->codec.vp8.entropy_probs_buf_dma, 0);
 	if (!ctx->codec.vp8.entropy_probs_buf)
 		return -ENOMEM;
 
@@ -858,9 +880,9 @@ static void cedrus_vp8_stop(struct cedrus_ctx *ctx)
 
 	cedrus_engine_disable(dev);
 
-	dma_free_coherent(dev->dev, CEDRUS_ENTROPY_PROBS_SIZE,
-			  ctx->codec.vp8.entropy_probs_buf,
-			  ctx->codec.vp8.entropy_probs_buf_dma);
+	cedrus_dma_free(ctx, CEDRUS_ENTROPY_PROBS_SIZE,
+			ctx->codec.vp8.entropy_probs_buf,
+			ctx->codec.vp8.entropy_probs_buf_dma, 0);
 }
 
 static void cedrus_vp8_trigger(struct cedrus_ctx *ctx)

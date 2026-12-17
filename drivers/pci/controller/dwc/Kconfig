@@ -14,6 +14,16 @@ config PCIE_DW_EP
 	bool
 	select PCIE_DW
 
+config PCIE_SUN60I_A733
+	tristate "Allwinner A733 PCIe host controller"
+	depends on ARCH_SUNXI || COMPILE_TEST
+	depends on OF && HAS_IOMEM && COMMON_CLK && RESET_CONTROLLER
+	depends on PCI_MSI_IRQ_DOMAIN
+	select PCIE_DW_HOST
+	select GENERIC_PHY
+	help
+	  Enable the DesignWare PCIe host controller in the Allwinner A733.
+
 config PCI_DRA7XX
 	tristate
 

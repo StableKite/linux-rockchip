@@ -19,6 +19,7 @@ struct etnaviv_cmdbuf {
 	struct etnaviv_cmdbuf_suballoc *suballoc;
 	/* cmdbuf properties */
 	int suballoc_offset;
+	unsigned int suballoc_order;
 	void *vaddr;
 	u32 size;
 	u32 user_size;
@@ -36,7 +37,7 @@ void etnaviv_cmdbuf_suballoc_unmap(struct etnaviv_iommu_context *context,
 
 
 int etnaviv_cmdbuf_init(struct etnaviv_cmdbuf_suballoc *suballoc,
-		struct etnaviv_cmdbuf *cmdbuf, u32 size);
+		struct etnaviv_cmdbuf *cmdbuf, u32 size, u32 trailer);
 void etnaviv_cmdbuf_free(struct etnaviv_cmdbuf *cmdbuf);
 
 u32 etnaviv_cmdbuf_get_va(struct etnaviv_cmdbuf *buf,

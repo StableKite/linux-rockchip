@@ -9,6 +9,7 @@
  * (C) Copyright 2017 Sootech SA
  */
 
+#include <linux/bitfield.h>
 #include <linux/clk.h>
 #include <linux/clk/sunxi-ng.h>
 #include <linux/delay.h>
@@ -17,6 +18,7 @@
 #include <linux/err.h>
 #include <linux/interrupt.h>
 #include <linux/io.h>
+#include <linux/iopoll.h>
 #include <linux/kernel.h>
 #include <linux/mmc/card.h>
 #include <linux/mmc/core.h>
@@ -36,6 +38,8 @@
 #include <linux/scatterlist.h>
 #include <linux/slab.h>
 #include <linux/spinlock.h>
+
+#include "cqhci.h"
 
 /* register offset definitions */
 #define SDXC_REG_GCTRL	(0x00) /* SMC Global Control Register */
@@ -73,6 +77,14 @@
 #define SDXC_REG_DRV_DL		0x140 /* Drive Delay Control Register */
 #define SDXC_REG_SAMP_DL_REG	0x144 /* SMC sample delay control */
 #define SDXC_REG_DS_DL_REG	0x148 /* SMC data strobe delay control */
+#define SDXC_REG_VERSION	0x300 /* SMHC Version Register */
+
+/* A733 SMHC2 registers used by the HS400 timing path. */
+#define SDXC_REG_CSDC		0x054
+#define SDXC_REG_THLD		0x100
+#define SDXC_REG_EMMC_DSBD	0x10c
+#define SDXC_REG_CQE_CTRL	0x1a0
+#define SDXC_CQHCI_BASE		0x400
 
 #define mmc_readl(host, reg) \
 	readl((host)->reg_base + SDXC_##reg)
@@ -198,6 +210,7 @@
 #define SDXC_IDMAC_READ				(6 << 13)
 #define SDXC_IDMAC_WRITE			(7 << 13)
 #define SDXC_IDMAC_DESC_CLOSE			(8 << 13)
+#define SDXC_IDMAC_STATE_MASK			GENMASK(16, 13)
 
 /*
 * If the idma-des-size-bits of property is ie 13, bufsize bits are:
@@ -221,6 +234,25 @@
 #define SDXC_CLK_50M_DDR_8BIT	4
 
 #define SDXC_2X_TIMING_MODE	BIT(31)
+#define SDXC_HS400_NEW_SAMPLE	BIT(0)
+#define SDXC_DATA_SAMPLE_PHASE	GENMASK(9, 8)
+#define SDXC_HS400_MODE		BIT(31)
+#define SDXC_HALF_START_BIT	BIT(0)
+#define SDXC_SAMPLE_RESP_STROBE	BIT(8)
+#define SDXC_CRC_DETECT_MASK	GENMASK(3, 0)
+#define SDXC_CRC_DETECT_HS400	6
+#define SDXC_CRC_DETECT_OTHER	3
+#define SDXC_THLD_SIZE_MASK	GENMASK(28, 16)
+#define SDXC_THLD_WRITE_ENABLE	BIT(2)
+#define SDXC_THLD_READ_ENABLE	BIT(0)
+#define SDXC_THLD_ENABLE	(SDXC_THLD_WRITE_ENABLE | SDXC_THLD_READ_ENABLE)
+#define SDXC_FIFO_BYTES		1024
+#define SDXC_FIFO_TX_WATERMARK	GENMASK(10, 0)
+#define SDXC_FIFO_RX_WATERMARK	GENMASK(26, 16)
+#define SDXC_HS400_START_TAP	8
+#define SDXC_CQE_CLEAR_EVENTS	GENMASK(1, 0)
+#define SDXC_CQE_BUSY_DETECT	(BIT(17) | BIT(16))
+#define SDXC_CQE_CMDQ_MODE	GENMASK(5, 4)
 
 #define SDXC_CAL_START		BIT(15)
 #define SDXC_CAL_DONE		BIT(14)
@@ -243,6 +275,10 @@ struct sunxi_idma_des {
 	__le32 buf_addr_ptr2;
 };
 
+#define SDXC_VERSION_MASK	GENMASK(23, 0)
+#define SDXC_VERSION_4P5P2	0x040502
+#define SDXC_VERSION_5P3	0x050300
+
 struct sunxi_mmc_cfg {
 	u32 idma_des_size_bits;
 	u32 idma_des_shift;
@@ -264,6 +300,12 @@ struct sunxi_mmc_cfg {
 
 	/* clock hardware can switch between old and new timing modes */
 	bool ccu_has_timings_switch;
+
+	/* The A733 storage controller reports its DMA encoding at runtime. */
+	bool has_storage_bus;
+	bool can_tune_hs200;
+	bool can_hs400;
+	u32 fifo_threshold;
 };
 
 struct sunxi_mmc_host {
@@ -280,6 +322,8 @@ struct sunxi_mmc_host {
 	struct clk	*clk_mmc;
 	struct clk	*clk_sample;
 	struct clk	*clk_output;
+	struct clk_bulk_data storage_clks[2];
+	unsigned int	num_storage_clks;
 
 	/* irq */
 	spinlock_t	lock;
@@ -288,9 +332,22 @@ struct sunxi_mmc_host {
 	u32		sdio_imask;
 
 	/* dma */
+	u32		idma_des_shift;
 	dma_addr_t	sg_dma;
 	void		*sg_cpu;
 	bool		wait_dma;
+	bool		idma_error;
+
+	/* Sampling delay is valid only for the signalling configuration tuned. */
+	unsigned long	tuned_rate;
+	unsigned int	tuned_tap;
+	unsigned int	tuned_bus_width;
+	unsigned int	tuned_signal_voltage;
+	unsigned long	strobe_rate;
+	unsigned int	strobe_tap;
+	bool		strobe_enhanced;
+	bool		cqe_active;
+	bool		cqe_blocked;
 
 	struct mmc_request *mrq;
 	struct mmc_request *manual_stop_mrq;
@@ -333,7 +390,7 @@ static int sunxi_mmc_init_host(struct sunxi_mmc_host *host)
 	 *
 	 * TODO: sun9i has a larger FIFO and supports higher trigger values
 	 */
-	mmc_writel(host, REG_FTRGL, 0x20070008);
+	mmc_writel(host, REG_FTRGL, host->cfg->fifo_threshold ?: 0x20070008);
 	/* Maximum timeout value */
 	mmc_writel(host, REG_TMOUT, 0xffffffff);
 	/* Unmask SDIO interrupt if needed */
@@ -345,7 +402,7 @@ static int sunxi_mmc_init_host(struct sunxi_mmc_host *host)
 	/* Enable CEATA support */
 	mmc_writel(host, REG_FUNS, SDXC_CEATA_ON);
 	/* Set DMA descriptor list base address */
-	mmc_writel(host, REG_DLBA, host->sg_dma >> host->cfg->idma_des_shift);
+	mmc_writel(host, REG_DLBA, host->sg_dma >> host->idma_des_shift);
 
 	rval = mmc_readl(host, REG_GCTRL);
 	rval |= SDXC_INTERRUPT_ENABLE_BIT;
@@ -357,36 +414,39 @@ static int sunxi_mmc_init_host(struct sunxi_mmc_host *host)
 }
 
 static void sunxi_mmc_init_idma_des(struct sunxi_mmc_host *host,
-				    struct mmc_data *data)
+				    struct mmc_data *data, int dma_nents)
 {
-	struct sunxi_idma_des *pdes = (struct sunxi_idma_des *)host->sg_cpu;
+	struct sunxi_idma_des *pdes = host->sg_cpu;
+	const unsigned int max_len = 1U << host->cfg->idma_des_size_bits;
 	dma_addr_t next_desc = host->sg_dma;
-	int i, max_len = (1 << host->cfg->idma_des_size_bits);
+	struct scatterlist *sg;
+	int i, count = 0;
 
-	for (i = 0; i < data->sg_len; i++) {
-		pdes[i].config = cpu_to_le32(SDXC_IDMAC_DES0_CH |
-					     SDXC_IDMAC_DES0_OWN |
-					     SDXC_IDMAC_DES0_DIC);
+	for_each_sg(data->sg, sg, dma_nents, i) {
+		dma_addr_t addr = sg_dma_address(sg);
+		unsigned int remaining = sg_dma_len(sg);
 
-		if (data->sg[i].length == max_len)
-			pdes[i].buf_size = 0; /* 0 == max_len */
-		else
-			pdes[i].buf_size = cpu_to_le32(data->sg[i].length);
+		while (remaining) {
+			struct sunxi_idma_des *desc = &pdes[count++];
+			unsigned int len = min(remaining, max_len);
 
-		next_desc += sizeof(struct sunxi_idma_des);
-		pdes[i].buf_addr_ptr1 =
-			cpu_to_le32(sg_dma_address(&data->sg[i]) >>
-				    host->cfg->idma_des_shift);
-		pdes[i].buf_addr_ptr2 =
-			cpu_to_le32(next_desc >>
-				    host->cfg->idma_des_shift);
+			desc->config = cpu_to_le32(SDXC_IDMAC_DES0_CH |
+						   SDXC_IDMAC_DES0_OWN |
+						   SDXC_IDMAC_DES0_DIC);
+			desc->buf_size = cpu_to_le32(len == max_len ? 0 : len);
+			desc->buf_addr_ptr1 = cpu_to_le32(addr >> host->idma_des_shift);
+			next_desc += sizeof(*desc);
+			desc->buf_addr_ptr2 = cpu_to_le32(next_desc >> host->idma_des_shift);
+			addr += len;
+			remaining -= len;
+		}
 	}
 
 	pdes[0].config |= cpu_to_le32(SDXC_IDMAC_DES0_FD);
-	pdes[i - 1].config |= cpu_to_le32(SDXC_IDMAC_DES0_LD |
-					  SDXC_IDMAC_DES0_ER);
-	pdes[i - 1].config &= cpu_to_le32(~SDXC_IDMAC_DES0_DIC);
-	pdes[i - 1].buf_addr_ptr2 = 0;
+	pdes[count - 1].config |= cpu_to_le32(SDXC_IDMAC_DES0_LD |
+					      SDXC_IDMAC_DES0_ER);
+	pdes[count - 1].config &= cpu_to_le32(~SDXC_IDMAC_DES0_DIC);
+	pdes[count - 1].buf_addr_ptr2 = 0;
 
 	/*
 	 * Avoid the io-store starting the idmac hitting io-mem before the
@@ -398,34 +458,49 @@ static void sunxi_mmc_init_idma_des(struct sunxi_mmc_host *host,
 static int sunxi_mmc_map_dma(struct sunxi_mmc_host *host,
 			     struct mmc_data *data)
 {
-	u32 i, dma_len;
+	struct device *dev = mmc_dev(host->mmc);
+	const unsigned int max_len = 1U << host->cfg->idma_des_size_bits;
+	enum dma_data_direction direction = mmc_get_dma_dir(data);
+	unsigned int count = 0;
 	struct scatterlist *sg;
+	int i, dma_nents, ret;
 
-	dma_len = dma_map_sg(mmc_dev(host->mmc), data->sg, data->sg_len,
-			     mmc_get_dma_dir(data));
-	if (dma_len == 0) {
-		dev_err(mmc_dev(host->mmc), "dma_map_sg failed\n");
+	dma_nents = dma_map_sg(dev, data->sg, data->sg_len, direction);
+	if (!dma_nents)
 		return -ENOMEM;
-	}
 
-	for_each_sg(data->sg, sg, data->sg_len, i) {
-		if (sg->offset & 3 || sg->length & 3) {
-			dev_err(mmc_dev(host->mmc),
-				"unaligned scatterlist: os %x length %d\n",
-				sg->offset, sg->length);
-			return -EINVAL;
+	for_each_sg(data->sg, sg, dma_nents, i) {
+		dma_addr_t addr = sg_dma_address(sg);
+		unsigned int len = sg_dma_len(sg);
+
+		if (!len || (len & 3) || (addr & 3)) {
+			dev_err(dev, "invalid DMA segment: address %pad length %u\n",
+				&addr, len);
+			ret = -EINVAL;
+			goto unmap;
+		}
+
+		/* The DMA mapper may merge multiple input segments. */
+		count += 1 + (len - 1) / max_len;
+		if (count > host->mmc->max_segs) {
+			ret = -E2BIG;
+			goto unmap;
 		}
 	}
 
-	return 0;
+	return dma_nents;
+
+unmap:
+	dma_unmap_sg(dev, data->sg, data->sg_len, direction);
+	return ret;
 }
 
 static void sunxi_mmc_start_dma(struct sunxi_mmc_host *host,
-				struct mmc_data *data)
+				struct mmc_data *data, int dma_nents)
 {
-	u32 rval;
+	u32 rval, idma_mask = 0;
 
-	sunxi_mmc_init_idma_des(host, data);
+	sunxi_mmc_init_idma_des(host, data, dma_nents);
 
 	rval = mmc_readl(host, REG_GCTRL);
 	rval |= SDXC_DMA_ENABLE_BIT;
@@ -436,7 +511,10 @@ static void sunxi_mmc_start_dma(struct sunxi_mmc_host *host,
 	mmc_writel(host, REG_DMAC, SDXC_IDMAC_SOFT_RESET);
 
 	if (!(data->flags & MMC_DATA_WRITE))
-		mmc_writel(host, REG_IDIE, SDXC_IDMAC_RECEIVE_INTERRUPT);
+		idma_mask |= SDXC_IDMAC_RECEIVE_INTERRUPT;
+	if (host->cfg->has_storage_bus)
+		idma_mask |= SDXC_IDMAC_FATAL_BUS_ERROR | SDXC_IDMAC_DESTINATION_INVALID;
+	mmc_writel(host, REG_IDIE, idma_mask);
 
 	mmc_writel(host, REG_DMAC,
 		   SDXC_IDMAC_FIX_BURST | SDXC_IDMAC_IDMA_ON);
@@ -507,27 +585,239 @@ static void sunxi_mmc_dump_errinfo(struct sunxi_mmc_host *host)
 		);
 }
 
+static int sunxi_mmc_quiesce_dma(struct sunxi_mmc_host *host)
+{
+	u32 rval;
+	int ret;
+
+	mmc_writel(host, REG_DMAC, 0);
+	rval = mmc_readl(host, REG_GCTRL) & ~SDXC_DMA_ENABLE_BIT;
+	mmc_writel(host, REG_GCTRL, rval | SDXC_DMA_RESET | SDXC_FIFO_RESET);
+	mmc_writel(host, REG_DMAC, SDXC_IDMAC_SOFT_RESET);
+
+	ret = read_poll_timeout(mmc_readl, rval,
+				!(rval & (SDXC_DMA_RESET | SDXC_FIFO_RESET)),
+				10, 250000, false, host, REG_GCTRL);
+	if (!ret)
+		ret = read_poll_timeout(mmc_readl, rval,
+					!(rval & (SDXC_IDMAC_SOFT_RESET | SDXC_IDMAC_IDMA_ON)),
+					10, 250000, false, host, REG_DMAC);
+	if (!ret)
+		ret = read_poll_timeout(mmc_readl, rval,
+					(rval & SDXC_IDMAC_STATE_MASK) == SDXC_IDMAC_IDLE,
+					10, 250000, false, host, REG_IDST);
+	if (ret)
+		return ret;
+
+	mmc_writel(host, REG_IDST, 0x337);
+	mmc_writel(host, REG_RINTR, 0xffff);
+	return 0;
+}
+
+static bool sunxi_mmc_wants_cqe(struct sunxi_mmc_host *host)
+{
+	return IS_ENABLED(CONFIG_MMC_SUNXI_CQE) && host->cfg->can_hs400 &&
+		of_property_read_bool(host->dev->of_node, "supports-cqe");
+}
+
+#if IS_ENABLED(CONFIG_MMC_SUNXI_CQE)
+static void sunxi_mmc_cqe_mask(struct sunxi_mmc_host *host)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&host->lock, flags);
+	host->cqe_active = false;
+	mmc_writel(host, REG_IMASK, host->sdio_imask);
+	mmc_writel(host, REG_IDIE, 0);
+	spin_unlock_irqrestore(&host->lock, flags);
+}
+
+static u32 sunxi_mmc_cqe_update_cfg(struct mmc_host *mmc, u32 cfg)
+{
+	/* BSP mode 2 uses the HS200/HS400 FIFO path. DDR52 needs mode 1. */
+	unsigned int mode = mmc->ios.timing == MMC_TIMING_MMC_DDR52 ? 1 : 2;
+
+	return (cfg & ~SDXC_CQE_CMDQ_MODE) | FIELD_PREP(SDXC_CQE_CMDQ_MODE, mode);
+}
+
+static void sunxi_mmc_cqe_enable(struct mmc_host *mmc)
+{
+	struct sunxi_mmc_host *host = mmc_priv(mmc);
+	struct cqhci_host *cq_host = mmc->cqe_private;
+	unsigned long flags;
+	u32 rval;
+
+	spin_lock_irqsave(&host->lock, flags);
+	rval = mmc_readl(host, REG_CQE_CTRL) | SDXC_CQE_CLEAR_EVENTS;
+	mmc_writel(host, REG_CQE_CTRL, rval);
+	rval = mmc_readl(host, REG_GCTRL) | SDXC_INTERRUPT_ENABLE_BIT | SDXC_DMA_ENABLE_BIT;
+	mmc_writel(host, REG_GCTRL, rval);
+	/* The queued path uses the 512-byte threshold in either direction. */
+	rval = mmc_readl(host, REG_THLD) & ~SDXC_THLD_SIZE_MASK;
+	mmc_writel(host, REG_THLD, rval | SDXC_THLD_ENABLE |
+		   FIELD_PREP(SDXC_THLD_SIZE_MASK, 512));
+	mmc_writel(host, REG_TMOUT, 0xffffffff);
+	rval = mmc_readl(host, REG_CMDR) & ~(SDXC_UPCLK_ONLY | SDXC_START);
+	mmc_writel(host, REG_CMDR, rval | SDXC_CQE_BUSY_DETECT);
+	mmc_writel(host, REG_IDIE, SDXC_IDMAC_FATAL_BUS_ERROR | SDXC_IDMAC_DESTINATION_INVALID);
+	mmc_writel(host, REG_DMAC, SDXC_IDMAC_FIX_BURST | SDXC_IDMAC_IDMA_ON);
+	mmc_writel(host, REG_IMASK, SDXC_INTERRUPT_ERROR_BIT);
+	cqhci_writel(cq_host, 0x1000, CQHCI_SSC1);
+	host->cqe_active = true;
+	spin_unlock_irqrestore(&host->lock, flags);
+}
+
+static void sunxi_mmc_cqe_disable(struct mmc_host *mmc, bool recovery)
+{
+	struct sunxi_mmc_host *host = mmc_priv(mmc);
+	struct cqhci_host *cq_host = mmc->cqe_private;
+	int ret;
+
+	if (!recovery)
+		return;
+
+	/* The core sends legacy STOP and CMD48 after this callback. */
+	WRITE_ONCE(host->cqe_blocked, true);
+	if (!(cqhci_readl(cq_host, CQHCI_CTL) & CQHCI_HALT))
+		return;
+
+	sunxi_mmc_cqe_mask(host);
+	ret = sunxi_mmc_quiesce_dma(host);
+	if (!ret)
+		WRITE_ONCE(host->cqe_blocked, false);
+}
+
+static int sunxi_mmc_cqe_quiesce(struct mmc_host *mmc)
+{
+	struct sunxi_mmc_host *host = mmc_priv(mmc);
+	struct cqhci_host *cq_host = mmc->cqe_private;
+	u32 cfg;
+	int ret;
+
+	WRITE_ONCE(host->cqe_blocked, true);
+	sunxi_mmc_cqe_mask(host);
+	cqhci_writel(cq_host, 0, CQHCI_ISTE);
+	cqhci_writel(cq_host, 0, CQHCI_ISGE);
+	cfg = cqhci_readl(cq_host, CQHCI_CFG) & ~CQHCI_ENABLE;
+	cqhci_writel(cq_host, cfg, CQHCI_CFG);
+	if (cqhci_readl(cq_host, CQHCI_CFG) & CQHCI_ENABLE)
+		return -EIO;
+
+	ret = sunxi_mmc_quiesce_dma(host);
+	if (ret)
+		return ret;
+	if (cqhci_readl(cq_host, CQHCI_TDBR))
+		return -EBUSY;
+
+	cqhci_writel(cq_host, cqhci_readl(cq_host, CQHCI_IS), CQHCI_IS);
+	WRITE_ONCE(host->cqe_blocked, false);
+	return 0;
+}
+
+static const struct cqhci_host_ops sunxi_mmc_cqhci_ops = {
+	.enable = sunxi_mmc_cqe_enable,
+	.disable = sunxi_mmc_cqe_disable,
+	.quiesce = sunxi_mmc_cqe_quiesce,
+	.update_cfg = sunxi_mmc_cqe_update_cfg,
+};
+
+static int sunxi_mmc_cqe_init(struct sunxi_mmc_host *host)
+{
+	struct cqhci_host *cq_host;
+
+	if (!sunxi_mmc_wants_cqe(host))
+		return 0;
+
+	cq_host = devm_kzalloc(host->dev, sizeof(*cq_host), GFP_KERNEL);
+	if (!cq_host)
+		return -ENOMEM;
+
+	cq_host->mmio = host->reg_base + SDXC_CQHCI_BASE;
+	cq_host->ops = &sunxi_mmc_cqhci_ops;
+	if (!CQHCI_VER_MAJOR(cqhci_readl(cq_host, CQHCI_VER)))
+		return dev_err_probe(host->dev, -ENODEV, "missing CQHCI version\n");
+	if ((cqhci_readl(cq_host, CQHCI_CFG) & CQHCI_ENABLE) ||
+	    cqhci_readl(cq_host, CQHCI_TDBR))
+		return dev_err_probe(host->dev, -EBUSY, "CQHCI is still active after reset\n");
+
+	host->mmc->caps2 |= MMC_CAP2_CQE;
+	if (!of_property_read_bool(host->dev->of_node, "disable-cqe-dcmd"))
+		host->mmc->caps2 |= MMC_CAP2_CQE_DCMD;
+	return cqhci_init(cq_host, host->mmc, false);
+}
+
+static bool sunxi_mmc_cqe_blocks_data(struct mmc_host *mmc)
+{
+	struct cqhci_host *cq_host = mmc->cqe_private;
+
+	return cq_host && READ_ONCE(cq_host->recovery_halt);
+}
+
+static void sunxi_mmc_cqe_irq(struct sunxi_mmc_host *host, u32 status, u32 idma,
+			      bool active)
+{
+	struct cqhci_host *cq_host = host->mmc->cqe_private;
+	int cmd_error = 0, data_error = 0;
+
+	if (!cq_host)
+		return;
+	if (active) {
+		if (status & SDXC_RESP_TIMEOUT)
+			cmd_error = -ETIMEDOUT;
+		else if (status & (SDXC_RESP_ERROR | SDXC_RESP_CRC_ERROR))
+			cmd_error = -EILSEQ;
+
+		if (idma & (SDXC_IDMAC_FATAL_BUS_ERROR | SDXC_IDMAC_DESTINATION_INVALID))
+			data_error = -EIO;
+		else if (status & (SDXC_DATA_TIMEOUT | SDXC_FIFO_RUN_ERROR | SDXC_HARD_WARE_LOCKED))
+			data_error = -ETIMEDOUT;
+		else if (status & (SDXC_DATA_CRC_ERROR | SDXC_START_BIT_ERROR | SDXC_END_BIT_ERROR))
+			data_error = -EILSEQ;
+	}
+	if (cmd_error || data_error || cqhci_readl(cq_host, CQHCI_IS))
+		cqhci_irq(host->mmc, status, cmd_error, data_error);
+}
+
+static int sunxi_mmc_cqe_suspend(struct sunxi_mmc_host *host)
+{
+	if (READ_ONCE(host->cqe_blocked))
+		return -EBUSY;
+	if (host->mmc->cqe_private)
+		return cqhci_suspend(host->mmc);
+	return 0;
+}
+#else
+static int sunxi_mmc_cqe_init(struct sunxi_mmc_host *host) { return 0; }
+static bool sunxi_mmc_cqe_blocks_data(struct mmc_host *mmc) { return false; }
+static void sunxi_mmc_cqe_irq(struct sunxi_mmc_host *host, u32 status, u32 idma, bool active) { }
+static int sunxi_mmc_cqe_suspend(struct sunxi_mmc_host *host) { return 0; }
+#endif
+
 /* Called in interrupt context! */
 static irqreturn_t sunxi_mmc_finalize_request(struct sunxi_mmc_host *host)
 {
 	struct mmc_request *mrq = host->mrq;
 	struct mmc_data *data = mrq->data;
+	bool defer_dma = false;
 	u32 rval;
 
 	mmc_writel(host, REG_IMASK, host->sdio_imask);
 	mmc_writel(host, REG_IDIE, 0);
 
-	if (host->int_sum & SDXC_INTERRUPT_ERROR_BIT) {
+	if ((host->int_sum & SDXC_INTERRUPT_ERROR_BIT) || host->idma_error) {
+		int error = host->idma_error ? -EIO : -ETIMEDOUT;
+
 		sunxi_mmc_dump_errinfo(host);
-		mrq->cmd->error = -ETIMEDOUT;
+		mrq->cmd->error = error;
 
 		if (data) {
-			data->error = -ETIMEDOUT;
+			data->error = error;
+			defer_dma = host->cfg->has_storage_bus;
 			host->manual_stop_mrq = mrq;
 		}
 
 		if (mrq->stop)
-			mrq->stop->error = -ETIMEDOUT;
+			mrq->stop->error = error;
 	} else {
 		if (mrq->cmd->flags & MMC_RSP_136) {
 			mrq->cmd->resp[0] = mmc_readl(host, REG_RESP3);
@@ -542,7 +832,7 @@ static irqreturn_t sunxi_mmc_finalize_request(struct sunxi_mmc_host *host)
 			data->bytes_xfered = data->blocks * data->blksz;
 	}
 
-	if (data) {
+	if (data && !defer_dma) {
 		mmc_writel(host, REG_IDST, 0x337);
 		mmc_writel(host, REG_DMAC, 0);
 		rval = mmc_readl(host, REG_GCTRL);
@@ -561,6 +851,7 @@ static irqreturn_t sunxi_mmc_finalize_request(struct sunxi_mmc_host *host)
 	host->mrq = NULL;
 	host->int_sum = 0;
 	host->wait_dma = false;
+	host->idma_error = false;
 
 	return host->manual_stop_mrq ? IRQ_WAKE_THREAD : IRQ_HANDLED;
 }
@@ -572,6 +863,7 @@ static irqreturn_t sunxi_mmc_irq(int irq, void *dev_id)
 	u32 msk_int, idma_int;
 	bool finalize = false;
 	bool sdio_int = false;
+	bool cqe_active;
 	irqreturn_t ret = IRQ_HANDLED;
 
 	spin_lock(&host->lock);
@@ -583,23 +875,29 @@ static irqreturn_t sunxi_mmc_irq(int irq, void *dev_id)
 		host->mrq, msk_int, idma_int);
 
 	mrq = host->mrq;
+	cqe_active = host->cqe_active;
 	if (mrq) {
 		if (idma_int & SDXC_IDMAC_RECEIVE_INTERRUPT)
 			host->wait_dma = false;
 
 		host->int_sum |= msk_int;
 
-		/* Wait for COMMAND_DONE on RESPONSE_TIMEOUT before finalize */
-		if ((host->int_sum & SDXC_RESP_TIMEOUT) &&
-				!(host->int_sum & SDXC_COMMAND_DONE))
+		if (host->cfg->has_storage_bus && mrq->data &&
+		    (idma_int & (SDXC_IDMAC_FATAL_BUS_ERROR |
+				 SDXC_IDMAC_DESTINATION_INVALID))) {
+			dev_err(mmc_dev(host->mmc), "IDMAC failure: status %#x\n", idma_int);
+			host->idma_error = true;
+			finalize = true;
+		} else if ((host->int_sum & SDXC_RESP_TIMEOUT) &&
+			   !(host->int_sum & SDXC_COMMAND_DONE)) {
+			/* Wait for COMMAND_DONE before reporting a response timeout. */
 			mmc_writel(host, REG_IMASK,
 				   host->sdio_imask | SDXC_COMMAND_DONE);
-		/* Don't wait for dma on error */
-		else if (host->int_sum & SDXC_INTERRUPT_ERROR_BIT)
+		} else if (host->int_sum & SDXC_INTERRUPT_ERROR_BIT) {
 			finalize = true;
-		else if ((host->int_sum & SDXC_INTERRUPT_DONE_BIT) &&
-				!host->wait_dma)
+		} else if ((host->int_sum & SDXC_INTERRUPT_DONE_BIT) && !host->wait_dma) {
 			finalize = true;
+		}
 	}
 
 	if (msk_int & SDXC_SDIO_INTERRUPT)
@@ -612,6 +910,8 @@ static irqreturn_t sunxi_mmc_irq(int irq, void *dev_id)
 		ret = sunxi_mmc_finalize_request(host);
 
 	spin_unlock(&host->lock);
+
+	sunxi_mmc_cqe_irq(host, msk_int, idma_int, cqe_active);
 
 	if (finalize && ret == IRQ_HANDLED)
 		mmc_request_done(host->mmc, mrq);
@@ -627,6 +927,7 @@ static irqreturn_t sunxi_mmc_handle_manual_stop(int irq, void *dev_id)
 	struct sunxi_mmc_host *host = dev_id;
 	struct mmc_request *mrq;
 	unsigned long iflags;
+	int ret;
 
 	spin_lock_irqsave(&host->lock, iflags);
 	mrq = host->manual_stop_mrq;
@@ -637,17 +938,29 @@ static irqreturn_t sunxi_mmc_handle_manual_stop(int irq, void *dev_id)
 		return IRQ_HANDLED;
 	}
 
-	dev_err(mmc_dev(host->mmc), "data error, sending stop command\n");
-
 	/*
-	 * We will never have more than one outstanding request,
-	 * and we do not complete the request until after
-	 * we've cleared host->manual_stop_mrq so we do not need to
-	 * spin lock this function.
-	 * Additionally we have wait states within this function
-	 * so having it in a lock is a very bad idea.
+	 * The pending request blocks reuse of the ring while we wait for
+	 * the engine to stop. A controller reset does not report whether
+	 * outstanding MBUS transactions have drained, so a timeout must
+	 * leave the request and its mapping pinned.
 	 */
-	sunxi_mmc_send_manual_stop(host, mrq);
+	if (host->cfg->has_storage_bus) {
+		ret = sunxi_mmc_quiesce_dma(host);
+		if (ret) {
+			dev_err(host->dev, "cannot stop IDMAC, retaining DMA mapping: %d\n", ret);
+			return IRQ_HANDLED;
+		}
+		dma_unmap_sg(mmc_dev(host->mmc), mrq->data->sg, mrq->data->sg_len,
+			     mmc_get_dma_dir(mrq->data));
+	}
+
+	/* These eMMC commands transfer one block without CMD12. */
+	if (!host->cfg->can_tune_hs200 ||
+	    (mrq->cmd->opcode != MMC_SEND_TUNING_BLOCK_HS200 &&
+	     (mrq->cmd->opcode != MMC_SEND_EXT_CSD || mrq->data->blocks != 1))) {
+		dev_err(mmc_dev(host->mmc), "data error, sending stop command\n");
+		sunxi_mmc_send_manual_stop(host, mrq);
+	}
 
 	spin_lock_irqsave(&host->lock, iflags);
 	host->manual_stop_mrq = NULL;
@@ -700,23 +1013,110 @@ static int sunxi_mmc_oclk_onoff(struct sunxi_mmc_host *host, u32 oclk_en)
 	return 0;
 }
 
-static int sunxi_mmc_calibrate(struct sunxi_mmc_host *host, int reg_off)
+static void sunxi_mmc_set_sample_delay(struct sunxi_mmc_host *host, unsigned int tap)
 {
+	mmc_writel(host, REG_SAMP_DL_REG,
+		   SDXC_CAL_DL_SW_EN | (tap << SDXC_CAL_DL_SW_SHIFT));
+}
+
+static void sunxi_mmc_restore_sample_delay(struct sunxi_mmc_host *host,
+					   const struct mmc_ios *ios,
+					   unsigned long rate)
+{
+	unsigned int tap = 0;
+
 	if (!host->cfg->can_calibrate)
-		return 0;
+		return;
 
-	/*
-	 * FIXME:
-	 * This is not clear how the calibration is supposed to work
-	 * yet. The best rate have been obtained by simply setting the
-	 * delay to 0, as Allwinner does in its BSP.
-	 *
-	 * The only mode that doesn't have such a delay is HS400, that
-	 * is in itself a TODO.
-	 */
-	writel(SDXC_CAL_DL_SW_EN, host->reg_base + reg_off);
+	if ((ios->timing == MMC_TIMING_MMC_HS200 ||
+	     (host->cfg->can_hs400 && ios->timing == MMC_TIMING_MMC_HS400 &&
+	      !ios->enhanced_strobe)) &&
+	    host->tuned_rate == rate &&
+	    host->tuned_bus_width == ios->bus_width &&
+	    host->tuned_signal_voltage == ios->signal_voltage)
+		tap = host->tuned_tap;
 
-	return 0;
+	sunxi_mmc_set_sample_delay(host, tap);
+}
+
+static void sunxi_mmc_program_strobe(struct sunxi_mmc_host *host, unsigned int tap)
+{
+	u32 rval = mmc_readl(host, REG_DS_DL_REG);
+
+	rval &= ~SDXC_CAL_DL_MASK;
+	mmc_writel(host, REG_DS_DL_REG, rval | SDXC_CAL_DL_SW_EN | tap);
+}
+
+static void sunxi_mmc_hs400_enhanced_strobe(struct mmc_host *mmc, struct mmc_ios *ios)
+{
+	struct sunxi_mmc_host *host = mmc_priv(mmc);
+	u32 rval = mmc_readl(host, REG_CQE_CTRL);
+
+	rval &= ~SDXC_SAMPLE_RESP_STROBE;
+	if (ios->timing == MMC_TIMING_MMC_HS400 && ios->enhanced_strobe)
+		rval |= SDXC_SAMPLE_RESP_STROBE;
+	mmc_writel(host, REG_CQE_CTRL, rval);
+}
+
+static void sunxi_mmc_set_hs400_mode(struct sunxi_mmc_host *host,
+				     struct mmc_ios *ios, unsigned long rate)
+{
+	bool hs400 = ios->timing == MMC_TIMING_MMC_HS400;
+	unsigned int tap = SDXC_HS400_START_TAP;
+	u32 rval;
+
+	if (!host->cfg->can_hs400)
+		return;
+
+	rval = mmc_readl(host, REG_CSDC) & ~SDXC_CRC_DETECT_MASK;
+	rval |= hs400 ? SDXC_CRC_DETECT_HS400 : SDXC_CRC_DETECT_OTHER;
+	mmc_writel(host, REG_CSDC, rval);
+
+	if (hs400) {
+		/* Keep the 2x timing mode and its original HS400 sample path. */
+		rval = mmc_readl(host, REG_SD_NTSR);
+		rval &= ~(SDXC_HS400_NEW_SAMPLE | SDXC_DATA_SAMPLE_PHASE);
+		mmc_writel(host, REG_SD_NTSR, rval | SDXC_2X_TIMING_MODE);
+		if (host->strobe_rate == rate && host->strobe_enhanced == ios->enhanced_strobe)
+			tap = host->strobe_tap;
+		sunxi_mmc_program_strobe(host, tap);
+	} else {
+		rval = mmc_readl(host, REG_DS_DL_REG);
+		mmc_writel(host, REG_DS_DL_REG, rval & ~SDXC_CAL_DL_SW_EN);
+		rval = mmc_readl(host, REG_THLD) & ~SDXC_THLD_SIZE_MASK;
+		mmc_writel(host, REG_THLD, rval | SDXC_THLD_ENABLE);
+	}
+
+	rval = mmc_readl(host, REG_EMMC_DSBD) & ~(SDXC_HS400_MODE | SDXC_HALF_START_BIT);
+	if (hs400)
+		rval |= SDXC_HS400_MODE | SDXC_HALF_START_BIT;
+	mmc_writel(host, REG_EMMC_DSBD, rval);
+	sunxi_mmc_hs400_enhanced_strobe(host->mmc, ios);
+}
+
+static void sunxi_mmc_set_hs400_threshold(struct sunxi_mmc_host *host,
+					 const struct mmc_data *data)
+{
+	u32 fifo, room, gate, rval;
+
+	if (!host->cfg->can_hs400 || host->mmc->ios.timing != MMC_TIMING_MMC_HS400)
+		return;
+
+	fifo = mmc_readl(host, REG_FTRGL);
+	if (data->flags & MMC_DATA_WRITE) {
+		room = FIELD_GET(SDXC_FIFO_TX_WATERMARK, fifo) * 4;
+		gate = SDXC_THLD_WRITE_ENABLE;
+	} else {
+		u32 watermark = FIELD_GET(SDXC_FIFO_RX_WATERMARK, fifo) * 4;
+
+		room = watermark < SDXC_FIFO_BYTES ? SDXC_FIFO_BYTES - watermark : 0;
+		gate = SDXC_THLD_READ_ENABLE;
+	}
+
+	rval = mmc_readl(host, REG_THLD) & ~(SDXC_THLD_SIZE_MASK | SDXC_THLD_ENABLE);
+	if (data->blksz <= room && data->blksz <= SDXC_FIFO_BYTES)
+		rval |= gate | FIELD_PREP(SDXC_THLD_SIZE_MASK, data->blksz);
+	mmc_writel(host, REG_THLD, rval);
 }
 
 static int sunxi_mmc_clk_set_phase(struct sunxi_mmc_host *host,
@@ -761,6 +1161,7 @@ static int sunxi_mmc_clk_set_rate(struct sunxi_mmc_host *host,
 				  struct mmc_ios *ios)
 {
 	struct mmc_host *mmc = host->mmc;
+	bool hs400 = host->cfg->can_hs400 && ios->timing == MMC_TIMING_MMC_HS400;
 	long rate;
 	u32 rval, clock = ios->clock, div = 1;
 	int ret;
@@ -774,15 +1175,16 @@ static int sunxi_mmc_clk_set_rate(struct sunxi_mmc_host *host,
 
 	if (!ios->clock)
 		return 0;
+	if (hs400 && (ios->bus_width != MMC_BUS_WIDTH_8 ||
+		      ios->signal_voltage != MMC_SIGNAL_VOLTAGE_180))
+		return -EINVAL;
 
 	/*
 	 * Under the old timing mode, 8 bit DDR requires the module
 	 * clock to be double the card clock. Under the new timing
 	 * mode, all DDR modes require a doubled module clock.
 	 *
-	 * We currently only support the standard MMC DDR52 mode.
-	 * This block should be updated once support for other DDR
-	 * modes is added.
+	 * HS400 on A733 has its own double-edge timing and CCLK_DIV = 0.
 	 */
 	if (ios->timing == MMC_TIMING_MMC_DDR52 &&
 	    (host->use_new_timings ||
@@ -823,6 +1225,16 @@ static int sunxi_mmc_clk_set_rate(struct sunxi_mmc_host *host,
 	rval |= div - 1;
 	mmc_writel(host, REG_CLKCR, rval);
 
+	/*
+	 * The A733 CCU reports the clock after its fixed divide-by-two.
+	 * For HS200 and HS400 the controller uses CCLK_DIV = 0.
+	 */
+	if (hs400 || (host->cfg->can_tune_hs200 && ios->timing == MMC_TIMING_MMC_HS200)) {
+		rate = clk_get_rate(host->clk_mmc);
+		if (!rate || rate > ios->clock)
+			return -ERANGE;
+	}
+
 	/* update card clock rate to account for internal divider */
 	rate /= div;
 
@@ -844,17 +1256,8 @@ static int sunxi_mmc_clk_set_rate(struct sunxi_mmc_host *host,
 	if (ret)
 		return ret;
 
-	ret = sunxi_mmc_calibrate(host, SDXC_REG_SAMP_DL_REG);
-	if (ret)
-		return ret;
-
-	/*
-	 * FIXME:
-	 *
-	 * In HS400 we'll also need to calibrate the data strobe
-	 * signal. This should only happen on the MMC2 controller (at
-	 * least on the A64).
-	 */
+	sunxi_mmc_restore_sample_delay(host, ios, rate);
+	sunxi_mmc_set_hs400_mode(host, ios, rate);
 
 	ret = sunxi_mmc_oclk_onoff(host, 1);
 	if (ret)
@@ -882,7 +1285,7 @@ static void sunxi_mmc_set_bus_width(struct sunxi_mmc_host *host,
 	}
 }
 
-static void sunxi_mmc_set_clk(struct sunxi_mmc_host *host, struct mmc_ios *ios)
+static int sunxi_mmc_set_clk(struct sunxi_mmc_host *host, struct mmc_ios *ios)
 {
 	u32 rval;
 
@@ -896,7 +1299,7 @@ static void sunxi_mmc_set_clk(struct sunxi_mmc_host *host, struct mmc_ios *ios)
 	mmc_writel(host, REG_GCTRL, rval);
 
 	host->ferror = sunxi_mmc_clk_set_rate(host, ios);
-	/* Android code had a usleep_range(50000, 55000); here */
+	return host->ferror;
 }
 
 static void sunxi_mmc_card_power(struct sunxi_mmc_host *host,
@@ -948,6 +1351,9 @@ static void sunxi_mmc_card_power(struct sunxi_mmc_host *host,
 static void sunxi_mmc_set_ios(struct mmc_host *mmc, struct mmc_ios *ios)
 {
 	struct sunxi_mmc_host *host = mmc_priv(mmc);
+
+	if (ios->power_mode == MMC_POWER_OFF)
+		host->strobe_rate = 0;
 
 	sunxi_mmc_card_power(host, ios);
 	sunxi_mmc_set_bus_width(host, ios->bus_width);
@@ -1015,7 +1421,13 @@ static void sunxi_mmc_request(struct mmc_host *mmc, struct mmc_request *mrq)
 	u32 imask = SDXC_INTERRUPT_ERROR_BIT;
 	u32 cmd_val = SDXC_START | (cmd->opcode & 0x3f);
 	bool wait_dma = host->wait_dma;
-	int ret;
+	int dma_nents = 0;
+
+	if (READ_ONCE(host->cqe_blocked) || (data && sunxi_mmc_cqe_blocks_data(mmc))) {
+		mrq->cmd->error = -EBUSY;
+		mmc_request_done(mmc, mrq);
+		return;
+	}
 
 	/* Check for set_ios errors (should never happen) */
 	if (host->ferror) {
@@ -1025,11 +1437,11 @@ static void sunxi_mmc_request(struct mmc_host *mmc, struct mmc_request *mrq)
 	}
 
 	if (data) {
-		ret = sunxi_mmc_map_dma(host, data);
-		if (ret < 0) {
+		dma_nents = sunxi_mmc_map_dma(host, data);
+		if (dma_nents < 0) {
 			dev_err(mmc_dev(mmc), "map DMA failed\n");
-			cmd->error = ret;
-			data->error = ret;
+			cmd->error = dma_nents;
+			data->error = dma_nents;
 			mmc_request_done(mmc, mrq);
 			return;
 		}
@@ -1090,7 +1502,8 @@ static void sunxi_mmc_request(struct mmc_host *mmc, struct mmc_request *mrq)
 	if (data) {
 		mmc_writel(host, REG_BLKSZ, data->blksz);
 		mmc_writel(host, REG_BCNTR, data->blksz * data->blocks);
-		sunxi_mmc_start_dma(host, data);
+		sunxi_mmc_set_hs400_threshold(host, data);
+		sunxi_mmc_start_dma(host, data, dma_nents);
 	}
 
 	host->mrq = mrq;
@@ -1107,6 +1520,146 @@ static int sunxi_mmc_card_busy(struct mmc_host *mmc)
 	struct sunxi_mmc_host *host = mmc_priv(mmc);
 
 	return !!(mmc_readl(host, REG_STAS) & SDXC_CARD_DATA_BUSY);
+}
+
+/* The sample register describes a delay line, so its endpoints do not wrap. */
+static int sunxi_mmc_best_sample_delay(u64 pass)
+{
+	unsigned int len = 0, best_len = 0, best_end = 0;
+
+	for (unsigned int tap = 0; tap <= SDXC_CAL_DL_MASK; tap++) {
+		if (!(pass & BIT_ULL(tap))) {
+			len = 0;
+			continue;
+		}
+
+		len++;
+		if (len > best_len) {
+			best_len = len;
+			best_end = tap;
+		}
+	}
+
+	if (!best_len)
+		return -EIO;
+
+	return best_end - (best_len - 1) / 2;
+}
+
+static int sunxi_mmc_execute_tuning(struct mmc_host *mmc, u32 opcode)
+{
+	struct sunxi_mmc_host *host = mmc_priv(mmc);
+	u64 pass = 0;
+	int selected;
+
+	if (opcode != MMC_SEND_TUNING_BLOCK_HS200 ||
+	    mmc->ios.timing != MMC_TIMING_MMC_HS200 || !mmc->actual_clock)
+		return -EINVAL;
+
+	for (unsigned int attempt = 0; attempt < 2; attempt++) {
+		pass = 0;
+		for (unsigned int tap = 0; tap <= SDXC_CAL_DL_MASK; tap++) {
+			sunxi_mmc_set_sample_delay(host, tap);
+			if (!mmc_send_tuning(mmc, opcode, NULL))
+				pass |= BIT_ULL(tap);
+		}
+
+		selected = sunxi_mmc_best_sample_delay(pass);
+		if (selected < 0)
+			break;
+
+		sunxi_mmc_set_sample_delay(host, selected);
+		if (!mmc_send_tuning(mmc, opcode, NULL)) {
+			host->tuned_rate = mmc->actual_clock;
+			host->tuned_tap = selected;
+			host->tuned_bus_width = mmc->ios.bus_width;
+			host->tuned_signal_voltage = mmc->ios.signal_voltage;
+			dev_dbg(mmc_dev(mmc), "HS200 sample delay %d, pass mask %#llx\n",
+				selected, (unsigned long long)pass);
+			return 0;
+		}
+	}
+
+	host->tuned_rate = 0;
+	sunxi_mmc_set_sample_delay(host, 0);
+	dev_err(mmc_dev(mmc), "HS200 has no confirmed sample delay, pass mask %#llx\n",
+		(unsigned long long)pass);
+	return -EIO;
+}
+
+static int sunxi_mmc_change_strobe(struct sunxi_mmc_host *host, unsigned int tap)
+{
+	int ret;
+
+	ret = sunxi_mmc_oclk_onoff(host, 0);
+	if (ret)
+		return ret;
+	sunxi_mmc_program_strobe(host, tap);
+	return sunxi_mmc_oclk_onoff(host, 1);
+}
+
+static int sunxi_mmc_test_strobe(struct mmc_card *card)
+{
+	u8 *ext_csd;
+	int ret;
+
+	ret = mmc_get_ext_csd(card, &ext_csd);
+	if (ret)
+		return ret;
+	if (ext_csd[EXT_CSD_REV] != card->ext_csd.rev ||
+	    ext_csd[EXT_CSD_CARD_TYPE] != card->ext_csd.raw_card_type)
+		ret = -EILSEQ;
+	kfree(ext_csd);
+	return ret;
+}
+
+static int sunxi_mmc_execute_hs400_tuning(struct mmc_host *mmc, struct mmc_card *card)
+{
+	struct sunxi_mmc_host *host = mmc_priv(mmc);
+	u64 pass = 0;
+	int ret, selected;
+
+	if (mmc->ios.timing != MMC_TIMING_MMC_HS400 || !mmc->actual_clock)
+		return -EINVAL;
+
+	host->strobe_rate = 0;
+	for (unsigned int tap = 0; tap <= SDXC_CAL_DL_MASK; tap++) {
+		ret = sunxi_mmc_change_strobe(host, tap);
+		if (ret)
+			return ret;
+		ret = sunxi_mmc_test_strobe(card);
+		if (!ret)
+			pass |= BIT_ULL(tap);
+		else if (ret != -EILSEQ && ret != -ETIMEDOUT && ret != -EIO)
+			goto restore_seed;
+	}
+
+	while (pass) {
+		selected = sunxi_mmc_best_sample_delay(pass);
+		ret = sunxi_mmc_change_strobe(host, selected);
+		if (ret)
+			return ret;
+		ret = sunxi_mmc_test_strobe(card);
+		if (!ret)
+			ret = sunxi_mmc_test_strobe(card);
+		if (!ret) {
+			host->strobe_rate = mmc->actual_clock;
+			host->strobe_enhanced = mmc->ios.enhanced_strobe;
+			host->strobe_tap = selected;
+			dev_dbg(mmc_dev(mmc), "HS400 strobe delay %d, pass mask %#llx\n",
+				selected, (unsigned long long)pass);
+			return 0;
+		}
+		if (ret != -EILSEQ && ret != -ETIMEDOUT && ret != -EIO)
+			goto restore_seed;
+		pass &= ~BIT_ULL(selected);
+	}
+
+	dev_err(mmc_dev(mmc), "HS400 has no confirmed strobe delay\n");
+	ret = -EIO;
+
+restore_seed:
+	return sunxi_mmc_change_strobe(host, SDXC_HS400_START_TAP) ?: ret;
 }
 
 static const struct mmc_host_ops sunxi_mmc_ops = {
@@ -1207,6 +1760,17 @@ static const struct sunxi_mmc_cfg sun50i_a100_emmc_cfg = {
 	.needs_new_timings = true,
 };
 
+static const struct sunxi_mmc_cfg sun60i_a733_emmc_cfg = {
+	.idma_des_size_bits = 12,
+	.can_calibrate = true,
+	.mask_data0 = true,
+	.needs_new_timings = true,
+	.has_storage_bus = true,
+	.can_tune_hs200 = true,
+	.can_hs400 = true,
+	.fifo_threshold = (3 << 28) | (15 << 16) | 240,
+};
+
 static const struct of_device_id sunxi_mmc_of_match[] = {
 	{ .compatible = "allwinner,sun4i-a10-mmc", .data = &sun4i_a10_cfg },
 	{ .compatible = "allwinner,sun5i-a13-mmc", .data = &sun5i_a13_cfg },
@@ -1219,6 +1783,7 @@ static const struct of_device_id sunxi_mmc_of_match[] = {
 	{ .compatible = "allwinner,sun50i-a100-mmc", .data = &sun20i_d1_cfg },
 	{ .compatible = "allwinner,sun50i-a100-emmc", .data = &sun50i_a100_emmc_cfg },
 	{ .compatible = "allwinner,sun50i-h616-mmc", .data = &sun50i_h616_cfg },
+	{ .compatible = "allwinner,sun60i-a733-emmc", .data = &sun60i_a733_emmc_cfg },
 	{ /* sentinel */ }
 };
 MODULE_DEVICE_TABLE(of, sunxi_mmc_of_match);
@@ -1242,10 +1807,14 @@ static int sunxi_mmc_enable(struct sunxi_mmc_host *host)
 		goto error_assert_reset;
 	}
 
+	ret = clk_bulk_prepare_enable(host->num_storage_clks, host->storage_clks);
+	if (ret)
+		goto error_disable_clk_ahb;
+
 	ret = clk_prepare_enable(host->clk_mmc);
 	if (ret) {
 		dev_err(host->dev, "Enable mmc clk err %d\n", ret);
-		goto error_disable_clk_ahb;
+		goto error_disable_storage_clks;
 	}
 
 	ret = clk_prepare_enable(host->clk_output);
@@ -1276,6 +1845,8 @@ error_disable_clk_output:
 	clk_disable_unprepare(host->clk_output);
 error_disable_clk_mmc:
 	clk_disable_unprepare(host->clk_mmc);
+error_disable_storage_clks:
+	clk_bulk_disable_unprepare(host->num_storage_clks, host->storage_clks);
 error_disable_clk_ahb:
 	clk_disable_unprepare(host->clk_ahb);
 error_assert_reset:
@@ -1291,10 +1862,50 @@ static void sunxi_mmc_disable(struct sunxi_mmc_host *host)
 	clk_disable_unprepare(host->clk_sample);
 	clk_disable_unprepare(host->clk_output);
 	clk_disable_unprepare(host->clk_mmc);
+	clk_bulk_disable_unprepare(host->num_storage_clks, host->storage_clks);
 	clk_disable_unprepare(host->clk_ahb);
 
 	if (!IS_ERR(host->reset))
 		reset_control_assert(host->reset);
+}
+
+static int sunxi_mmc_configure_dma(struct sunxi_mmc_host *host)
+{
+	u32 version, shift;
+
+	host->idma_des_shift = host->cfg->idma_des_shift;
+	if (!host->cfg->has_storage_bus)
+		return 0;
+
+	version = mmc_readl(host, REG_VERSION) & SDXC_VERSION_MASK;
+	if (!version || version == SDXC_VERSION_MASK)
+		return dev_err_probe(host->dev, -ENODEV, "invalid SMHC version: %#x\n",
+				     version);
+
+	/* Newer revisions store aligned DMA addresses in 32-bit words. */
+	shift = (version == SDXC_VERSION_4P5P2 || version >= SDXC_VERSION_5P3) ? 2 : 0;
+	host->idma_des_shift = shift;
+
+	if (sunxi_mmc_wants_cqe(host))
+		return dma_set_mask_and_coherent(host->dev, DMA_BIT_MASK(32));
+
+	return dma_set_mask_and_coherent(host->dev, DMA_BIT_MASK(32 + shift));
+}
+
+static int sunxi_mmc_get_reset(struct sunxi_mmc_host *host)
+{
+	if (host->cfg->has_storage_bus) {
+		host->reset = devm_reset_control_get_exclusive(host->dev, "ahb");
+		if (IS_ERR(host->reset))
+			return dev_err_probe(host->dev, PTR_ERR(host->reset),
+					     "could not get storage reset\n");
+	} else {
+		host->reset = devm_reset_control_get_optional_exclusive(host->dev, "ahb");
+		if (PTR_ERR(host->reset) == -EPROBE_DEFER)
+			return -EPROBE_DEFER;
+	}
+
+	return 0;
 }
 
 static int sunxi_mmc_resource_request(struct sunxi_mmc_host *host,
@@ -1340,14 +1951,27 @@ static int sunxi_mmc_resource_request(struct sunxi_mmc_host *host,
 		}
 	}
 
-	host->reset = devm_reset_control_get_optional_exclusive(&pdev->dev,
-								"ahb");
-	if (PTR_ERR(host->reset) == -EPROBE_DEFER)
-		return PTR_ERR(host->reset);
+	if (host->cfg->has_storage_bus) {
+		host->storage_clks[0].id = "mbus";
+		host->storage_clks[1].id = "msi";
+		host->num_storage_clks = ARRAY_SIZE(host->storage_clks);
+		ret = devm_clk_bulk_get(&pdev->dev, host->num_storage_clks,
+				       host->storage_clks);
+		if (ret)
+			return dev_err_probe(&pdev->dev, ret, "could not get storage clocks\n");
+	}
+
+	ret = sunxi_mmc_get_reset(host);
+	if (ret)
+		return ret;
 
 	ret = sunxi_mmc_enable(host);
 	if (ret)
 		return ret;
+
+	ret = sunxi_mmc_configure_dma(host);
+	if (ret)
+		goto error_disable_mmc;
 
 	host->irq = platform_get_irq(pdev, 0);
 	if (host->irq < 0) {
@@ -1355,8 +1979,10 @@ static int sunxi_mmc_resource_request(struct sunxi_mmc_host *host,
 		goto error_disable_mmc;
 	}
 
-	return devm_request_threaded_irq(&pdev->dev, host->irq, sunxi_mmc_irq,
-			sunxi_mmc_handle_manual_stop, 0, "sunxi-mmc", host);
+	ret = devm_request_threaded_irq(&pdev->dev, host->irq, sunxi_mmc_irq,
+					sunxi_mmc_handle_manual_stop, 0, "sunxi-mmc", host);
+	if (!ret)
+		return 0;
 
 error_disable_mmc:
 	sunxi_mmc_disable(host);
@@ -1390,7 +2016,7 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
 	if (!host->sg_cpu) {
 		dev_err(&pdev->dev, "Failed to allocate DMA descriptor mem\n");
 		ret = -ENOMEM;
-		goto error_free_host;
+		goto error_disable_host;
 	}
 
 	if (host->cfg->ccu_has_timings_switch) {
@@ -1417,7 +2043,24 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
 		host->use_new_timings = true;
 	}
 
-	mmc->ops		= &sunxi_mmc_ops;
+	mmc->ops = &sunxi_mmc_ops;
+	if (host->cfg->can_tune_hs200 || host->cfg->can_hs400) {
+		struct mmc_host_ops *ops;
+
+		ops = devm_kmemdup(&pdev->dev, mmc->ops, sizeof(*ops), GFP_KERNEL);
+		if (!ops) {
+			ret = -ENOMEM;
+			goto error_disable_host;
+		}
+		if (host->cfg->can_tune_hs200)
+			ops->execute_tuning = sunxi_mmc_execute_tuning;
+		if (host->cfg->can_hs400) {
+			ops->execute_hs400_tuning = sunxi_mmc_execute_hs400_tuning;
+			ops->hs400_enhanced_strobe = sunxi_mmc_hs400_enhanced_strobe;
+		}
+		mmc->ops = ops;
+	}
+
 	mmc->max_blk_count	= 8192;
 	mmc->max_blk_size	= 4096;
 	mmc->max_segs		= PAGE_SIZE / sizeof(struct sunxi_idma_des);
@@ -1443,7 +2086,7 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
 
 	ret = mmc_of_parse(mmc);
 	if (ret)
-		goto error_free_dma;
+		goto error_disable_host;
 
 	/*
 	 * If we don't support delay chains in the SoC, we can't use any
@@ -1457,12 +2100,20 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
 		mmc->caps2 &= ~MMC_CAP2_HS200;
 	}
 
-	/* TODO: This driver doesn't support HS400 mode yet */
-	mmc->caps2 &= ~MMC_CAP2_HS400;
+	if (!host->cfg->can_hs400)
+		mmc->caps2 &= ~MMC_CAP2_HS400;
+	else
+		mmc->caps2 &= ~MMC_CAP2_HS400_1_2V;
+	if (!(mmc->caps2 & MMC_CAP2_HS400))
+		mmc->caps2 &= ~MMC_CAP2_HS400_ES;
 
 	ret = sunxi_mmc_init_host(host);
 	if (ret)
-		goto error_free_dma;
+		goto error_disable_host;
+
+	ret = sunxi_mmc_cqe_init(host);
+	if (ret)
+		goto error_disable_host;
 
 	pm_runtime_set_active(&pdev->dev);
 	pm_runtime_set_autosuspend_delay(&pdev->dev, 50);
@@ -1471,7 +2122,7 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
 
 	ret = mmc_add_host(mmc);
 	if (ret)
-		goto error_free_dma;
+		goto error_disable_runtime_pm;
 
 	dev_info(&pdev->dev, "initialized, max. request size: %u KB%s\n",
 		 mmc->max_req_size >> 10,
@@ -1479,8 +2130,16 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
 
 	return 0;
 
+error_disable_runtime_pm:
+	pm_runtime_disable(&pdev->dev);
+	if (pm_runtime_status_suspended(&pdev->dev))
+		goto error_free_dma;
+error_disable_host:
+	disable_irq(host->irq);
+	sunxi_mmc_disable(host);
 error_free_dma:
-	dma_free_coherent(&pdev->dev, PAGE_SIZE, host->sg_cpu, host->sg_dma);
+	if (host->sg_cpu)
+		dma_free_coherent(&pdev->dev, PAGE_SIZE, host->sg_cpu, host->sg_dma);
 error_free_host:
 	mmc_free_host(mmc);
 	return ret;
@@ -1514,18 +2173,34 @@ static int sunxi_mmc_runtime_resume(struct device *dev)
 	if (ret)
 		return ret;
 
-	sunxi_mmc_init_host(host);
-	sunxi_mmc_set_bus_width(host, mmc->ios.bus_width);
-	sunxi_mmc_set_clk(host, &mmc->ios);
-	enable_irq(host->irq);
+	ret = sunxi_mmc_init_host(host);
+	if (ret)
+		goto disable_host;
 
+	sunxi_mmc_set_bus_width(host, mmc->ios.bus_width);
+	ret = sunxi_mmc_set_clk(host, &mmc->ios);
+	if (ret)
+		goto disable_host;
+
+	enable_irq(host->irq);
 	return 0;
+
+disable_host:
+	sunxi_mmc_disable(host);
+	return ret;
 }
 
 static int sunxi_mmc_runtime_suspend(struct device *dev)
 {
 	struct mmc_host	*mmc = dev_get_drvdata(dev);
 	struct sunxi_mmc_host *host = mmc_priv(mmc);
+	int ret;
+
+	if (host->cfg->has_storage_bus && READ_ONCE(host->manual_stop_mrq))
+		return -EBUSY;
+	ret = sunxi_mmc_cqe_suspend(host);
+	if (ret)
+		return ret;
 
 	/*
 	 * When clocks are off, it's possible receiving

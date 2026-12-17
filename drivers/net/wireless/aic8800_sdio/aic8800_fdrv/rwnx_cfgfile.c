@@ -1,4 +1,4 @@
-/**
+/*
  ****************************************************************************************
  *
  * @file rwnx_configparse.c
@@ -13,7 +13,7 @@
 #include "rwnx_defs.h"
 #include "rwnx_cfgfile.h"
 
-/**
+/*
  *
  */
 static const char *rwnx_find_tag(const u8 *file_data, unsigned int file_size,
@@ -46,7 +46,7 @@ static const char *rwnx_find_tag(const u8 *file_data, unsigned int file_size,
 	return NULL;
 }
 
-/**
+/*
  * Parse the Config file used at init time
  */
 int rwnx_parse_configfile(struct rwnx_hw *rwnx_hw, const char *filename,
@@ -86,7 +86,7 @@ int rwnx_parse_configfile(struct rwnx_hw *rwnx_hw, const char *filename,
 	return 0;
 }
 
-/**
+/*
  * Parse the Config file used at init time
  */
 int rwnx_parse_phy_configfile(struct rwnx_hw *rwnx_hw, const char *filename,

@@ -180,7 +180,8 @@ u32 panfrost_mmu_as_get(struct panfrost_device *pfdev, struct panfrost_mmu *mmu)
 			 * clearing+unmasking the AS interrupts.
 			 */
 			mmu_write(pfdev, MMU_INT_CLEAR, mask);
-			mmu_write(pfdev, MMU_INT_MASK, ~pfdev->as_faulty_mask);
+			if (!test_bit(PANFROST_COMP_BIT_MMU, pfdev->is_suspended))
+				mmu_write(pfdev, MMU_INT_MASK, ~pfdev->as_faulty_mask);
 			pfdev->as_faulty_mask &= ~mask;
 			panfrost_mmu_enable(pfdev, mmu);
 		}
@@ -232,6 +233,7 @@ void panfrost_mmu_reset(struct panfrost_device *pfdev)
 	struct panfrost_mmu *mmu, *mmu_tmp;
 
 	spin_lock(&pfdev->as_lock);
+	clear_bit(PANFROST_COMP_BIT_MMU, pfdev->is_suspended);
 
 	pfdev->as_alloc_mask = 0;
 	pfdev->as_faulty_mask = 0;
@@ -242,10 +244,9 @@ void panfrost_mmu_reset(struct panfrost_device *pfdev)
 		list_del_init(&mmu->list);
 	}
 
-	spin_unlock(&pfdev->as_lock);
-
 	mmu_write(pfdev, MMU_INT_CLEAR, ~0);
 	mmu_write(pfdev, MMU_INT_MASK, ~0);
+	spin_unlock(&pfdev->as_lock);
 }
 
 static size_t get_pgsize(u64 addr, size_t size, size_t *count)
@@ -669,6 +670,9 @@ static irqreturn_t panfrost_mmu_irq_handler(int irq, void *data)
 {
 	struct panfrost_device *pfdev = data;
 
+	if (test_bit(PANFROST_COMP_BIT_MMU, pfdev->is_suspended))
+		return IRQ_NONE;
+
 	if (!mmu_read(pfdev, MMU_INT_STAT))
 		return IRQ_NONE;
 
@@ -744,7 +748,8 @@ static irqreturn_t panfrost_mmu_irq_handler_thread(int irq, void *data)
 	}
 
 	spin_lock(&pfdev->as_lock);
-	mmu_write(pfdev, MMU_INT_MASK, ~pfdev->as_faulty_mask);
+	if (!test_bit(PANFROST_COMP_BIT_MMU, pfdev->is_suspended))
+		mmu_write(pfdev, MMU_INT_MASK, ~pfdev->as_faulty_mask);
 	spin_unlock(&pfdev->as_lock);
 
 	return IRQ_HANDLED;
@@ -752,13 +757,13 @@ static irqreturn_t panfrost_mmu_irq_handler_thread(int irq, void *data)
 
 int panfrost_mmu_init(struct panfrost_device *pfdev)
 {
-	int err, irq;
+	int err;
 
-	irq = platform_get_irq_byname(to_platform_device(pfdev->dev), "mmu");
-	if (irq <= 0)
+	pfdev->mmu_irq = platform_get_irq_byname(to_platform_device(pfdev->dev), "mmu");
+	if (pfdev->mmu_irq <= 0)
 		return -ENODEV;
 
-	err = devm_request_threaded_irq(pfdev->dev, irq,
+	err = devm_request_threaded_irq(pfdev->dev, pfdev->mmu_irq,
 					panfrost_mmu_irq_handler,
 					panfrost_mmu_irq_handler_thread,
 					IRQF_SHARED, KBUILD_MODNAME "-mmu",
@@ -775,4 +780,15 @@ int panfrost_mmu_init(struct panfrost_device *pfdev)
 void panfrost_mmu_fini(struct panfrost_device *pfdev)
 {
 	mmu_write(pfdev, MMU_INT_MASK, 0);
+}
+
+void panfrost_mmu_suspend_irq(struct panfrost_device *pfdev)
+{
+	spin_lock(&pfdev->as_lock);
+	set_bit(PANFROST_COMP_BIT_MMU, pfdev->is_suspended);
+	mmu_write(pfdev, MMU_INT_MASK, 0);
+	mmu_read(pfdev, MMU_INT_MASK);
+	spin_unlock(&pfdev->as_lock);
+
+	synchronize_irq(pfdev->mmu_irq);
 }

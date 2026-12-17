@@ -1,0 +1,222 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/iommu/allwinner,sun60i-a733-iommu.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Allwinner A733 IOMMU
+
+maintainers:
+  - Chen-Yu Tsai <wens@kernel.org>
+  - Maxime Ripard <mripard@kernel.org>
+
+description: |
+  The A733 has two IOMMUs. Each has one translation table base and a shared
+  second-level TLB. Each DMA master connected to an IOMMU has its own
+  first-level TLB. Master identifiers are local to the IOMMU selected by
+  the phandle.
+  Per-master registers require the associated MBUS port clocks. Both decoder
+  masters share one port gate. In the second IOMMU, master 2 uses the display
+  engine MBUS gate. An enabled instance needs the clocks of all
+  implemented masters so that the driver can verify bypass on every port
+  before enabling the common translation table.
+
+properties:
+  compatible:
+    const: allwinner,sun60i-a733-iommu
+
+  reg:
+    maxItems: 1
+
+  interrupts:
+    maxItems: 1
+
+  clocks:
+    minItems: 3
+    items:
+      - description: AHB clock
+      - description: APB register interface clock
+      - description: Internal MBUS system clock
+      - description: IOMMU MBUS matrix port clock
+      - description: First listed master port clock
+      - description: Second listed master port clock
+      - description: Master 2 port clock
+      - description: Master 3 port clock in a complete configuration
+      - description: Master 4 port clock in a complete configuration
+      - description: Master 5 port clock in a complete configuration
+
+  clock-names:
+    oneOf:
+      - items:
+          - const: ahb
+          - const: apb
+          - const: mbus
+      - items:
+          - const: ahb
+          - const: apb
+          - const: mbus
+          - const: matrix
+      - items:
+          - const: ahb
+          - const: apb
+          - const: mbus
+          - const: matrix
+          - const: master3
+      - items:
+          - const: ahb
+          - const: apb
+          - const: mbus
+          - const: matrix
+          - const: master0
+          - const: master1
+      - items:
+          - const: ahb
+          - const: apb
+          - const: mbus
+          - const: matrix
+          - const: master0
+          - const: master1
+          - const: master2
+      - items:
+          - const: ahb
+          - const: apb
+          - const: mbus
+          - const: matrix
+          - const: master0
+          - const: master1
+          - const: master2
+          - const: master3
+      - items:
+          - const: ahb
+          - const: apb
+          - const: mbus
+          - const: matrix
+          - const: master0
+          - const: master1
+          - const: master2
+          - const: master3
+          - const: master4
+          - const: master5
+
+  resets:
+    maxItems: 1
+
+  "#iommu-cells":
+    const: 1
+    description: |
+      The single cell is the local DMA master identifier. The first
+      IOMMU has identifiers 0 to 3 (USB, CSI, ISP, video encoder). The
+      second has identifiers 0 to 5 (video decoder 0 and 1, display
+      engine 0, deinterlacer, G2D and EINK).
+
+required:
+  - compatible
+  - reg
+  - interrupts
+  - clocks
+  - clock-names
+  - resets
+  - "#iommu-cells"
+
+allOf:
+  - if:
+      properties:
+        clock-names:
+          minItems: 3
+          maxItems: 7
+    then:
+      properties:
+        status:
+          const: disabled
+      required:
+        - status
+  - if:
+      properties:
+        clock-names:
+          maxItems: 3
+    then:
+      properties:
+        clocks:
+          maxItems: 3
+  - if:
+      properties:
+        clock-names:
+          minItems: 4
+          maxItems: 4
+    then:
+      properties:
+        clocks:
+          minItems: 4
+          maxItems: 4
+  - if:
+      properties:
+        clock-names:
+          minItems: 5
+          maxItems: 5
+    then:
+      properties:
+        clocks:
+          minItems: 5
+          maxItems: 5
+  - if:
+      properties:
+        clock-names:
+          minItems: 6
+          maxItems: 6
+    then:
+      properties:
+        clocks:
+          minItems: 6
+          maxItems: 6
+  - if:
+      properties:
+        clock-names:
+          minItems: 7
+          maxItems: 7
+    then:
+      properties:
+        clocks:
+          minItems: 7
+          maxItems: 7
+  - if:
+      properties:
+        clock-names:
+          minItems: 8
+          maxItems: 8
+    then:
+      properties:
+        clocks:
+          minItems: 8
+          maxItems: 8
+  - if:
+      properties:
+        clock-names:
+          minItems: 10
+    then:
+      properties:
+        clocks:
+          minItems: 10
+
+additionalProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/clock/allwinner,sun60i-a733-ccu.h>
+    #include <dt-bindings/interrupt-controller/arm-gic.h>
+    #include <dt-bindings/interrupt-controller/irq.h>
+    #include <dt-bindings/reset/allwinner,sun60i-a733-ccu.h>
+
+    iommu@3910000 {
+        compatible = "allwinner,sun60i-a733-iommu";
+        reg = <0x03910000 0x10000>;
+        interrupts = <GIC_SPI 171 IRQ_TYPE_LEVEL_HIGH>;
+        clocks = <&ccu CLK_AHB_IOMMU1_SYS>, <&ccu CLK_APB_IOMMU1_SYS>,
+                 <&ccu CLK_MBUS_IOMMU1_SYS>, <&ccu CLK_MBUS_IOMMU1>,
+                 <&ccu CLK_MBUS_VE_DEC0_GATE>, <&ccu CLK_MBUS_VE_DEC0_GATE>,
+                 <&ccu CLK_MBUS_DESYS>;
+        clock-names = "ahb", "apb", "mbus", "matrix",
+                      "master0", "master1", "master2";
+        resets = <&ccu RST_BUS_IOMMU1_SYS>;
+        #iommu-cells = <1>;
+        status = "disabled";
+    };

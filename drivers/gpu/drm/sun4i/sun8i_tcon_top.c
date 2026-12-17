@@ -10,6 +10,7 @@
 #include <linux/of_device.h>
 #include <linux/of_graph.h>
 #include <linux/platform_device.h>
+#include <linux/pm_runtime.h>
 
 #include <dt-bindings/clock/sun8i-tcon-top.h>
 
@@ -18,6 +19,12 @@
 struct sun8i_tcon_top_quirks {
 	bool has_tcon_tv1;
 	bool has_dsi;
+	u8 tcon_tv1_gate;
+	/*
+	 * DE-to-TCON routing is handled in DE3.5 TOP; pre-route TCON_TV0
+	 * to HDMI and clear TVE mode in TCON_TOP_TCON_TV_SETUP_REG.
+	 */
+	bool no_de_mux;
 };
 
 static bool sun8i_tcon_top_node_is_tcon_top(struct device_node *node)
@@ -64,6 +71,9 @@ int sun8i_tcon_top_de_config(struct device *dev, int mixer, int tcon)
 		dev_err(dev, "Device is not TCON TOP!\n");
 		return -EINVAL;
 	}
+
+	if (tcon_top->no_de_mux)
+		return 0;
 
 	if (mixer > 1) {
 		dev_err(dev, "Mixer index is too high!\n");
@@ -121,6 +131,23 @@ static struct clk_hw *sun8i_tcon_top_register_gate(struct device *dev,
 				    bit, 0, lock);
 };
 
+/* H616 has one TV encoder, fed by TV TCON0 on the CVBS pipeline. */
+static bool sun50i_h616_tv0_uses_tve0(struct device_node *node)
+{
+	struct device_node *tcon, *encoder;
+	bool cvbs = false;
+
+	tcon = of_graph_get_remote_node(node, 1, 2);
+	if (!tcon)
+		return false;
+	encoder = of_graph_get_remote_node(tcon, 1, -1);
+	if (encoder)
+		cvbs = of_device_is_compatible(encoder, "allwinner,sun50i-h616-tv-encoder");
+	of_node_put(encoder);
+	of_node_put(tcon);
+	return cvbs;
+}
+
 static int sun8i_tcon_top_bind(struct device *dev, struct device *master,
 			       void *data)
 {
@@ -128,6 +155,7 @@ static int sun8i_tcon_top_bind(struct device *dev, struct device *master,
 	struct clk_hw_onecell_data *clk_data;
 	struct sun8i_tcon_top *tcon_top;
 	const struct sun8i_tcon_top_quirks *quirks;
+	const char *tv0_parent = "tcon-tv0";
 	void __iomem *regs;
 	int ret, i;
 
@@ -142,10 +170,14 @@ static int sun8i_tcon_top_bind(struct device *dev, struct device *master,
 	if (!clk_data)
 		return -ENOMEM;
 	tcon_top->clk_data = clk_data;
+	tcon_top->no_de_mux = quirks->no_de_mux;
 
 	spin_lock_init(&tcon_top->reg_lock);
 
-	tcon_top->rst = devm_reset_control_get(dev, NULL);
+	if (quirks->no_de_mux)
+		tcon_top->rst = devm_reset_control_array_get_exclusive(dev);
+	else
+		tcon_top->rst = devm_reset_control_get(dev, NULL);
 	if (IS_ERR(tcon_top->rst)) {
 		dev_err(dev, "Couldn't get our reset line\n");
 		return PTR_ERR(tcon_top->rst);
@@ -157,41 +189,67 @@ static int sun8i_tcon_top_bind(struct device *dev, struct device *master,
 		return PTR_ERR(tcon_top->bus);
 	}
 
+	if (quirks->no_de_mux) {
+		tcon_top->ahb = devm_clk_get(dev, "ahb");
+		if (IS_ERR(tcon_top->ahb))
+			return PTR_ERR(tcon_top->ahb);
+	}
+
 	regs = devm_platform_ioremap_resource(pdev, 0);
 	tcon_top->regs = regs;
 	if (IS_ERR(regs))
 		return PTR_ERR(regs);
 
+	if (quirks->no_de_mux) {
+		pm_runtime_enable(dev);
+		ret = pm_runtime_resume_and_get(dev);
+		if (ret < 0)
+			goto err_pm_disable;
+	}
+
 	ret = reset_control_deassert(tcon_top->rst);
 	if (ret) {
 		dev_err(dev, "Could not deassert ctrl reset control\n");
-		return ret;
+		goto err_pm_put;
 	}
+
+	ret = clk_prepare_enable(tcon_top->ahb);
+	if (ret)
+		goto err_assert_reset;
 
 	ret = clk_prepare_enable(tcon_top->bus);
 	if (ret) {
 		dev_err(dev, "Could not enable bus clock\n");
-		goto err_assert_reset;
+		goto err_disable_ahb;
 	}
 
-	/*
-	 * At least on H6, some registers have some bits set by default
-	 * which may cause issues. Clear them here.
-	 */
-	writel(0, regs + TCON_TOP_PORT_SEL_REG);
-	writel(0, regs + TCON_TOP_GATE_SRC_REG);
+	if (quirks->no_de_mux) {
+		writel(readl(regs + TCON_TOP_TCON_TV_SETUP_REG) &
+		       ~TCON_TOP_TV_SETUP_TVE_MODE,
+		       regs + TCON_TOP_TCON_TV_SETUP_REG);
+		/* Pre-route TCON TV0 for CPU access to the HDMI controller. */
+		writel(FIELD_PREP(TCON_TOP_HDMI_SRC_MSK, 1),
+		       regs + TCON_TOP_GATE_SRC_REG);
+	} else {
+		/* Clear reset defaults before configuring the legacy mux. */
+		writel(0, regs + TCON_TOP_PORT_SEL_REG);
+		writel(0, regs + TCON_TOP_GATE_SRC_REG);
+	}
 
-	/*
-	 * TCON TOP has two muxes, which select parent clock for each TCON TV
-	 * channel clock. Parent could be either TCON TV or TVE clock. For now
-	 * we leave this fixed to TCON TV, since TVE driver for R40 is not yet
-	 * implemented. Once it is, graph needs to be traversed to determine
-	 * if TVE is active on each TCON TV. If it is, mux should be switched
-	 * to TVE clock parent.
-	 */
+	if (of_device_is_compatible(dev->of_node, "allwinner,sun50i-h616-tcon-top")) {
+		u32 val = readl(regs + TCON_TOP_TV_SETUP_REG);
+
+		val &= ~TCON_TOP_TV0_SRC_TVE0;
+		if (sun50i_h616_tv0_uses_tve0(dev->of_node)) {
+			val |= TCON_TOP_TV0_SRC_TVE0;
+			tv0_parent = "tve0";
+		}
+		writel(val, regs + TCON_TOP_TV_SETUP_REG);
+	}
+
 	i = 0;
 	clk_data->hws[CLK_TCON_TOP_TV0] =
-		sun8i_tcon_top_register_gate(dev, "tcon-tv0", regs,
+		sun8i_tcon_top_register_gate(dev, tv0_parent, regs,
 					     &tcon_top->reg_lock,
 					     TCON_TOP_TCON_TV0_GATE, i++);
 
@@ -199,7 +257,7 @@ static int sun8i_tcon_top_bind(struct device *dev, struct device *master,
 		clk_data->hws[CLK_TCON_TOP_TV1] =
 			sun8i_tcon_top_register_gate(dev, "tcon-tv1", regs,
 						     &tcon_top->reg_lock,
-						     TCON_TOP_TCON_TV1_GATE, i++);
+						     quirks->tcon_tv1_gate, i++);
 
 	if (quirks->has_dsi)
 		clk_data->hws[CLK_TCON_TOP_DSI] =
@@ -229,8 +287,16 @@ err_unregister_gates:
 		if (!IS_ERR_OR_NULL(clk_data->hws[i]))
 			clk_hw_unregister_gate(clk_data->hws[i]);
 	clk_disable_unprepare(tcon_top->bus);
+err_disable_ahb:
+	clk_disable_unprepare(tcon_top->ahb);
 err_assert_reset:
 	reset_control_assert(tcon_top->rst);
+err_pm_put:
+	if (quirks->no_de_mux)
+		pm_runtime_put_sync(dev);
+err_pm_disable:
+	if (quirks->no_de_mux)
+		pm_runtime_disable(dev);
 
 	return ret;
 }
@@ -248,7 +314,12 @@ static void sun8i_tcon_top_unbind(struct device *dev, struct device *master,
 			clk_hw_unregister_gate(clk_data->hws[i]);
 
 	clk_disable_unprepare(tcon_top->bus);
+	clk_disable_unprepare(tcon_top->ahb);
 	reset_control_assert(tcon_top->rst);
+	if (tcon_top->no_de_mux) {
+		pm_runtime_put_sync(dev);
+		pm_runtime_disable(dev);
+	}
 }
 
 static const struct component_ops sun8i_tcon_top_ops = {
@@ -271,6 +342,7 @@ static int sun8i_tcon_top_remove(struct platform_device *pdev)
 static const struct sun8i_tcon_top_quirks sun8i_r40_tcon_top_quirks = {
 	.has_tcon_tv1	= true,
 	.has_dsi	= true,
+	.tcon_tv1_gate	= TCON_TOP_R40_TCON_TV1_GATE,
 };
 
 static const struct sun8i_tcon_top_quirks sun20i_d1_tcon_top_quirks = {
@@ -279,6 +351,15 @@ static const struct sun8i_tcon_top_quirks sun20i_d1_tcon_top_quirks = {
 
 static const struct sun8i_tcon_top_quirks sun50i_h6_tcon_top_quirks = {
 	/* Nothing special */
+};
+
+static const struct sun8i_tcon_top_quirks sun50i_h616_tcon_top_quirks = {
+	.has_tcon_tv1	= true,
+	.tcon_tv1_gate	= TCON_TOP_H616_TCON_TV1_GATE,
+};
+
+static const struct sun8i_tcon_top_quirks sun60i_a733_tcon_top_quirks = {
+	.no_de_mux	= true,
 };
 
 /* sun4i_drv uses this list to check if a device node is a TCON TOP */
@@ -294,6 +375,14 @@ const struct of_device_id sun8i_tcon_top_of_table[] = {
 	{
 		.compatible = "allwinner,sun50i-h6-tcon-top",
 		.data = &sun50i_h6_tcon_top_quirks
+	},
+	{
+		.compatible = "allwinner,sun50i-h616-tcon-top",
+		.data = &sun50i_h616_tcon_top_quirks,
+	},
+	{
+		.compatible = "allwinner,sun60i-a733-tcon-top",
+		.data = &sun60i_a733_tcon_top_quirks
 	},
 	{ /* sentinel */ }
 };

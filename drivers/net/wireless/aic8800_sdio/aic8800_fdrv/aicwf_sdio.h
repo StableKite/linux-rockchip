@@ -105,6 +105,8 @@ struct aic_sdio_dev {
 	struct sdio_func *func;
 	struct device *dev;
 	struct aicwf_bus *bus_if;
+	bool added_nonremovable;
+	bool transport_stopped;
 	struct rwnx_cmd_mgr cmd_mgr;
 
 	struct aicwf_rx_priv *rx_priv;
@@ -148,6 +150,7 @@ int aicwf_sdio_recv_pkt(struct aic_sdio_dev *sdiodev, struct sk_buff *skbbuf, u3
 #endif
 int aicwf_sdio_send_pkt(struct aic_sdio_dev *sdiodev, u8 *buf, uint count);
 void *aicwf_sdio_bus_init(struct aic_sdio_dev *sdiodev);
+void aicwf_sdio_quiesce(struct aic_sdio_dev *sdiodev);
 void aicwf_sdio_release(struct aic_sdio_dev *sdiodev);
 void aicwf_sdio_exit(void);
 void aicwf_sdio_register(void);

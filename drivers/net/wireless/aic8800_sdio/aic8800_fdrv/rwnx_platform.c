@@ -1,4 +1,4 @@
-/**
+/*
  ******************************************************************************
  *
  * @file rwnx_platform.c
@@ -732,7 +732,7 @@ static int parse_key_val(const char *str, const char *key, char *val)
 }
 
 
-int rwnx_atoi(char *value)
+static int rwnx_atoi(char *value)
 {
     int len = 0;
     int i = 0;
@@ -759,7 +759,7 @@ int rwnx_atoi(char *value)
 }
 
 
-void rwnx_plat_nvram_set_value(char *command, char *value)
+static void rwnx_plat_nvram_set_value(char *command, char *value)
 {
     //TODO send command
     AICWFDBG(LOGINFO, "%s:command=%s value=%s\n", __func__, command, value);
@@ -879,7 +879,7 @@ void rwnx_plat_nvram_set_value(char *command, char *value)
     }
 }
 
-void rwnx_plat_nvram_set_value_v3(char *command, char *value)
+static void rwnx_plat_nvram_set_value_v3(char *command, char *value)
 {
     //TODO send command
     AICWFDBG(LOGINFO, "%s:command=%s value=%s\n", __func__, command, value);
@@ -1253,12 +1253,12 @@ void rwnx_plat_userconfig_parsing3(char *buffer, int size)
     }
 }
 
-void rwnx_plat_userconfig_parsing(struct rwnx_hw *rwnx_hw, char *buffer, int size)
+static void rwnx_plat_userconfig_parsing(struct rwnx_hw *rwnx_hw, char *buffer, int size)
 {
 	char conf[100], keyname[64];
 	char *line;
         char *data;
-        int  i = 0, err, len = 0;
+        int i = 0, len = 0;
 	long val;
 
         if (size <= 0) {
@@ -1302,7 +1302,8 @@ void rwnx_plat_userconfig_parsing(struct rwnx_hw *rwnx_hw, char *buffer, int siz
 		for (i = 0; i < sizeof(parse_match_tab) / sizeof(parse_match_tab[0]); i++) {
 			sprintf(&keyname[0], "%s%s", parse_key_prefix[rwnx_hw->vendor_info], parse_match_tab[i].keyname);
 			if (parse_key_val(line, keyname, conf) == 0) {
-				err = kstrtol(conf, 0, &val);
+				if (kstrtol(conf, 0, &val))
+					break;
 				*(unsigned long *)((unsigned long)&nvram_info + parse_match_tab[i].offset) = val;
 				printk("%s, %s = %ld\n",  __func__, parse_match_tab[i].keyname, val);
 				break;
@@ -1361,7 +1362,7 @@ static int aic_load_firmware(u32 ** fw_buf, char *fw_path,const char *name, stru
     void *buffer=NULL;
     char *path=NULL;
     struct file *fp=NULL;
-    int size = 0, len=0;//, i=0;
+    int size = 0;
     ssize_t rdlen=0;
     //u32 *src=NULL, *dst = NULL;
 
@@ -1372,7 +1373,11 @@ static int aic_load_firmware(u32 ** fw_buf, char *fw_path,const char *name, stru
             return -1;
     }
 
-	len = sprintf(path, "%s/%s",fw_path, name);
+	if (snprintf(path, PATH_MAX, "%s/%s", fw_path, name) >= PATH_MAX) {
+		*fw_buf = NULL;
+		__putname(path);
+		return -ENAMETOOLONG;
+	}
 
     AICWFDBG(LOGINFO, "%s :firmware path = %s  \n", __func__ ,path);
 
@@ -1473,7 +1478,7 @@ static int aic_load_firmware(u32 ** fw_buf, char *fw_path,const char *name, stru
 
 #define FW_USERCONFIG_NAME       "aic_userconfig.txt"
 
-int rwnx_plat_userconfig_upload_android(struct rwnx_hw *rwnx_hw, char *fw_path, char *filename)
+static int rwnx_plat_userconfig_upload_android(struct rwnx_hw *rwnx_hw, char *fw_path, char *filename)
 {
     int size;
     u32 *dst=NULL;
@@ -1505,7 +1510,7 @@ int rwnx_plat_userconfig_upload_android(struct rwnx_hw *rwnx_hw, char *fw_path, 
 
 }
 
-/**
+/*
  * rwnx_plat_fmac_load() - Load FW code
  *
  * @rwnx_hw: Main driver data
@@ -1554,7 +1559,7 @@ static int rwnx_platform_reset(struct rwnx_plat *rwnx_plat)
 }
 
 /**
- * rwmx_platform_save_config() - Save hardware config before reload
+ * rwnx_term_save_config() - Save hardware config before reload
  *
  * @rwnx_plat: Pointer to platform data
  *
@@ -1588,7 +1593,7 @@ static void *rwnx_term_save_config(struct rwnx_plat *rwnx_plat)
 
 #if 0
 /**
- * rwmx_platform_restore_config() - Restore hardware config after reload
+ * rwnx_term_restore_config() - Restore hardware config after reload
  *
  * @rwnx_plat: Pointer to platform data
  * @reg_value: Pointer of value to restore
@@ -1877,6 +1882,7 @@ void get_userconfig_txpwr_lvl_v3_in_fdrv(txpwr_lvl_conf_v3_t *txpwr_lvl_v3)
 
 /**
  * rwnx_plat_userconfig_load  ---Load aic_userconfig.txt
+ * @rwnx_hw: Driver state used to load the firmware configuration
  *@filename name of config
 */
 static int rwnx_plat_userconfig_load(struct rwnx_hw *rwnx_hw) {

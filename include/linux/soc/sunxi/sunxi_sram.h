@@ -15,5 +15,6 @@
 
 int sunxi_sram_claim(struct device *dev);
 void sunxi_sram_release(struct device *dev);
+int sunxi_sram_a733_ve_check(void);
 
 #endif /* _SUNXI_SRAM_H_ */

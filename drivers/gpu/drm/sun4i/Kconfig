@@ -15,6 +15,17 @@ config DRM_SUN4I
 
 if DRM_SUN4I
 
+config DRM_SUN50I_H616_TVE
+	tristate "Allwinner H616/H618 composite TV encoder"
+	depends on ARCH_SUNXI && NVMEM
+	default DRM_SUN4I
+	help
+	  Enable the composite PAL and NTSC encoder found in Allwinner H616
+	  and related SoCs. The encoder takes the TV timing controller
+	  output and drives an analog composite connector through DAC0.
+
+	  If built as a module, it is called sun50i_h616_tve.
+
 config DRM_SUN4I_HDMI
 	tristate "Allwinner A10/A10s/A20/A31 HDMI Controller Support"
 	depends on ARM || COMPILE_TEST

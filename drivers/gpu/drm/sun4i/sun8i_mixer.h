@@ -20,6 +20,27 @@
 #define SUN8I_MIXER_GLOBAL_DBUFF		0x8
 #define SUN8I_MIXER_GLOBAL_SIZE			0xc
 
+#define SUN50I_MIXER_GLOBAL_SIZE		0x8
+#define SUN50I_MIXER_GLOBAL_CLK		0xc
+
+#define DE33_CH_STRIDE			0x20000
+#define DE33_CSC_CTRL			0x800
+#define DE33_SCALER_CTRL		0x4000
+
+#define DE33_FMT_CTL			0x5000
+#define DE33_FMT_SIZE			0x5004
+#define DE33_FMT_SWAP			0x5008
+#define DE33_FMT_BITDEPTH		0x500c
+#define DE33_FMT_TYPE			0x5010
+#define DE33_FMT_COEFF			0x5014
+#define DE33_FMT_LIMIT_Y		0x5020
+#define DE33_FMT_LIMIT_CB		0x5024
+#define DE33_FMT_LIMIT_CR		0x5028
+#define DE33_FMT_LIMIT_FULL		GENMASK(25, 16)
+#define DE33_BLEND_FMT_SPACE		GENMASK(9, 8)
+#define DE33_BLEND_FMT_YUV		BIT(8)
+#define DE33_BLEND_BT601_BLACK		0xff108080
+
 #define SUN8I_MIXER_GLOBAL_CTL_RT_EN		BIT(0)
 
 #define SUN8I_MIXER_GLOBAL_DBUFF_ENABLE		BIT(0)
@@ -162,6 +183,8 @@ enum {
  * @mod_rate: module clock rate that needs to be set in order to have
  *	a functional block.
  * @is_de3: true, if this is next gen display engine 3.0, false otherwise.
+ * @is_de33: use separate layer, top and blender register windows.
+ * @channel_map: DE33 physical channels in logical blender route order.
  * @scaline_yuv: size of a scanline for VI scaler for YUV formats.
  */
 struct sun8i_mixer_cfg {
@@ -171,6 +194,8 @@ struct sun8i_mixer_cfg {
 	int		ccsc;
 	unsigned long	mod_rate;
 	unsigned int	is_de3 : 1;
+	unsigned int	is_de33 : 1;
+	u8		channel_map[4];
 	unsigned int	scanline_yuv;
 };
 
@@ -183,6 +208,8 @@ struct sun8i_mixer {
 
 	struct clk			*bus_clk;
 	struct clk			*mod_clk;
+	struct regmap			*top_regs;
+	struct regmap			*disp_regs;
 };
 
 static inline struct sun8i_mixer *
@@ -197,9 +224,17 @@ sun8i_blender_base(struct sun8i_mixer *mixer)
 	return mixer->cfg->is_de3 ? DE3_BLD_BASE : DE2_BLD_BASE;
 }
 
+static inline struct regmap *
+sun8i_blender_regmap(struct sun8i_mixer *mixer)
+{
+	return mixer->cfg->is_de33 ? mixer->disp_regs : mixer->engine.regs;
+}
+
 static inline u32
 sun8i_channel_base(struct sun8i_mixer *mixer, int channel)
 {
+	if (mixer->cfg->is_de33)
+		return mixer->cfg->channel_map[channel] * DE33_CH_STRIDE + DE2_CH_SIZE;
 	if (mixer->cfg->is_de3)
 		return DE3_CH_BASE + channel * DE3_CH_SIZE;
 	else

@@ -35,6 +35,7 @@
 #include <linux/suspend.h>
 
 struct device;
+struct device_node;
 struct notifier_block;
 struct regmap;
 struct regulator_dev;
@@ -207,6 +208,10 @@ struct regulator *__must_check regulator_get_optional(struct device *dev,
 						      const char *id);
 struct regulator *__must_check devm_regulator_get_optional(struct device *dev,
 							   const char *id);
+struct regulator *__must_check devm_of_regulator_get(struct device *dev,
+						     struct device_node *consumer,
+						     const char *id);
+
 int devm_regulator_get_enable(struct device *dev, const char *id);
 int devm_regulator_get_enable_optional(struct device *dev, const char *id);
 void regulator_put(struct regulator *regulator);
@@ -357,6 +362,12 @@ regulator_get_exclusive(struct device *dev, const char *id)
 
 static inline struct regulator *__must_check
 devm_regulator_get_exclusive(struct device *dev, const char *id)
+{
+	return ERR_PTR(-ENODEV);
+}
+
+static inline struct regulator *__must_check
+devm_of_regulator_get(struct device *dev, struct device_node *consumer, const char *id)
 {
 	return ERR_PTR(-ENODEV);
 }

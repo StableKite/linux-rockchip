@@ -4,7 +4,7 @@
 $id: "http://devicetree.org/schemas/phy/phy-cadence-torrent.yaml#"
 $schema: "http://devicetree.org/meta-schemas/core.yaml#"
 
-title: Cadence Torrent SD0801 PHY binding
+title: Cadence Torrent SD0801 PHY
 
 description:
   This binding describes the Cadence SD0801 PHY (also known as Torrent PHY)
@@ -19,6 +19,7 @@ maintainers:
 properties:
   compatible:
     enum:
+      - allwinner,sun60i-a733-torrent-phy
       - cdns,torrent-phy
       - ti,j721e-serdes-10g
 
@@ -73,6 +74,9 @@ properties:
     items:
       - const: torrent_reset
       - const: torrent_apb
+
+  power-domains:
+    maxItems: 1
 
 patternProperties:
   '^phy@[0-3]$':
@@ -145,6 +149,17 @@ required:
   - reg-names
   - resets
   - reset-names
+
+if:
+  properties:
+    compatible:
+      const: allwinner,sun60i-a733-torrent-phy
+then:
+  required:
+    - power-domains
+else:
+  properties:
+    power-domains: false
 
 additionalProperties: false
 

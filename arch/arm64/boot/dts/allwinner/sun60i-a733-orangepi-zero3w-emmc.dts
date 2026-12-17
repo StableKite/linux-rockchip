@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
+/dts-v1/;
+/plugin/;
+
+&{/aliases} {
+	mmc2 = "/soc@0/mmc@4022000";
+};
+
+&pio {
+	vcc-pc-supply = <&reg_dcdc8>;
+};
+
+&mmc2 {
+	bus-width = <8>;
+	cap-mmc-highspeed;
+	cap-mmc-hw-reset;
+	max-frequency = <52000000>;
+	mmc-ddr-1_8v;
+	non-removable;
+	no-sd;
+	no-sdio;
+	vmmc-supply = <&reg_dcdc1>;
+	vqmmc-supply = <&reg_dcdc8>;
+	status = "okay";
+};

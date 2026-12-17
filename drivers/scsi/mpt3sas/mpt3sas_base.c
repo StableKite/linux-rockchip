@@ -5516,6 +5516,7 @@ mpt3sas_atto_validate_nvram(struct MPT3SAS_ADAPTER *ioc,
 
 /**
  * mpt3sas_atto_get_sas_addr - get the ATTO SAS address from mfg page 1
+ * @sas_addr: Output buffer for the SAS address
  *
  * @ioc : per adapter object
  * @*sas_addr : return sas address

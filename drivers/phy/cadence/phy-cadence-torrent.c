@@ -26,13 +26,14 @@
 
 #define REF_CLK_19_2MHZ		19200000
 #define REF_CLK_25MHZ		25000000
+#define REF_CLK_26MHZ		26000000
 #define REF_CLK_100MHZ		100000000
 
 #define MAX_NUM_LANES		4
 #define DEFAULT_MAX_BIT_RATE	8100 /* in Mbps */
 
 #define NUM_SSC_MODE		3
-#define NUM_REF_CLK		3
+#define NUM_REF_CLK		4
 #define NUM_PHY_TYPE		6
 
 #define POLL_TIMEOUT_US		5000
@@ -94,8 +95,10 @@
 #define CMN_CDIAG_XCVRC_PWRI_OVRD	0x0047U
 #define CMN_CDIAG_REFCLK_OVRD		0x004CU
 #define CMN_CDIAG_REFCLK_DRV0_CTRL	0x0050U
+#define CMN_DIAG_0054		0x0054U
 #define CMN_BGCAL_INIT_TMR		0x0064U
 #define CMN_BGCAL_ITER_TMR		0x0065U
+#define CMN_DIAG_006C		0x006CU
 #define CMN_IBCAL_INIT_TMR		0x0074U
 #define CMN_PLL0_VCOCAL_TCTRL		0x0082U
 #define CMN_PLL0_VCOCAL_INIT_TMR	0x0084U
@@ -116,6 +119,7 @@
 #define CMN_PLL0_LOCK_PLLCNT_START	0x009EU
 #define CMN_PLL0_LOCK_PLLCNT_THR        0x009FU
 #define CMN_PLL0_INTDIV_M1		0x00A0U
+#define CMN_PLL0_FRACDIVL_M1		0x00A1U
 #define CMN_PLL0_FRACDIVH_M1		0x00A2U
 #define CMN_PLL0_HIGH_THR_M1		0x00A3U
 #define CMN_PLL0_DSM_DIAG_M1		0x00A4U
@@ -177,6 +181,8 @@
 #define TX_TXCC_CPOST_MULT_01		0x004DU
 #define TX_TXCC_MGNFS_MULT_000		0x0050U
 #define TX_TXCC_MGNFS_MULT_100		0x0054U
+#define DRV_DIAG_00C0		0x00C0U
+#define DRV_DIAG_00C2		0x00C2U
 #define DRV_DIAG_TX_DRV			0x00C6U
 #define XCVR_DIAG_PLLDRC_CTRL		0x00E5U
 #define XCVR_DIAG_HSCLK_SEL		0x00E6U
@@ -217,6 +223,10 @@
 #define RX_DIAG_NQST_CTRL		0x01E5U
 #define RX_DIAG_SIGDET_TUNE		0x01E8U
 #define RX_DIAG_PI_RATE			0x01F4U
+#define RX_SDCAL0_INIT_TMR		0x0044U
+#define RX_SDCAL0_ITER_TMR		0x0045U
+#define RX_SDCAL1_INIT_TMR		0x004CU
+#define RX_SDCAL1_ITER_TMR		0x004DU
 #define RX_DIAG_PI_CAP			0x01F5U
 #define RX_DIAG_ACYA			0x01FFU
 
@@ -301,7 +311,8 @@ enum cdns_torrent_phy_type {
 enum cdns_torrent_ref_clk {
 	CLK_19_2_MHZ,
 	CLK_25_MHZ,
-	CLK_100_MHZ
+	CLK_100_MHZ,
+	CLK_26_MHZ,
 };
 
 enum cdns_torrent_ssc_mode {
@@ -395,7 +406,16 @@ struct cdns_torrent_vals {
 	u32 num_regs;
 };
 
+struct cdns_reg_update {
+	u32 off;
+	u32 mask;
+	u32 val;
+};
+
 struct cdns_torrent_data {
+	bool a733;
+	const struct cdns_reg_update *cmn_updates;
+	u32 num_cmn_updates;
 	u8 block_offset_shift;
 	u8 reg_offset_shift;
 	struct cdns_torrent_vals *link_cmn_vals[NUM_PHY_TYPE][NUM_PHY_TYPE]
@@ -1511,12 +1531,14 @@ static int cdns_torrent_phy_on(struct phy *phy)
 
 	if (cdns_phy->nsubnodes == 1) {
 		/* Take the PHY lane group out of reset */
-		reset_control_deassert(inst->lnk_rst);
+		ret = reset_control_deassert(inst->lnk_rst);
+		if (ret)
+			return ret;
 
 		/* Take the PHY out of reset */
 		ret = reset_control_deassert(cdns_phy->phy_rst);
 		if (ret)
-			return ret;
+			goto assert_lane_reset;
 	}
 
 	/*
@@ -1527,21 +1549,30 @@ static int cdns_torrent_phy_on(struct phy *phy)
 					     read_val, read_val, 1000,
 					     PLL_LOCK_TIMEOUT);
 	if (ret) {
-		dev_err(cdns_phy->dev, "Timeout waiting for CMN ready\n");
-		return ret;
+		dev_err(cdns_phy->dev, "Failed waiting for CMN ready: %d\n", ret);
+		goto assert_phy_reset;
 	}
 
 	if (inst->phy_type == TYPE_PCIE || inst->phy_type == TYPE_USB) {
 		ret = regmap_field_read_poll_timeout(cdns_phy->phy_pcs_iso_link_ctrl_1[inst->mlane],
 						     read_val, !read_val, 1000,
 						     PLL_LOCK_TIMEOUT);
-		if (ret == -ETIMEDOUT) {
-			dev_err(cdns_phy->dev, "Timeout waiting for PHY status ready\n");
-			return ret;
+		if (ret) {
+			dev_err(cdns_phy->dev, "Failed waiting for PHY status ready: %d\n", ret);
+			goto assert_phy_reset;
 		}
 	}
 
 	return 0;
+
+assert_phy_reset:
+	if (cdns_phy->nsubnodes != 1)
+		return ret;
+
+	reset_control_assert(cdns_phy->phy_rst);
+assert_lane_reset:
+	reset_control_assert(inst->lnk_rst);
+	return ret;
 }
 
 static int cdns_torrent_phy_off(struct phy *phy)
@@ -2156,7 +2187,7 @@ static int cdns_torrent_phy_init(struct phy *phy)
 	struct cdns_reg_pairs *reg_pairs;
 	struct regmap *regmap;
 	u32 num_regs;
-	int i, j;
+	int i, j, ret;
 
 	if (cdns_phy->nsubnodes > 1)
 		return 0;
@@ -2244,6 +2275,15 @@ static int cdns_torrent_phy_init(struct phy *phy)
 				regmap_write(regmap, reg_pairs[j].off,
 					     reg_pairs[j].val);
 		}
+	}
+
+	for (i = 0; i < init_data->num_cmn_updates; i++) {
+		const struct cdns_reg_update *update = &init_data->cmn_updates[i];
+
+		ret = regmap_update_bits(cdns_phy->regmap_common_cdb, update->off,
+					 update->mask, update->val);
+		if (ret)
+			return ret;
 	}
 
 	if (phy_type == TYPE_DP)
@@ -2506,6 +2546,17 @@ static int cdns_torrent_clk(struct cdns_torrent_phy *cdns_phy)
 		return -EINVAL;
 	}
 
+	if (cdns_phy->init_data->a733) {
+		if (ref_clk_rate == REF_CLK_26MHZ) {
+			cdns_phy->ref_clk_rate = CLK_26_MHZ;
+			return 0;
+		}
+
+		dev_err(dev, "A733 Torrent PHY requires a 26 MHz reference clock\n");
+		clk_disable_unprepare(cdns_phy->clk);
+		return -EINVAL;
+	}
+
 	switch (ref_clk_rate) {
 	case REF_CLK_19_2MHZ:
 		cdns_phy->ref_clk_rate = CLK_19_2_MHZ;
@@ -2560,6 +2611,8 @@ static int cdns_torrent_phy_probe(struct platform_device *pdev)
 		dev_err(dev, "No available link subnodes found\n");
 		return -EINVAL;
 	}
+	if (data->a733 && subnodes != 1)
+		return dev_err_probe(dev, -EINVAL, "A733 PHY requires one link\n");
 
 	ret = cdns_torrent_regmap_init(cdns_phy);
 	if (ret)
@@ -2573,16 +2626,29 @@ static int cdns_torrent_phy_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
-	regmap_field_read(cdns_phy->phy_pma_cmn_ctrl_1, &already_configured);
+	/* The A733 CDB needs the validated input clock even when firmware
+	 * has already configured the single PCIe link.
+	 */
+	if (data->a733) {
+		ret = cdns_torrent_clk(cdns_phy);
+		if (ret)
+			goto clk_cleanup;
+	}
+
+	ret = regmap_field_read(cdns_phy->phy_pma_cmn_ctrl_1, &already_configured);
+	if (ret)
+		goto disable_refclk;
 
 	if (!already_configured) {
 		ret = cdns_torrent_reset(cdns_phy);
 		if (ret)
-			goto clk_cleanup;
+			goto disable_refclk;
 
-		ret = cdns_torrent_clk(cdns_phy);
-		if (ret)
-			goto clk_cleanup;
+		if (!data->a733) {
+			ret = cdns_torrent_clk(cdns_phy);
+			if (ret)
+				goto clk_cleanup;
+		}
 
 		/* Enable APB */
 		reset_control_deassert(cdns_phy->apb_rst);
@@ -2592,8 +2658,13 @@ static int cdns_torrent_phy_probe(struct platform_device *pdev)
 		struct phy *gphy;
 
 		/* PHY subnode name must be 'phy'. */
-		if (!(of_node_name_eq(child, "phy")))
+		if (!of_node_name_eq(child, "phy")) {
+			if (data->a733) {
+				ret = -EINVAL;
+				goto put_lnk_rst;
+			}
 			continue;
+		}
 
 		cdns_phy->phys[node].lnk_rst =
 				of_reset_control_array_get_exclusive(child);
@@ -2655,6 +2726,14 @@ static int cdns_torrent_phy_probe(struct platform_device *pdev)
 		cdns_phy->phys[node].ssc_mode = NO_SSC;
 		of_property_read_u32(child, "cdns,ssc-mode",
 				     &cdns_phy->phys[node].ssc_mode);
+
+		if (data->a733 &&
+		    (phy_type != PHY_TYPE_PCIE || cdns_phy->phys[node].mlane ||
+		     cdns_phy->phys[node].num_lanes != 1 ||
+		     cdns_phy->phys[node].ssc_mode != INTERNAL_SSC)) {
+			ret = dev_err_probe(dev, -EINVAL, "unsupported A733 lane configuration\n");
+			goto put_child;
+		}
 
 		if (!already_configured)
 			gphy = devm_phy_create(dev, child, &cdns_torrent_phy_ops);
@@ -2774,6 +2853,7 @@ put_lnk_rst:
 		reset_control_put(cdns_phy->phys[i].lnk_rst);
 	of_node_put(child);
 	reset_control_assert(cdns_phy->apb_rst);
+disable_refclk:
 	clk_disable_unprepare(cdns_phy->clk);
 clk_cleanup:
 	cdns_torrent_clk_cleanup(cdns_phy);
@@ -4696,7 +4776,150 @@ static const struct cdns_torrent_data ti_j721e_map_torrent = {
 	},
 };
 
+/* Allwinner A733: PCIe, 26 MHz refclk, internal SSC */
+static struct cdns_reg_pairs a733_pcie_26_int_ssc_cmn_regs[] = {
+	{0x001A, CMN_SSM_BIAS_TMR},
+	{0x0034, CMN_PLLSM0_PLLPRE_TMR},
+	{0x00DA, CMN_PLLSM0_PLLLOCK_TMR},
+	{0x0034, CMN_PLLSM1_PLLPRE_TMR},
+	{0x00DA, CMN_PLLSM1_PLLLOCK_TMR},
+	{0x0082, CMN_BGCAL_INIT_TMR},
+	{0x0082, CMN_BGCAL_ITER_TMR},
+	{0x001A, CMN_IBCAL_INIT_TMR},
+	{0x0020, CMN_TXPUCAL_INIT_TMR},
+	{0x0007, CMN_TXPUCAL_ITER_TMR},
+	{0x0020, CMN_TXPDCAL_INIT_TMR},
+	{0x0007, CMN_TXPDCAL_ITER_TMR},
+	{0x030C, CMN_RXCAL_INIT_TMR},
+	{0x0007, CMN_RXCAL_ITER_TMR},
+	{0x0007, CMN_SD_CAL_INIT_TMR},
+	{0x0003, CMN_SD_CAL_ITER_TMR},
+	{0x000F, CMN_SD_CAL_REFTIM_START},
+	{0x0132, CMN_SD_CAL_PLLCNT_START},
+	{0x0004, CMN_PLL0_DSM_DIAG_M0},
+	{0x0004, CMN_PLL0_DSM_DIAG_M1},
+	{0x0004, CMN_PLL1_DSM_DIAG_M0},
+	{0x0509, CMN_PDIAG_PLL0_CP_PADJ_M0},
+	{0x0509, CMN_PDIAG_PLL0_CP_PADJ_M1},
+	{0x0509, CMN_PDIAG_PLL1_CP_PADJ_M0},
+	{0x0F00, CMN_PDIAG_PLL0_CP_IADJ_M0},
+	{0x0F00, CMN_PDIAG_PLL0_CP_IADJ_M1},
+	{0x0F00, CMN_PDIAG_PLL1_CP_IADJ_M0},
+	{0x0F08, CMN_PDIAG_PLL0_FILT_PADJ_M0},
+	{0x0F08, CMN_PDIAG_PLL0_FILT_PADJ_M1},
+	{0x0F08, CMN_PDIAG_PLL1_FILT_PADJ_M0},
+	{0x0180, CMN_PLL0_INTDIV_M0},
+	{0x0133, CMN_PLL0_INTDIV_M1},
+	{0x0133, CMN_PLL1_INTDIV_M0},
+	{0x9D8A, CMN_PLL0_FRACDIVL_M0},
+	{0xB13B, CMN_PLL0_FRACDIVL_M1},
+	{0xB13B, CMN_PLL1_FRACDIVL_M0},
+	{0x0002, CMN_PLL0_FRACDIVH_M0},
+	{0x0002, CMN_PLL0_FRACDIVH_M1},
+	{0x0002, CMN_PLL1_FRACDIVH_M0},
+	{0x0102, CMN_PLL0_HIGH_THR_M0},
+	{0x00CE, CMN_PLL0_HIGH_THR_M1},
+	{0x00CE, CMN_PLL1_HIGH_THR_M0},
+	{0x0022, CMN_PDIAG_PLL0_CTRL_M0},
+	{0x0022, CMN_PDIAG_PLL0_CTRL_M1},
+	{0x0022, CMN_PDIAG_PLL1_CTRL_M0},
+	{0x0001, CMN_PLL0_SS_CTRL1_M0},
+	{0x0001, CMN_PLL0_SS_CTRL1_M1},
+	{0x0001, CMN_PLL1_SS_CTRL1_M0},
+	{0x045F, CMN_PLL0_SS_CTRL2_M0},
+	{0x02F0, CMN_PLL0_SS_CTRL2_M1},
+	{0x0399, CMN_PLL1_SS_CTRL2_M0},
+	{0x006B, CMN_PLL0_SS_CTRL3_M0},
+	{0x0068, CMN_PLL0_SS_CTRL3_M1},
+	{0x0068, CMN_PLL1_SS_CTRL3_M0},
+	{0x0004, CMN_PLL0_SS_CTRL4_M0},
+	{0x0004, CMN_PLL0_SS_CTRL4_M1},
+	{0x0004, CMN_PLL1_SS_CTRL4_M0},
+	{0x0003, CMN_PLL0_VCOCAL_TCTRL},
+	{0x0003, CMN_PLL1_VCOCAL_TCTRL},
+	{0x0104, CMN_PLL0_VCOCAL_INIT_TMR},
+	{0x0104, CMN_PLL1_VCOCAL_INIT_TMR},
+	{0x0005, CMN_PLL0_VCOCAL_ITER_TMR},
+	{0x0005, CMN_PLL1_VCOCAL_ITER_TMR},
+	{0x0337, CMN_PLL0_VCOCAL_REFTIM_START},
+	{0x0337, CMN_PLL1_VCOCAL_REFTIM_START},
+	{0x3DBE, CMN_PLL0_VCOCAL_PLLCNT_START},
+	{0x3DBE, CMN_PLL1_VCOCAL_PLLCNT_START},
+	{0x0014, CMN_PLL0_LOCK_REFCNT_START},
+	{0x0014, CMN_PLL1_LOCK_REFCNT_START},
+	{0x0192, CMN_PLL0_LOCK_PLLCNT_START},
+	{0x0192, CMN_PLL1_LOCK_PLLCNT_START},
+	{0x0006, CMN_PLL0_LOCK_PLLCNT_THR},
+	{0x0006, CMN_PLL1_LOCK_PLLCNT_THR}
+};
+
+static struct cdns_reg_pairs a733_pcie_26_int_ssc_tx_ln_regs[] = {
+	{0x0208, DRV_DIAG_00C0},
+	{0x009C, DRV_DIAG_00C2},
+	{0x0A28, TX_RCVDET_ST_TMR}
+};
+
+static struct cdns_reg_pairs a733_pcie_26_int_ssc_rx_ln_regs[] = {
+	{0x001A, RX_SDCAL0_INIT_TMR},
+	{0x0082, RX_SDCAL0_ITER_TMR},
+	{0x001A, RX_SDCAL1_INIT_TMR},
+	{0x0082, RX_SDCAL1_ITER_TMR},
+	{0x0019, RX_REE_TAP1_CLIP},
+	{0x0019, RX_REE_TAP2TON_CLIP},
+	{0x0000, RX_DIAG_DFE_CTRL},
+	{0x0001, RX_DIAG_ACYA}
+};
+
+static struct cdns_torrent_vals a733_pcie_26_int_ssc_cmn_vals = {
+	.reg_pairs = a733_pcie_26_int_ssc_cmn_regs,
+	.num_regs = ARRAY_SIZE(a733_pcie_26_int_ssc_cmn_regs),
+};
+
+static struct cdns_torrent_vals a733_pcie_26_int_ssc_tx_ln_vals = {
+	.reg_pairs = a733_pcie_26_int_ssc_tx_ln_regs,
+	.num_regs = ARRAY_SIZE(a733_pcie_26_int_ssc_tx_ln_regs),
+};
+
+static struct cdns_torrent_vals a733_pcie_26_int_ssc_rx_ln_vals = {
+	.reg_pairs = a733_pcie_26_int_ssc_rx_ln_regs,
+	.num_regs = ARRAY_SIZE(a733_pcie_26_int_ssc_rx_ln_regs),
+};
+
+/*
+ * The reference clock selects of the PLLs and the digital logic are forced
+ * to the internal reference, and bit 9 is set in the reference clock driver
+ * control, as the vendor kernel does.
+ */
+static const struct cdns_reg_update a733_cmn_updates[] = {
+	{CMN_CDIAG_REFCLK_OVRD, GENMASK(1, 0), 0x2},
+	{CMN_DIAG_0054, GENMASK(1, 0), 0x2},
+	{CMN_DIAG_006C, GENMASK(1, 0), 0x2},
+	{CMN_CDIAG_REFCLK_DRV0_CTRL, BIT(9), BIT(9)},
+};
+
+
+static const struct cdns_torrent_data allwinner_a733_map_torrent = {
+	.a733 = true,
+	.block_offset_shift = 1,
+	.reg_offset_shift = 1,
+	.cmn_vals = {
+		[CLK_26_MHZ][TYPE_PCIE][TYPE_NONE][INTERNAL_SSC] = &a733_pcie_26_int_ssc_cmn_vals,
+	},
+	.tx_ln_vals = {
+		[CLK_26_MHZ][TYPE_PCIE][TYPE_NONE][INTERNAL_SSC] = &a733_pcie_26_int_ssc_tx_ln_vals,
+	},
+	.rx_ln_vals = {
+		[CLK_26_MHZ][TYPE_PCIE][TYPE_NONE][INTERNAL_SSC] = &a733_pcie_26_int_ssc_rx_ln_vals,
+	},
+	.cmn_updates = a733_cmn_updates,
+	.num_cmn_updates = ARRAY_SIZE(a733_cmn_updates),
+};
+
 static const struct of_device_id cdns_torrent_phy_of_match[] = {
+	{
+		.compatible = "allwinner,sun60i-a733-torrent-phy",
+		.data = &allwinner_a733_map_torrent,
+	},
 	{
 		.compatible = "cdns,torrent-phy",
 		.data = &cdns_map_torrent,

@@ -16,6 +16,7 @@
 #include <linux/ioport.h>
 #include <linux/log2.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/pm.h>
@@ -114,8 +115,7 @@ struct sun50i_iommu {
 struct sun50i_iommu_domain {
 	struct iommu_domain domain;
 
-	/* Number of devices attached to the domain */
-	refcount_t refcnt;
+	unsigned int attached_devices;
 
 	/* L1 Page Table */
 	u32 *dt;
@@ -124,14 +124,17 @@ struct sun50i_iommu_domain {
 	struct sun50i_iommu *iommu;
 };
 
+struct sun50i_iommu_master {
+	struct sun50i_iommu *iommu;
+	bool attached;
+};
+
+/* Protect master lifetime and ownership of the single hardware table. */
+static DEFINE_MUTEX(sun50i_iommu_attach_lock);
+
 static struct sun50i_iommu_domain *to_sun50i_domain(struct iommu_domain *domain)
 {
 	return container_of(domain, struct sun50i_iommu_domain, domain);
-}
-
-static struct sun50i_iommu *sun50i_iommu_from_dev(struct device *dev)
-{
-	return dev_iommu_priv_get(dev);
 }
 
 static u32 iommu_read(struct sun50i_iommu *iommu, u32 offset)
@@ -420,16 +423,12 @@ static void sun50i_iommu_iotlb_sync(struct iommu_domain *domain,
 	sun50i_iommu_flush_iotlb_all(domain);
 }
 
-static int sun50i_iommu_enable(struct sun50i_iommu *iommu)
+static int sun50i_iommu_enable(struct sun50i_iommu *iommu,
+			     struct sun50i_iommu_domain *sun50i_domain,
+			     dma_addr_t dt_dma)
 {
-	struct sun50i_iommu_domain *sun50i_domain;
 	unsigned long flags;
 	int ret;
-
-	if (!iommu->domain)
-		return 0;
-
-	sun50i_domain = to_sun50i_domain(iommu->domain);
 
 	ret = reset_control_deassert(iommu->reset);
 	if (ret)
@@ -441,7 +440,7 @@ static int sun50i_iommu_enable(struct sun50i_iommu *iommu)
 
 	spin_lock_irqsave(&iommu->iommu_lock, flags);
 
-	iommu_write(iommu, IOMMU_TTB_REG, sun50i_domain->dt_dma);
+	iommu_write(iommu, IOMMU_TTB_REG, dt_dma);
 	iommu_write(iommu, IOMMU_TLB_PREFETCH_REG,
 		    IOMMU_TLB_PREFETCH_MASTER_ENABLE(0) |
 		    IOMMU_TLB_PREFETCH_MASTER_ENABLE(1) |
@@ -450,7 +449,7 @@ static int sun50i_iommu_enable(struct sun50i_iommu *iommu)
 		    IOMMU_TLB_PREFETCH_MASTER_ENABLE(4) |
 		    IOMMU_TLB_PREFETCH_MASTER_ENABLE(5));
 	iommu_write(iommu, IOMMU_BYPASS_REG, 0);
-	iommu_write(iommu, IOMMU_INT_ENABLE_REG, IOMMU_INT_MASK);
+	iommu_write(iommu, IOMMU_INT_ENABLE_REG, 0);
 	iommu_write(iommu, IOMMU_DM_AUT_CTRL_REG(SUN50I_IOMMU_ACI_NONE),
 		    IOMMU_DM_AUT_CTRL_RD_UNAVAIL(SUN50I_IOMMU_ACI_NONE, 0) |
 		    IOMMU_DM_AUT_CTRL_WR_UNAVAIL(SUN50I_IOMMU_ACI_NONE, 0) |
@@ -465,15 +464,14 @@ static int sun50i_iommu_enable(struct sun50i_iommu *iommu)
 		    IOMMU_DM_AUT_CTRL_RD_UNAVAIL(SUN50I_IOMMU_ACI_NONE, 5) |
 		    IOMMU_DM_AUT_CTRL_WR_UNAVAIL(SUN50I_IOMMU_ACI_NONE, 5));
 
+	/* Adjacent authority indices share the same 32-bit register. */
 	iommu_write(iommu, IOMMU_DM_AUT_CTRL_REG(SUN50I_IOMMU_ACI_RD),
 		    IOMMU_DM_AUT_CTRL_WR_UNAVAIL(SUN50I_IOMMU_ACI_RD, 0) |
 		    IOMMU_DM_AUT_CTRL_WR_UNAVAIL(SUN50I_IOMMU_ACI_RD, 1) |
 		    IOMMU_DM_AUT_CTRL_WR_UNAVAIL(SUN50I_IOMMU_ACI_RD, 2) |
 		    IOMMU_DM_AUT_CTRL_WR_UNAVAIL(SUN50I_IOMMU_ACI_RD, 3) |
 		    IOMMU_DM_AUT_CTRL_WR_UNAVAIL(SUN50I_IOMMU_ACI_RD, 4) |
-		    IOMMU_DM_AUT_CTRL_WR_UNAVAIL(SUN50I_IOMMU_ACI_RD, 5));
-
-	iommu_write(iommu, IOMMU_DM_AUT_CTRL_REG(SUN50I_IOMMU_ACI_WR),
+		    IOMMU_DM_AUT_CTRL_WR_UNAVAIL(SUN50I_IOMMU_ACI_RD, 5) |
 		    IOMMU_DM_AUT_CTRL_RD_UNAVAIL(SUN50I_IOMMU_ACI_WR, 0) |
 		    IOMMU_DM_AUT_CTRL_RD_UNAVAIL(SUN50I_IOMMU_ACI_WR, 1) |
 		    IOMMU_DM_AUT_CTRL_RD_UNAVAIL(SUN50I_IOMMU_ACI_WR, 2) |
@@ -483,12 +481,19 @@ static int sun50i_iommu_enable(struct sun50i_iommu *iommu)
 
 	ret = sun50i_iommu_flush_all_tlb(iommu);
 	if (ret) {
+		iommu_write(iommu, IOMMU_ENABLE_REG, 0);
+		iommu_write(iommu, IOMMU_TTB_REG, 0);
+		iommu_read(iommu, IOMMU_ENABLE_REG);
 		spin_unlock_irqrestore(&iommu->iommu_lock, flags);
 		goto err_clk_disable;
 	}
 
+	sun50i_domain->dt_dma = dt_dma;
+	sun50i_domain->iommu = iommu;
+	iommu->domain = &sun50i_domain->domain;
 	iommu_write(iommu, IOMMU_AUTO_GATING_REG, IOMMU_AUTO_GATING_ENABLE);
 	iommu_write(iommu, IOMMU_ENABLE_REG, IOMMU_ENABLE_ENABLE);
+	iommu_write(iommu, IOMMU_INT_ENABLE_REG, IOMMU_INT_MASK);
 
 	spin_unlock_irqrestore(&iommu->iommu_lock, flags);
 
@@ -509,8 +514,11 @@ static void sun50i_iommu_disable(struct sun50i_iommu *iommu)
 
 	spin_lock_irqsave(&iommu->iommu_lock, flags);
 
+	iommu_write(iommu, IOMMU_INT_ENABLE_REG, 0);
 	iommu_write(iommu, IOMMU_ENABLE_REG, 0);
 	iommu_write(iommu, IOMMU_TTB_REG, 0);
+	iommu_read(iommu, IOMMU_ENABLE_REG);
+	iommu->domain = NULL;
 
 	spin_unlock_irqrestore(&iommu->iommu_lock, flags);
 
@@ -598,6 +606,12 @@ static int sun50i_iommu_map(struct iommu_domain *domain, unsigned long iova,
 	u32 *page_table, *pte_addr;
 	int ret = 0;
 
+	/* Both the IOVA and output address are 32-bit. */
+	if (upper_32_bits(paddr) || upper_32_bits(iova)) {
+		dev_warn_once(iommu->dev, "attempt to map address beyond 4GB\n");
+		return -EINVAL;
+	}
+
 	page_table = sun50i_dte_get_page_table(sun50i_domain, iova, gfp);
 	if (IS_ERR(page_table)) {
 		ret = PTR_ERR(page_table);
@@ -680,12 +694,10 @@ static struct iommu_domain *sun50i_iommu_domain_alloc(unsigned type)
 	if (!sun50i_domain)
 		return NULL;
 
-	sun50i_domain->dt = (u32 *)__get_free_pages(GFP_KERNEL | __GFP_ZERO,
+	sun50i_domain->dt = (u32 *)__get_free_pages(GFP_KERNEL | GFP_DMA32 | __GFP_ZERO,
 						    get_order(DT_SIZE));
 	if (!sun50i_domain->dt)
 		goto err_free_domain;
-
-	refcount_set(&sun50i_domain->refcnt, 1);
 
 	sun50i_domain->domain.geometry.aperture_start = 0;
 	sun50i_domain->domain.geometry.aperture_end = DMA_BIT_MASK(32);
@@ -712,23 +724,37 @@ static void sun50i_iommu_domain_free(struct iommu_domain *domain)
 static int sun50i_iommu_attach_domain(struct sun50i_iommu *iommu,
 				      struct sun50i_iommu_domain *sun50i_domain)
 {
-	iommu->domain = &sun50i_domain->domain;
-	sun50i_domain->iommu = iommu;
+	dma_addr_t dt_dma;
+	int ret;
 
-	sun50i_domain->dt_dma = dma_map_single(iommu->dev, sun50i_domain->dt,
-					       DT_SIZE, DMA_TO_DEVICE);
-	if (dma_mapping_error(iommu->dev, sun50i_domain->dt_dma)) {
+	dt_dma = dma_map_single(iommu->dev, sun50i_domain->dt, DT_SIZE,
+				DMA_TO_DEVICE);
+	if (dma_mapping_error(iommu->dev, dt_dma)) {
 		dev_err(iommu->dev, "Couldn't map L1 Page Table\n");
 		return -ENOMEM;
 	}
 
-	return sun50i_iommu_enable(iommu);
+	/* Table walks and cache maintenance assume a 32-bit identity address. */
+	if (upper_32_bits(dt_dma) || dt_dma != virt_to_phys(sun50i_domain->dt)) {
+		ret = -ERANGE;
+		goto unmap_table;
+	}
+
+	ret = sun50i_iommu_enable(iommu, sun50i_domain, dt_dma);
+	if (!ret)
+		return 0;
+
+unmap_table:
+	dma_unmap_single(iommu->dev, dt_dma, DT_SIZE, DMA_TO_DEVICE);
+	return ret;
 }
 
 static void sun50i_iommu_detach_domain(struct sun50i_iommu *iommu,
 				       struct sun50i_iommu_domain *sun50i_domain)
 {
 	unsigned int i;
+
+	sun50i_iommu_disable(iommu);
 
 	for (i = 0; i < NUM_DT_ENTRIES; i++) {
 		phys_addr_t pt_phys;
@@ -749,84 +775,130 @@ static void sun50i_iommu_detach_domain(struct sun50i_iommu *iommu,
 		sun50i_iommu_free_page_table(iommu, page_table);
 	}
 
+	dma_unmap_single(iommu->dev, sun50i_domain->dt_dma, DT_SIZE,
+			 DMA_TO_DEVICE);
+	sun50i_domain->dt_dma = 0;
+	sun50i_domain->iommu = NULL;
+}
 
-	sun50i_iommu_disable(iommu);
+static void sun50i_iommu_detach_master(struct sun50i_iommu_master *master)
+{
+	struct sun50i_iommu *iommu = master->iommu;
+	struct sun50i_iommu_domain *sun50i_domain;
 
-	dma_unmap_single(iommu->dev, virt_to_phys(sun50i_domain->dt),
-			 DT_SIZE, DMA_TO_DEVICE);
+	if (!master->attached)
+		return;
 
-	iommu->domain = NULL;
+	sun50i_domain = to_sun50i_domain(iommu->domain);
+	master->attached = false;
+	if (--sun50i_domain->attached_devices == 0)
+		sun50i_iommu_detach_domain(iommu, sun50i_domain);
 }
 
 static void sun50i_iommu_detach_device(struct iommu_domain *domain,
 				       struct device *dev)
 {
-	struct sun50i_iommu_domain *sun50i_domain = to_sun50i_domain(domain);
-	struct sun50i_iommu *iommu = dev_iommu_priv_get(dev);
+	struct sun50i_iommu_master *master;
 
-	dev_dbg(dev, "Detaching from IOMMU domain\n");
-
-	if (iommu->domain != domain)
-		return;
-
-	if (refcount_dec_and_test(&sun50i_domain->refcnt))
-		sun50i_iommu_detach_domain(iommu, sun50i_domain);
+	mutex_lock(&sun50i_iommu_attach_lock);
+	master = dev_iommu_priv_get(dev);
+	if (master && master->iommu->domain == domain)
+		sun50i_iommu_detach_master(master);
+	mutex_unlock(&sun50i_iommu_attach_lock);
 }
 
 static int sun50i_iommu_attach_device(struct iommu_domain *domain,
 				      struct device *dev)
 {
 	struct sun50i_iommu_domain *sun50i_domain = to_sun50i_domain(domain);
+	struct sun50i_iommu_master *master;
 	struct sun50i_iommu *iommu;
+	int ret = 0;
 
-	iommu = sun50i_iommu_from_dev(dev);
-	if (!iommu)
-		return -ENODEV;
+	mutex_lock(&sun50i_iommu_attach_lock);
+	master = dev_iommu_priv_get(dev);
+	if (!master) {
+		ret = -ENODEV;
+		goto unlock;
+	}
+	iommu = master->iommu;
 
-	dev_dbg(dev, "Attaching to IOMMU domain\n");
+	/* All masters share one TTB. Leave live translations in place. */
+	if ((iommu->domain && iommu->domain != domain) ||
+	    (sun50i_domain->iommu && sun50i_domain->iommu != iommu)) {
+		ret = -EBUSY;
+		goto unlock;
+	}
+	if (master->attached)
+		goto unlock;
 
-	refcount_inc(&sun50i_domain->refcnt);
+	if (!iommu->domain) {
+		ret = sun50i_iommu_attach_domain(iommu, sun50i_domain);
+		if (ret)
+			goto unlock;
+	}
 
-	if (iommu->domain == domain)
-		return 0;
+	master->attached = true;
+	sun50i_domain->attached_devices++;
 
-	if (iommu->domain)
-		sun50i_iommu_detach_device(iommu->domain, dev);
-
-	sun50i_iommu_attach_domain(iommu, sun50i_domain);
-
-	return 0;
+unlock:
+	mutex_unlock(&sun50i_iommu_attach_lock);
+	return ret;
 }
 
 static struct iommu_device *sun50i_iommu_probe_device(struct device *dev)
 {
+	struct iommu_fwspec *fwspec = dev_iommu_fwspec_get(dev);
+	struct sun50i_iommu_master *master;
+	struct platform_device *pdev;
 	struct sun50i_iommu *iommu;
 
-	iommu = sun50i_iommu_from_dev(dev);
+	if (!fwspec)
+		return ERR_PTR(-ENODEV);
+
+	pdev = of_find_device_by_node(to_of_node(fwspec->iommu_fwnode));
+	if (!pdev)
+		return ERR_PTR(-ENODEV);
+
+	iommu = platform_get_drvdata(pdev);
+	put_device(&pdev->dev);
 	if (!iommu)
 		return ERR_PTR(-ENODEV);
+
+	master = kzalloc(sizeof(*master), GFP_KERNEL);
+	if (!master)
+		return ERR_PTR(-ENOMEM);
+
+	master->iommu = iommu;
+	dev_iommu_priv_set(dev, master);
 
 	return &iommu->iommu;
 }
 
+static void sun50i_iommu_release_device(struct device *dev)
+{
+	struct sun50i_iommu_master *master;
+
+	mutex_lock(&sun50i_iommu_attach_lock);
+	master = dev_iommu_priv_get(dev);
+	sun50i_iommu_detach_master(master);
+	dev_iommu_priv_set(dev, NULL);
+	mutex_unlock(&sun50i_iommu_attach_lock);
+
+	kfree(master);
+}
+
 static struct iommu_group *sun50i_iommu_device_group(struct device *dev)
 {
-	struct sun50i_iommu *iommu = sun50i_iommu_from_dev(dev);
+	struct sun50i_iommu_master *master = dev_iommu_priv_get(dev);
 
-	return iommu_group_ref_get(iommu->group);
+	return iommu_group_ref_get(master->iommu->group);
 }
 
 static int sun50i_iommu_of_xlate(struct device *dev,
 				 struct of_phandle_args *args)
 {
-	struct platform_device *iommu_pdev = of_find_device_by_node(args->np);
-	unsigned id = args->args[0];
-
-	dev_iommu_priv_set(dev, platform_get_drvdata(iommu_pdev));
-
-	put_device(&iommu_pdev->dev);
-
-	return iommu_fwspec_add_ids(dev, &id, 1);
+	return iommu_fwspec_add_ids(dev, args->args, 1);
 }
 
 static const struct iommu_ops sun50i_iommu_ops = {
@@ -835,6 +907,7 @@ static const struct iommu_ops sun50i_iommu_ops = {
 	.domain_alloc	= sun50i_iommu_domain_alloc,
 	.of_xlate	= sun50i_iommu_of_xlate,
 	.probe_device	= sun50i_iommu_probe_device,
+	.release_device	= sun50i_iommu_release_device,
 	.default_domain_ops = &(const struct iommu_domain_ops) {
 		.attach_dev	= sun50i_iommu_attach_device,
 		.detach_dev	= sun50i_iommu_detach_device,
@@ -948,6 +1021,10 @@ static irqreturn_t sun50i_iommu_irq(int irq, void *dev_id)
 	struct sun50i_iommu *iommu = dev_id;
 
 	spin_lock(&iommu->iommu_lock);
+	if (!iommu->domain) {
+		spin_unlock(&iommu->iommu_lock);
+		return IRQ_NONE;
+	}
 
 	status = iommu_read(iommu, IOMMU_INT_STA_REG);
 	if (!(status & IOMMU_INT_MASK)) {
@@ -994,7 +1071,7 @@ static int sun50i_iommu_probe(struct platform_device *pdev)
 
 	iommu->pt_pool = kmem_cache_create(dev_name(&pdev->dev),
 					   PT_SIZE, PT_SIZE,
-					   SLAB_HWCACHE_ALIGN,
+					   SLAB_HWCACHE_ALIGN | SLAB_CACHE_DMA32,
 					   NULL);
 	if (!iommu->pt_pool)
 		return -ENOMEM;
@@ -1064,6 +1141,7 @@ err_free_cache:
 
 static const struct of_device_id sun50i_iommu_dt[] = {
 	{ .compatible = "allwinner,sun50i-h6-iommu", },
+	{ .compatible = "allwinner,sun50i-h616-iommu", },
 	{ /* sentinel */ },
 };
 MODULE_DEVICE_TABLE(of, sun50i_iommu_dt);

@@ -43,6 +43,8 @@ properties:
       - allwinner,sun8i-r40-tcon-top
       - allwinner,sun20i-d1-tcon-top
       - allwinner,sun50i-h6-tcon-top
+      - allwinner,sun50i-h616-tcon-top
+      - allwinner,sun60i-a733-tcon-top
 
   reg:
     maxItems: 1
@@ -59,8 +61,12 @@ properties:
     minItems: 1
     maxItems: 3
 
-  resets:
+  power-domains:
     maxItems: 1
+
+  resets:
+    minItems: 1
+    maxItems: 2
 
   ports:
     $ref: /schemas/graph.yaml#/properties/ports
@@ -99,8 +105,6 @@ properties:
     required:
       - port@0
       - port@1
-      - port@4
-      - port@5
 
 required:
   - "#clock-cells"
@@ -115,6 +119,19 @@ required:
 additionalProperties: false
 
 allOf:
+  - if:
+      properties:
+        compatible:
+          not:
+            contains:
+              const: allwinner,sun50i-h616-tcon-top
+    then:
+      properties:
+        ports:
+          required:
+            - port@4
+            - port@5
+
   - if:
       properties:
         compatible:
@@ -200,6 +217,75 @@ allOf:
         clock-output-names:
           items:
             - description: TCON TV0 output clock name
+
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: allwinner,sun50i-h616-tcon-top
+
+    then:
+      properties:
+        clocks:
+          items:
+            - description: The TCON TOP interface clock
+            - description: The TCON TOP TV0 clock
+            - description: The TCON TOP TVE0 clock
+            - description: The TCON TOP TV1 clock
+
+        clock-names:
+          items:
+            - const: bus
+            - const: tcon-tv0
+            - const: tve0
+            - const: tcon-tv1
+
+        clock-output-names:
+          items:
+            - description: TCON TV0 output clock name
+            - description: TCON TV1 output clock name
+
+        ports:
+          dependencies:
+            port@2: [port@3]
+            port@3: [port@2]
+
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: allwinner,sun60i-a733-tcon-top
+
+    then:
+      properties:
+        clocks:
+          items:
+            - description: The TCON TOP interface clock
+            - description: The TCON TOP TV0 clock
+            - description: The TCON TOP AHB clock
+
+        clock-names:
+          items:
+            - const: bus
+            - const: tcon-tv0
+            - const: ahb
+
+        clock-output-names:
+          items:
+            - description: TCON TV0 output clock name
+
+        resets:
+          items:
+            - description: The TCON TOP interface reset
+            - description: The video output subsystem reset
+      required:
+        - power-domains
+
+    else:
+      properties:
+        power-domains: false
+        resets:
+          maxItems: 1
 
 examples:
   - |

@@ -389,4 +389,7 @@ struct element {
 #endif
 #endif
 
+void rwnx_rx_defrag_init(struct rwnx_hw *rwnx_hw);
+void rwnx_rx_defrag_stop(struct rwnx_hw *rwnx_hw);
+
 #endif /* _RWNX_RX_H_ */

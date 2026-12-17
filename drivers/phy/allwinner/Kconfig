@@ -57,3 +57,33 @@ config PHY_SUN50I_USB3
 	  part of Allwinner H6 SoC.
 
 	  This driver controls each individual USB 2+3 host PHY combo.
+
+config PHY_SUN60I_U2PHY
+	tristate "Allwinner A733 USB 2.0 PHY driver"
+	depends on ARCH_SUNXI || COMPILE_TEST
+	depends on HAS_IOMEM && OF
+	depends on RESET_CONTROLLER
+	select GENERIC_PHY
+	help
+	  Enable this to support the USB 2.0 PHY paired with the DWC3
+	  controller on Allwinner A733 (sun60i) SoCs.
+
+config PHY_SUN60I_A733_SERDES
+	tristate "Allwinner A733 SerDes subsystem driver"
+	depends on ARCH_SUNXI || COMPILE_TEST
+	depends on COMMON_CLK && HAS_IOMEM && OF && RESET_CONTROLLER
+	imply PHY_CADENCE_TORRENT
+	help
+	  Enable the Allwinner A733 SerDes bus clocks, resets and lane
+	  configuration. The Cadence Torrent driver programs the combo PHYs.
+
+config PHY_SUN60I_A733_USB3
+	tristate "Allwinner A733 COMB0 USB3 PHY"
+	depends on PHY_SUN60I_A733_SERDES && TYPEC
+	select GENERIC_PHY
+	help
+	  Enable the COMB0 USB3 PHY and Type-C orientation controls
+	  of the Allwinner A733 SerDes. The PHY provides a SuperSpeed
+	  link to the DesignWare USB controller and can switch between
+	  the normal and reverse Type-C lane pairs. Select M to build
+	  the phy-sun60i-a733-usb3 module.
