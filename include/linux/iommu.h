@@ -672,6 +672,7 @@ u32 iommu_sva_get_pasid(struct iommu_sva *handle);
 
 int iommu_device_use_default_domain(struct device *dev);
 void iommu_device_unuse_default_domain(struct device *dev);
+int iommu_device_quarantine_dma(struct device *dev);
 
 int iommu_group_claim_dma_owner(struct iommu_group *group, void *owner);
 void iommu_group_release_dma_owner(struct iommu_group *group);
@@ -1023,6 +1024,11 @@ static inline int iommu_device_use_default_domain(struct device *dev)
 
 static inline void iommu_device_unuse_default_domain(struct device *dev)
 {
+}
+
+static inline int iommu_device_quarantine_dma(struct device *dev)
+{
+	return -ENODEV;
 }
 
 static inline int

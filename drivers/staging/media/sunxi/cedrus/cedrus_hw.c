@@ -18,6 +18,7 @@
 #include <linux/of_device.h>
 #include <linux/dma-mapping.h>
 #include <linux/interrupt.h>
+#include <linux/iommu.h>
 #include <linux/clk.h>
 #include <linux/pm_runtime.h>
 #include <linux/regmap.h>
@@ -29,6 +30,7 @@
 #include <media/v4l2-mem2mem.h>
 
 #include "cedrus.h"
+#include "cedrus_enc.h"
 #include "cedrus_hw.h"
 #include "cedrus_regs.h"
 
@@ -184,6 +186,43 @@ unlock:
 	return ret;
 }
 
+static irqreturn_t cedrus_h618_irq_thread(int irq, void *data)
+{
+	struct cedrus_dev *dev = data;
+	const struct cedrus_dec_ops *ops;
+	struct cedrus_ctx *ctx;
+	enum cedrus_irq_status status;
+	irqreturn_t ret = IRQ_NONE;
+
+	mutex_lock(&dev->h618_job_lock);
+	ctx = dev->h618_job;
+	if (!ctx)
+		goto unlock;
+	if (ctx->is_encoder) {
+		ret = cedrus_enc_irq(ctx);
+		goto unlock;
+	}
+
+	ops = dev->dec_ops[ctx->current_codec];
+	status = ops->irq_status(ctx);
+	if (status == CEDRUS_IRQ_NONE)
+		goto unlock;
+	ret = IRQ_HANDLED;
+	if (!cancel_delayed_work(&dev->watchdog_work)) {
+		ops->irq_disable(ctx);
+		ops->irq_clear(ctx);
+		goto unlock;
+	}
+	dev->h618_job = NULL;
+	ops->irq_disable(ctx);
+	ops->irq_clear(ctx);
+	v4l2_m2m_buf_done_and_job_finish(dev->m2m_dev, ctx->fh.m2m_ctx,
+		status == CEDRUS_IRQ_ERROR ? VB2_BUF_STATE_ERROR : VB2_BUF_STATE_DONE);
+unlock:
+	mutex_unlock(&dev->h618_job_lock);
+	return ret;
+}
+
 void cedrus_watchdog(struct work_struct *work)
 {
 	struct cedrus_dev *dev;
@@ -194,11 +233,25 @@ void cedrus_watchdog(struct work_struct *work)
 
 	if (dev->a733)
 		mutex_lock(&dev->a733_completion_lock);
-	ctx = v4l2_m2m_get_curr_priv(dev->m2m_dev);
+	if (dev->h618_encoder) {
+		mutex_lock(&dev->h618_job_lock);
+		ctx = dev->h618_job;
+	} else {
+		ctx = v4l2_m2m_get_curr_priv(dev->m2m_dev);
+	}
 	if (!ctx)
 		goto unlock;
 
 	v4l2_err(&dev->v4l2_dev, "frame processing timed out!\n");
+	if (dev->h618_encoder) {
+		if (ctx->is_encoder) {
+			cedrus_enc_watchdog(ctx);
+			goto unlock;
+		}
+		dev->h618_job = NULL;
+		dev->dec_ops[ctx->current_codec]->irq_disable(ctx);
+		dev->dec_ops[ctx->current_codec]->irq_clear(ctx);
+	}
 	if (dev->a733) {
 		dev->dec_ops[ctx->current_codec]->irq_disable(ctx);
 		dev->dec_ops[ctx->current_codec]->irq_clear(ctx);
@@ -208,6 +261,8 @@ void cedrus_watchdog(struct work_struct *work)
 	v4l2_m2m_buf_done_and_job_finish(ctx->dev->m2m_dev, ctx->fh.m2m_ctx,
 					 VB2_BUF_STATE_ERROR);
 unlock:
+	if (dev->h618_encoder)
+		mutex_unlock(&dev->h618_job_lock);
 	if (dev->a733)
 		mutex_unlock(&dev->a733_completion_lock);
 }
@@ -274,15 +329,35 @@ assert_reset:
 int cedrus_hw_suspend(struct device *device)
 {
 	struct cedrus_dev *dev = dev_get_drvdata(device);
+	int ret;
 
 	if (dev->a733)
 		return cedrus_a733_hw_suspend(dev);
+
+	if (dev->h618_encoder) {
+		if (READ_ONCE(dev->h618_retained_dma))
+			return -EBUSY;
+		if (dev->irq_enabled)
+			disable_irq(dev->irq);
+		ret = reset_control_assert(dev->rstc);
+		if (!ret) {
+			ret = reset_control_status(dev->rstc);
+			ret = ret == 1 ? 0 : ret < 0 ? ret : -EIO;
+		}
+		if (ret) {
+			if (dev->irq_enabled)
+				enable_irq(dev->irq);
+			return ret;
+		}
+		dev->irq_enabled = false;
+	}
 
 	clk_disable_unprepare(dev->ram_clk);
 	clk_disable_unprepare(dev->mod_clk);
 	clk_disable_unprepare(dev->ahb_clk);
 
-	reset_control_assert(dev->rstc);
+	if (!dev->h618_encoder)
+		reset_control_assert(dev->rstc);
 
 	return 0;
 }
@@ -323,6 +398,10 @@ int cedrus_hw_resume(struct device *device)
 		goto err_mod_clk;
 	}
 
+	if (dev->h618_encoder) {
+		dev->irq_enabled = true;
+		enable_irq(dev->irq);
+	}
 	return 0;
 
 err_mod_clk:
@@ -372,8 +451,16 @@ int cedrus_hw_probe(struct cedrus_dev *dev)
 		return -EINVAL;
 
 	dev->capabilities = variant->capabilities;
+	dev->enc_addr_shift = variant->enc_addr_shift;
+	dev->enc_size_8px = variant->enc_size_8px;
 	dev->ve_mode_ddr = variant->ve_mode_ddr;
 	dev->a733 = variant->a733;
+	if (dev->h618_encoder) {
+		dev->capabilities |= CEDRUS_CAPABILITY_H264_ENC;
+		dev->enc_addr_shift = 8;
+		dev->enc_size_8px = true;
+		mutex_init(&dev->h618_job_lock);
+	}
 
 	if (dev->a733) {
 		mutex_init(&dev->a733_completion_lock);
@@ -388,12 +475,23 @@ int cedrus_hw_probe(struct cedrus_dev *dev)
 	if (dev->a733)
 		ret = devm_request_threaded_irq(dev->dev, dev->irq, NULL, cedrus_a733_irq_thread,
 						IRQF_NO_AUTOEN | IRQF_ONESHOT, dev_name(dev->dev), dev);
+	else if (dev->h618_encoder)
+		ret = devm_request_threaded_irq(dev->dev, dev->irq, NULL, cedrus_h618_irq_thread,
+						IRQF_NO_AUTOEN | IRQF_ONESHOT, dev_name(dev->dev), dev);
 	else
 		ret = devm_request_irq(dev->dev, dev->irq, cedrus_irq, 0, dev_name(dev->dev), dev);
 	if (ret) {
 		dev_err(dev->dev, "Failed to request IRQ\n");
 
 		return ret;
+	}
+
+	if (dev->capabilities & CEDRUS_CAPABILITY_H264_ENC) {
+		ret = dma_set_mask_and_coherent(dev->dev, DMA_BIT_MASK(32));
+		if (ret) {
+			dev_err(dev->dev, "Failed to set 32-bit DMA mask\n");
+			return ret;
+		}
 	}
 
 	ret = of_reserved_mem_device_init(dev->dev);
@@ -483,7 +581,26 @@ err_mem:
 
 void cedrus_hw_remove(struct cedrus_dev *dev)
 {
+	int ret;
+
 	pm_runtime_disable(dev->dev);
+	if (dev->h618_encoder && READ_ONCE(dev->h618_retained_dma)) {
+		if (dev->irq_enabled) {
+			disable_irq(dev->irq);
+			dev->irq_enabled = false;
+		}
+		if (cedrus_enc_stop_dma(dev)) {
+			/* Platform DMA cleanup follows this callback. Hold the domain. */
+			ret = iommu_device_quarantine_dma(dev->dev);
+			if (ret)
+				dev_crit(dev->dev, "VE DMA domain retention failed: %d\n", ret);
+			else
+				dev_err(dev->dev, "VE remains busy at removal, retaining DMA domain and SRAM\n");
+			return;
+		}
+		cedrus_engine_disable(dev);
+		cedrus_h618_dma_release(dev);
+	}
 	if (dev->a733 && dev->a733_retained_dma) {
 		if (dev->irq_enabled) {
 			disable_irq(dev->irq);

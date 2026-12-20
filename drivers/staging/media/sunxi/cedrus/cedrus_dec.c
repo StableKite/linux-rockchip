@@ -25,6 +25,7 @@
 
 #include "cedrus.h"
 #include "cedrus_dec.h"
+#include "cedrus_enc.h"
 #include "cedrus_hw.h"
 
 int cedrus_a733_input_alloc(struct cedrus_ctx *ctx)
@@ -93,6 +94,24 @@ void cedrus_a733_dma_retain(struct cedrus_ctx *ctx)
 	mutex_unlock(&dma->lock);
 }
 
+void cedrus_h618_dma_retain(struct cedrus_ctx *ctx)
+{
+	struct cedrus_dev *dev = ctx->dev;
+	struct cedrus_a733_dma_state *dma = ctx->a733_dma;
+	struct v4l2_m2m_ctx *m2m = ctx->fh.m2m_ctx;
+
+	lockdep_assert_held(&dev->h618_job_lock);
+	mutex_lock(&dma->lock);
+	if (!dma->retained) {
+		dma->retained = true;
+		WRITE_ONCE(dev->h618_retained_dma, dma);
+		pm_runtime_get_noresume(dev->dev);
+		vb2_queue_error(v4l2_m2m_get_src_vq(m2m));
+		vb2_queue_error(v4l2_m2m_get_dst_vq(m2m));
+	}
+	mutex_unlock(&dma->lock);
+}
+
 static int cedrus_a733_input_stage(struct cedrus_ctx *ctx, struct vb2_buffer *src)
 {
 	struct cedrus_a733_input *input = ctx->a733_input;
@@ -130,7 +149,7 @@ cedrus_a733_alloc_buffer(struct cedrus_ctx *ctx, size_t size, unsigned long attr
 	struct cedrus_a733_dma_buffer *buffer;
 	int ret;
 
-	if (!size || !sun60i_iommu_dma_ready(dev))
+	if (!size || (ctx->dev->a733 && !sun60i_iommu_dma_ready(dev)))
 		return ERR_PTR(-EIO);
 	buffer = kzalloc(sizeof(*buffer), GFP_KERNEL);
 	if (!buffer)
@@ -155,17 +174,32 @@ free_buffer:
 	return ERR_PTR(ret);
 }
 
-static void cedrus_a733_free_buffer(struct cedrus_ctx *ctx, struct cedrus_a733_dma_buffer *buffer)
+static void cedrus_free_dma_buffer(struct device *dev, struct cedrus_a733_dma_buffer *buffer)
 {
-	dma_free_attrs(ctx->dev->dev, buffer->size, buffer->cpu, buffer->dma, buffer->attrs);
+	dma_free_attrs(dev, buffer->size, buffer->cpu, buffer->dma, buffer->attrs);
 	kfree(buffer);
+}
+
+void cedrus_h618_dma_release(struct cedrus_dev *dev)
+{
+	struct cedrus_a733_dma_state *dma = dev->h618_retained_dma;
+	struct cedrus_a733_dma_buffer *buffer, *next;
+
+	/* All contexts have been stopped, so this is the only owner. */
+	list_for_each_entry_safe(buffer, next, &dma->workspace, entry) {
+		list_del(&buffer->entry);
+		cedrus_free_dma_buffer(dev->dev, buffer);
+	}
+	WRITE_ONCE(dev->h618_retained_dma, NULL);
+	kfree(dma);
+	pm_runtime_put_noidle(dev->dev);
 }
 
 int cedrus_a733_dma_init(struct cedrus_ctx *ctx)
 {
 	struct cedrus_a733_dma_state *dma;
 
-	if (!ctx->dev->a733)
+	if (!ctx->dev->a733 && !ctx->is_encoder)
 		return 0;
 	dma = kzalloc(sizeof(*dma), GFP_KERNEL);
 	if (!dma)
@@ -211,7 +245,7 @@ void cedrus_dma_free(struct cedrus_ctx *ctx, size_t size, void *cpu, dma_addr_t 
 		list_for_each_entry(buffer, &dma->workspace, entry) {
 			if (buffer->cpu == cpu && buffer->dma == addr) {
 				list_del(&buffer->entry);
-				cedrus_a733_free_buffer(ctx, buffer);
+				cedrus_free_dma_buffer(ctx->dev->dev, buffer);
 				break;
 			}
 		}
@@ -230,7 +264,7 @@ void cedrus_a733_workspace_cleanup(struct cedrus_ctx *ctx)
 	if (!dma->retained) {
 		list_for_each_entry_safe(buffer, next, &dma->workspace, entry) {
 			list_del(&buffer->entry);
-			cedrus_a733_free_buffer(ctx, buffer);
+			cedrus_free_dma_buffer(ctx->dev->dev, buffer);
 		}
 	}
 	mutex_unlock(&dma->lock);
@@ -248,7 +282,7 @@ void cedrus_a733_dma_cleanup(struct cedrus_ctx *ctx)
 	cedrus_a733_workspace_cleanup(ctx);
 	for (i = 0; i < ARRAY_SIZE(dma->capture); i++)
 		if (dma->capture[i])
-			cedrus_a733_free_buffer(ctx, dma->capture[i]);
+			cedrus_free_dma_buffer(ctx->dev->dev, dma->capture[i]);
 	kfree(dma);
 }
 
@@ -288,7 +322,7 @@ int cedrus_a733_capture_prepare(struct cedrus_ctx *ctx, struct vb2_buffer *vb)
 	}
 	dma->capture[vb->index] = frame;
 	if (old)
-		cedrus_a733_free_buffer(ctx, old);
+		cedrus_free_dma_buffer(ctx->dev->dev, old);
 unlock:
 	mutex_unlock(&dma->lock);
 	return ret;
@@ -319,13 +353,17 @@ int cedrus_a733_capture_publish(struct cedrus_ctx *ctx, struct vb2_buffer *vb)
 	return dmabuf ? dma_buf_end_cpu_access(dmabuf, DMA_TO_DEVICE) : 0;
 }
 
-void cedrus_device_run(void *priv)
+static void cedrus_run_job(struct cedrus_ctx *ctx)
 {
-	struct cedrus_ctx *ctx = priv;
 	struct cedrus_dev *dev = ctx->dev;
 	struct cedrus_run run = {};
 	struct media_request *src_req;
 	int error;
+
+	if (ctx->is_encoder) {
+		cedrus_enc_device_run(ctx);
+		return;
+	}
 
 	run.src = v4l2_m2m_next_src_buf(ctx->fh.m2m_ctx);
 	run.dst = v4l2_m2m_next_dst_buf(ctx->fh.m2m_ctx);
@@ -336,7 +374,13 @@ void cedrus_device_run(void *priv)
 	if (src_req)
 		v4l2_ctrl_request_setup(src_req, &ctx->hdl);
 
-	if (dev->a733 && (!READ_ONCE(dev->a733_online) || !sun60i_iommu_dma_ready(dev->dev))) {
+	if (unlikely(READ_ONCE(dev->h618_retained_dma))) {
+		vb2_queue_error(v4l2_m2m_get_src_vq(ctx->fh.m2m_ctx));
+		vb2_queue_error(v4l2_m2m_get_dst_vq(ctx->fh.m2m_ctx));
+		error = -EIO;
+		goto complete_request;
+	}
+	if (dev->a733 && (!READ_ONCE(dev->online) || !sun60i_iommu_dma_ready(dev->dev))) {
 		vb2_queue_error(v4l2_m2m_get_src_vq(ctx->fh.m2m_ctx));
 		vb2_queue_error(v4l2_m2m_get_dst_vq(ctx->fh.m2m_ctx));
 		error = -EIO;
@@ -424,6 +468,8 @@ complete_request:
 
 	/* Trigger decoding if setup went well, bail out otherwise. */
 	if (!error) {
+		if (dev->h618_encoder)
+			dev->h618_job = ctx;
 		/* Start the watchdog timer. */
 		schedule_delayed_work(&dev->watchdog_work,
 				      msecs_to_jiffies(2000));
@@ -434,4 +480,16 @@ complete_request:
 						 ctx->fh.m2m_ctx,
 						 VB2_BUF_STATE_ERROR);
 	}
+}
+
+void cedrus_device_run(void *priv)
+{
+	struct cedrus_ctx *ctx = priv;
+	struct cedrus_dev *dev = ctx->dev;
+
+	if (dev->h618_encoder)
+		mutex_lock(&dev->h618_job_lock);
+	cedrus_run_job(ctx);
+	if (dev->h618_encoder)
+		mutex_unlock(&dev->h618_job_lock);
 }

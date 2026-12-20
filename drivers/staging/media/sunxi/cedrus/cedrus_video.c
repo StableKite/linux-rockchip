@@ -69,11 +69,6 @@ static struct cedrus_format cedrus_formats[] = {
 
 #define CEDRUS_FORMATS_COUNT	ARRAY_SIZE(cedrus_formats)
 
-static inline struct cedrus_ctx *cedrus_file2ctx(struct file *file)
-{
-	return container_of(file->private_data, struct cedrus_ctx, fh);
-}
-
 static struct cedrus_format *cedrus_find_format(u32 pixelformat, u32 directions,
 						unsigned int capabilities)
 {
@@ -480,7 +475,7 @@ static void cedrus_buf_finish(struct vb2_buffer *vb)
 
 	if (!ctx->a733_dma || !V4L2_TYPE_IS_CAPTURE(vq->type) || vb->state != VB2_BUF_STATE_DONE)
 		return;
-	if (!READ_ONCE(ctx->dev->a733_online) || cedrus_a733_capture_publish(ctx, vb)) {
+	if (!READ_ONCE(ctx->dev->online) || cedrus_a733_capture_publish(ctx, vb)) {
 		vb->state = VB2_BUF_STATE_ERROR;
 		vb2_set_plane_payload(vb, 0, 0);
 	}
@@ -491,6 +486,11 @@ static int cedrus_start_streaming(struct vb2_queue *vq, unsigned int count)
 	struct cedrus_ctx *ctx = vb2_get_drv_priv(vq);
 	struct cedrus_dev *dev = ctx->dev;
 	int ret = 0;
+
+	if (READ_ONCE(dev->h618_retained_dma)) {
+		ret = -EIO;
+		goto err_cleanup;
+	}
 
 	switch (ctx->src_fmt.pixelformat) {
 	case V4L2_PIX_FMT_MPEG2_SLICE:

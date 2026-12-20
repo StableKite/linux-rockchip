@@ -53,6 +53,7 @@ struct iommu_group {
 	struct list_head entry;
 	unsigned int owner_cnt;
 	void *owner;
+	bool dma_quarantined;
 };
 
 struct group_device {
@@ -2101,6 +2102,9 @@ static int __iommu_attach_group(struct iommu_domain *domain,
 {
 	int ret;
 
+	if (group->dma_quarantined)
+		return domain == group->domain ? 0 : -EBUSY;
+
 	if (group->domain && group->domain != group->default_domain &&
 	    group->domain != group->blocking_domain)
 		return -EBUSY;
@@ -2155,6 +2159,8 @@ static int __iommu_group_set_domain(struct iommu_group *group,
 
 	if (group->domain == new_domain)
 		return 0;
+	if (group->dma_quarantined)
+		return -EBUSY;
 
 	/*
 	 * New drivers should support default domains and so the detach_dev() op
@@ -2900,6 +2906,11 @@ static int iommu_change_dev_def_domain(struct iommu_group *group,
 
 	mutex_lock(&group->mutex);
 
+	if (group->dma_quarantined) {
+		ret = -EBUSY;
+		goto out;
+	}
+
 	if (group->default_domain != group->domain) {
 		dev_err_ratelimited(prev_dev, "Group not assigned to default domain\n");
 		ret = -EBUSY;
@@ -3143,6 +3154,10 @@ int iommu_device_use_default_domain(struct device *dev)
 		return 0;
 
 	mutex_lock(&group->mutex);
+	if (group->dma_quarantined) {
+		ret = -EBUSY;
+		goto unlock_out;
+	}
 	if (group->owner_cnt) {
 		if (group->owner || !iommu_is_default_domain(group)) {
 			ret = -EBUSY;
@@ -3181,6 +3196,44 @@ void iommu_device_unuse_default_domain(struct device *dev)
 	mutex_unlock(&group->mutex);
 	iommu_group_put(group);
 }
+
+/**
+ * iommu_device_quarantine_dma() - Retain the active default DMA domain
+ * @dev: Static platform device that may still have outstanding DMA.
+ *
+ * The driver must retain every DMA mapping still in use and call this
+ * from its remove callback while the platform bus still owns the DMA
+ * domain. The extra owner and group reference last until reboot. Block
+ * new domain users and all changes to the group's current domain.
+ */
+int iommu_device_quarantine_dma(struct device *dev)
+{
+	struct iommu_group *group = iommu_group_get(dev);
+	int ret = 0;
+
+	if (!group)
+		return -ENODEV;
+
+	mutex_lock(&group->mutex);
+	if (group->dma_quarantined)
+		goto put_group;
+	if (!group->owner_cnt || group->owner || !group->domain ||
+	    group->domain != group->default_domain || !iommu_is_dma_domain(group->domain)) {
+		ret = -EBUSY;
+		goto put_group;
+	}
+
+	group->dma_quarantined = true;
+	group->owner_cnt++;
+	mutex_unlock(&group->mutex);
+	return 0;
+
+put_group:
+	mutex_unlock(&group->mutex);
+	iommu_group_put(group);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(iommu_device_quarantine_dma);
 
 static int __iommu_group_alloc_blocking_domain(struct iommu_group *group)
 {

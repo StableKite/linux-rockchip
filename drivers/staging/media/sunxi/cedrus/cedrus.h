@@ -36,6 +36,7 @@
 #define CEDRUS_CAPABILITY_MPEG2_DEC	BIT(3)
 #define CEDRUS_CAPABILITY_VP8_DEC	BIT(4)
 #define CEDRUS_CAPABILITY_H265_10_DEC	BIT(5)
+#define CEDRUS_CAPABILITY_H264_ENC	BIT(6)
 
 enum cedrus_codec {
 	CEDRUS_CODEC_MPEG2,
@@ -144,11 +145,13 @@ struct cedrus_a733_dma_state {
 struct cedrus_ctx {
 	struct v4l2_fh			fh;
 	struct cedrus_dev		*dev;
-	struct list_head		a733_entry;
+	struct list_head		context_entry;
 
 	struct v4l2_pix_format		src_fmt;
 	struct v4l2_pix_format		dst_fmt;
 	enum cedrus_codec		current_codec;
+	bool				is_encoder;
+	struct cedrus_enc_ctx		*enc;
 	struct cedrus_a733_input	*a733_input;
 	struct cedrus_a733_dma_state	*a733_dma;
 
@@ -205,11 +208,14 @@ struct cedrus_variant {
 	unsigned int	mod_rate;
 	u32		ve_mode_ddr;
 	bool		a733;
+	u8		enc_addr_shift;
+	bool		enc_size_8px;
 };
 
 struct cedrus_dev {
 	struct v4l2_device	v4l2_dev;
 	struct video_device	vfd;
+	struct video_device	enc_vfd;
 	struct media_device	mdev;
 	struct media_pad	pad[2];
 	struct platform_device	*pdev;
@@ -227,19 +233,25 @@ struct cedrus_dev {
 	struct clk		*ram_clk;
 	struct clk_bulk_data	a733_clks[5];
 	bool			a733;
+	bool			h618_encoder;
 	bool			irq_enabled;
+	struct mutex		h618_job_lock;
+	struct cedrus_ctx	*h618_job;
+	struct cedrus_a733_dma_state *h618_retained_dma;
 	struct mutex		a733_completion_lock;
 	struct cedrus_a733_input	*a733_retained_input;
 	struct cedrus_a733_dma_state	*a733_retained_dma;
-	struct list_head	a733_contexts;
-	struct kref		a733_ref;
-	bool			a733_media_initialized;
-	bool			a733_online;
+	struct list_head	contexts;
+	struct kref		ref;
+	bool			media_initialized;
+	bool			online;
 	int			irq;
 
 	struct reset_control	*rstc;
 
 	unsigned int		capabilities;
+	u8			enc_addr_shift;
+	bool			enc_size_8px;
 
 	u32			ve_mode_ddr;
 	struct delayed_work	watchdog_work;
@@ -250,6 +262,18 @@ extern struct cedrus_dec_ops cedrus_dec_ops_h264;
 extern struct cedrus_dec_ops cedrus_dec_ops_h265;
 extern struct cedrus_dec_ops cedrus_dec_ops_vp8;
 
+static inline bool cedrus_manages_lifetime(const struct cedrus_dev *dev)
+{
+	return dev->a733 || dev->h618_encoder;
+}
+
+void cedrus_video_release(struct video_device *vfd);
+
+static inline struct cedrus_ctx *cedrus_file2ctx(struct file *file)
+{
+	return container_of(file->private_data, struct cedrus_ctx, fh);
+}
+
 static inline void cedrus_write(struct cedrus_dev *dev, u32 reg, u32 val)
 {
 	writel(val, dev->base + reg);
@@ -258,6 +282,14 @@ static inline void cedrus_write(struct cedrus_dev *dev, u32 reg, u32 val)
 static inline u32 cedrus_read(struct cedrus_dev *dev, u32 reg)
 {
 	return readl(dev->base + reg);
+}
+
+static inline int cedrus_poll(struct cedrus_dev *dev, u32 reg, u32 bits)
+{
+	u32 value;
+
+	return readl_poll_timeout_atomic(dev->base + reg, value,
+					 (value & bits) == bits, 10, 1000);
 }
 
 static inline int cedrus_wait_for(struct cedrus_dev *dev, u32 reg, u32 flag)
@@ -329,6 +361,8 @@ u32 cedrus_get_num_of_controls(struct cedrus_ctx *ctx, u32 id);
 int cedrus_a733_input_alloc(struct cedrus_ctx *ctx);
 void cedrus_a733_input_free(struct cedrus_ctx *ctx);
 void cedrus_a733_dma_retain(struct cedrus_ctx *ctx);
+void cedrus_h618_dma_retain(struct cedrus_ctx *ctx);
+void cedrus_h618_dma_release(struct cedrus_dev *dev);
 int cedrus_a733_dma_init(struct cedrus_ctx *ctx);
 void cedrus_a733_dma_cleanup(struct cedrus_ctx *ctx);
 int cedrus_a733_capture_prepare(struct cedrus_ctx *ctx, struct vb2_buffer *vb);

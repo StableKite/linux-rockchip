@@ -14,6 +14,7 @@
  */
 
 #include <linux/platform_device.h>
+#include <linux/iommu.h>
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/of_device.h>
@@ -27,8 +28,13 @@
 #include "cedrus.h"
 #include "cedrus_video.h"
 #include "cedrus_dec.h"
+#include "cedrus_enc.h"
 #include "cedrus_hw.h"
 #include "cedrus_regs.h"
+
+static bool h618_encoder;
+module_param(h618_encoder, bool, 0444);
+MODULE_PARM_DESC(h618_encoder, "Enable the Orange Pi Zero 2W H.264 encoder");
 
 static int cedrus_try_ctrl(struct v4l2_ctrl *ctrl)
 {
@@ -342,7 +348,7 @@ static int cedrus_open(struct file *file)
 
 	if (mutex_lock_interruptible(&dev->dev_mutex))
 		return -ERESTARTSYS;
-	if (dev->a733 && !dev->a733_online) {
+	if (cedrus_manages_lifetime(dev) && !dev->online) {
 		mutex_unlock(&dev->dev_mutex);
 		return -ENODEV;
 	}
@@ -382,8 +388,8 @@ static int cedrus_open(struct file *file)
 	cedrus_prepare_format(&ctx->src_fmt);
 
 	v4l2_fh_add(&ctx->fh);
-	if (dev->a733)
-		list_add_tail(&ctx->a733_entry, &dev->a733_contexts);
+	if (cedrus_manages_lifetime(dev))
+		list_add_tail(&ctx->context_entry, &dev->contexts);
 
 	mutex_unlock(&dev->dev_mutex);
 
@@ -409,8 +415,8 @@ static int cedrus_release(struct file *file)
 	mutex_lock(&dev->dev_mutex);
 
 	v4l2_fh_del(&ctx->fh);
-	if (dev->a733)
-		list_del(&ctx->a733_entry);
+	if (cedrus_manages_lifetime(dev))
+		list_del(&ctx->context_entry);
 	v4l2_m2m_ctx_release(ctx->fh.m2m_ctx);
 	cedrus_a733_dma_cleanup(ctx);
 
@@ -426,28 +432,28 @@ static int cedrus_release(struct file *file)
 	return 0;
 }
 
-static void cedrus_a733_release(struct kref *ref)
+static void cedrus_dev_release(struct kref *ref)
 {
-	struct cedrus_dev *dev = container_of(ref, struct cedrus_dev, a733_ref);
+	struct cedrus_dev *dev = container_of(ref, struct cedrus_dev, ref);
 
 	if (dev->m2m_dev)
 		v4l2_m2m_release(dev->m2m_dev);
-	if (dev->a733_media_initialized)
+	if (dev->media_initialized)
 		media_device_cleanup(&dev->mdev);
 	put_device(dev->dev);
 	kfree(dev);
 }
 
-static void cedrus_a733_put(void *data)
+static void cedrus_dev_put(void *data)
 {
 	struct cedrus_dev *dev = data;
 
-	kref_put(&dev->a733_ref, cedrus_a733_release);
+	kref_put(&dev->ref, cedrus_dev_release);
 }
 
-static void cedrus_video_release(struct video_device *vfd)
+void cedrus_video_release(struct video_device *vfd)
 {
-	cedrus_a733_put(video_get_drvdata(vfd));
+	cedrus_dev_put(video_get_drvdata(vfd));
 }
 
 static const struct v4l2_file_operations cedrus_fops = {
@@ -471,6 +477,7 @@ static const struct video_device cedrus_video_device = {
 
 static const struct v4l2_m2m_ops cedrus_m2m_ops = {
 	.device_run	= cedrus_device_run,
+	.job_abort	= cedrus_enc_abort,
 };
 
 static const struct media_device_ops cedrus_m2m_media_ops = {
@@ -478,33 +485,33 @@ static const struct media_device_ops cedrus_m2m_media_ops = {
 	.req_queue	= v4l2_m2m_request_queue,
 };
 
-static void cedrus_a733_media_get(struct media_device *mdev)
+static void cedrus_media_get(struct media_device *mdev)
 {
 	struct cedrus_dev *dev = container_of(mdev, struct cedrus_dev, mdev);
 
-	kref_get(&dev->a733_ref);
+	kref_get(&dev->ref);
 }
 
-static void cedrus_a733_media_put(struct media_device *mdev)
+static void cedrus_media_put(struct media_device *mdev)
 {
 	struct cedrus_dev *dev = container_of(mdev, struct cedrus_dev, mdev);
 
-	cedrus_a733_put(dev);
+	cedrus_dev_put(dev);
 }
 
-static int cedrus_a733_request_check(struct media_device *mdev)
+static int cedrus_request_check(struct media_device *mdev)
 {
 	struct cedrus_dev *dev = container_of(mdev, struct cedrus_dev, mdev);
 
 	lockdep_assert_held(&mdev->req_queue_mutex);
-	return dev->a733_online ? 0 : -ENODEV;
+	return dev->online ? 0 : -ENODEV;
 }
 
-static const struct media_device_ops cedrus_a733_media_ops = {
+static const struct media_device_ops cedrus_managed_media_ops = {
 	.owner		= THIS_MODULE,
-	.get		= cedrus_a733_media_get,
-	.put		= cedrus_a733_media_put,
-	.req_check	= cedrus_a733_request_check,
+	.get		= cedrus_media_get,
+	.put		= cedrus_media_put,
+	.req_check	= cedrus_request_check,
 	.req_validate	= cedrus_request_validate,
 	.req_queue	= v4l2_m2m_request_queue,
 };
@@ -514,16 +521,30 @@ static int cedrus_probe(struct platform_device *pdev)
 	const struct cedrus_variant *variant = of_device_get_match_data(&pdev->dev);
 	struct cedrus_dev *dev;
 	struct video_device *vfd;
+	bool enable_h618_encoder;
+	struct iommu_domain *dma_domain;
 	int ret;
 
-	if (variant && variant->a733) {
+	enable_h618_encoder = h618_encoder &&
+		of_machine_is_compatible("xunlong,orangepi-zero2w") &&
+		of_device_is_compatible(pdev->dev.of_node, "allwinner,sun50i-h616-video-engine");
+	if (enable_h618_encoder) {
+		dma_domain = iommu_get_domain_for_dev(&pdev->dev);
+		if (of_node_check_flag(pdev->dev.of_node, OF_DYNAMIC) ||
+		    !dma_domain || !iommu_is_dma_domain(dma_domain)) {
+			dev_warn(&pdev->dev, "H.264 encoder requires a static node and a translated DMA domain\n");
+			enable_h618_encoder = false;
+		}
+	}
+
+	if (enable_h618_encoder || (variant && variant->a733)) {
 		dev = kzalloc(sizeof(*dev), GFP_KERNEL);
 		if (!dev)
 			return -ENOMEM;
 		dev->dev = get_device(&pdev->dev);
-		kref_init(&dev->a733_ref);
-		INIT_LIST_HEAD(&dev->a733_contexts);
-		ret = devm_add_action_or_reset(&pdev->dev, cedrus_a733_put, dev);
+		kref_init(&dev->ref);
+		INIT_LIST_HEAD(&dev->contexts);
+		ret = devm_add_action_or_reset(&pdev->dev, cedrus_dev_put, dev);
 		if (ret)
 			return ret;
 	} else {
@@ -537,6 +558,7 @@ static int cedrus_probe(struct platform_device *pdev)
 
 	dev->vfd = cedrus_video_device;
 	dev->pdev = pdev;
+	dev->h618_encoder = enable_h618_encoder;
 
 	ret = cedrus_hw_probe(dev);
 	if (ret) {
@@ -556,7 +578,7 @@ static int cedrus_probe(struct platform_device *pdev)
 	ret = v4l2_device_register(&pdev->dev, &dev->v4l2_dev);
 	if (ret) {
 		dev_err(&pdev->dev, "Failed to register V4L2 device\n");
-		return ret;
+		goto err_hw;
 	}
 
 	vfd = &dev->vfd;
@@ -585,18 +607,18 @@ static int cedrus_probe(struct platform_device *pdev)
 	dev->mdev.ops = &cedrus_m2m_media_ops;
 	dev->v4l2_dev.mdev = &dev->mdev;
 
-	if (dev->a733) {
-		dev->a733_media_initialized = true;
-		dev->mdev.ops = &cedrus_a733_media_ops;
+	if (cedrus_manages_lifetime(dev)) {
+		dev->media_initialized = true;
+		dev->mdev.ops = &cedrus_managed_media_ops;
 		strscpy(dev->mdev.driver_name, pdev->dev.driver->name,
 			sizeof(dev->mdev.driver_name));
 		vfd->release = cedrus_video_release;
-		kref_get(&dev->a733_ref);
+		kref_get(&dev->ref);
 	}
 	ret = video_register_device(vfd, VFL_TYPE_VIDEO, 0);
 	if (ret) {
-		if (dev->a733)
-			cedrus_a733_put(dev);
+		if (cedrus_manages_lifetime(dev))
+			cedrus_dev_put(dev);
 		v4l2_err(&dev->v4l2_dev, "Failed to register video device\n");
 		goto err_m2m;
 	}
@@ -618,15 +640,23 @@ static int cedrus_probe(struct platform_device *pdev)
 		goto err_m2m_mc;
 	}
 
-	if (dev->a733) {
+	if (dev->h618_encoder) {
+		ret = cedrus_enc_register(dev);
+		if (ret)
+			goto err_media;
+	}
+
+	if (cedrus_manages_lifetime(dev)) {
 		mutex_lock(&dev->mdev.req_queue_mutex);
 		mutex_lock(&dev->dev_mutex);
-		WRITE_ONCE(dev->a733_online, true);
+		WRITE_ONCE(dev->online, true);
 		mutex_unlock(&dev->dev_mutex);
 		mutex_unlock(&dev->mdev.req_queue_mutex);
 	}
 	return 0;
 
+err_media:
+	media_device_unregister(&dev->mdev);
 err_m2m_mc:
 	v4l2_m2m_unregister_media_controller(dev->m2m_dev);
 err_video:
@@ -636,26 +666,28 @@ err_m2m:
 	dev->m2m_dev = NULL;
 err_v4l2:
 	v4l2_device_unregister(&dev->v4l2_dev);
+err_hw:
+	cedrus_hw_remove(dev);
 
 	return ret;
 }
 
-static void cedrus_a733_remove(struct cedrus_dev *dev)
+static void cedrus_managed_remove(struct cedrus_dev *dev)
 {
 	struct cedrus_ctx *ctx;
 
 	/* Match the lock order used by V4L2 ioctls and file release. */
 	mutex_lock(&dev->mdev.req_queue_mutex);
 	mutex_lock(&dev->dev_mutex);
-	WRITE_ONCE(dev->a733_online, false);
-	list_for_each_entry(ctx, &dev->a733_contexts, a733_entry) {
+	WRITE_ONCE(dev->online, false);
+	list_for_each_entry(ctx, &dev->contexts, context_entry) {
 		vb2_queue_error(v4l2_m2m_get_src_vq(ctx->fh.m2m_ctx));
 		vb2_queue_error(v4l2_m2m_get_dst_vq(ctx->fh.m2m_ctx));
 	}
 
 	/* Keep IRQ and watchdog service available until the running job exits. */
 	v4l2_m2m_suspend(dev->m2m_dev);
-	list_for_each_entry(ctx, &dev->a733_contexts, a733_entry) {
+	list_for_each_entry(ctx, &dev->contexts, context_entry) {
 		struct v4l2_m2m_ctx *m2m = ctx->fh.m2m_ctx;
 
 		if (vb2_is_streaming(v4l2_m2m_get_src_vq(m2m)))
@@ -670,6 +702,8 @@ static void cedrus_a733_remove(struct cedrus_dev *dev)
 
 	media_device_unregister(&dev->mdev);
 	v4l2_m2m_unregister_media_controller(dev->m2m_dev);
+	if (dev->h618_encoder)
+		cedrus_enc_unregister(dev);
 	video_unregister_device(&dev->vfd);
 	v4l2_device_unregister(&dev->v4l2_dev);
 	mutex_unlock(&dev->dev_mutex);
@@ -680,8 +714,8 @@ static int cedrus_remove(struct platform_device *pdev)
 {
 	struct cedrus_dev *dev = platform_get_drvdata(pdev);
 
-	if (dev->a733) {
-		cedrus_a733_remove(dev);
+	if (cedrus_manages_lifetime(dev)) {
+		cedrus_managed_remove(dev);
 		return 0;
 	}
 
@@ -692,6 +726,7 @@ static int cedrus_remove(struct platform_device *pdev)
 		media_device_cleanup(&dev->mdev);
 	}
 
+	cedrus_enc_unregister(dev);
 	v4l2_m2m_release(dev->m2m_dev);
 	video_unregister_device(&dev->vfd);
 	v4l2_device_unregister(&dev->v4l2_dev);
@@ -741,7 +776,8 @@ static const struct cedrus_variant sun8i_h3_cedrus_variant = {
 
 static const struct cedrus_variant sun8i_v3s_cedrus_variant = {
 	.capabilities	= CEDRUS_CAPABILITY_UNTILED |
-			  CEDRUS_CAPABILITY_H264_DEC,
+			  CEDRUS_CAPABILITY_H264_DEC |
+			  CEDRUS_CAPABILITY_H264_ENC,
 	.mod_rate	= 297000000,
 };
 
