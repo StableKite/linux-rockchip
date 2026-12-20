@@ -17,6 +17,7 @@
 #include <linux/log2.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
+#include <linux/of.h>
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/pm.h>
@@ -47,7 +48,8 @@
 #define IOMMU_TLB_FLUSH_REG		0x080
 #define IOMMU_TLB_FLUSH_PTW_CACHE		BIT(17)
 #define IOMMU_TLB_FLUSH_MACRO_TLB		BIT(16)
-#define IOMMU_TLB_FLUSH_MICRO_TLB(i)		(BIT(i) & GENMASK(5, 0))
+#define IOMMU_TLB_FLUSH_MICRO_TLBS_H6		GENMASK(5, 0)
+#define IOMMU_TLB_FLUSH_MICRO_TLBS_H616		GENMASK(6, 0)
 
 #define IOMMU_TLB_IVLD_ADDR_REG		0x090
 #define IOMMU_TLB_IVLD_ADDR_MASK_REG	0x094
@@ -101,6 +103,7 @@ struct sun50i_iommu {
 
 	/* Lock to modify the IOMMU registers */
 	spinlock_t iommu_lock;
+	u32 micro_tlb_flush_mask;
 
 	struct device *dev;
 	void __iomem *base;
@@ -367,12 +370,7 @@ static int sun50i_iommu_flush_all_tlb(struct sun50i_iommu *iommu)
 		    IOMMU_TLB_FLUSH_REG,
 		    IOMMU_TLB_FLUSH_PTW_CACHE |
 		    IOMMU_TLB_FLUSH_MACRO_TLB |
-		    IOMMU_TLB_FLUSH_MICRO_TLB(5) |
-		    IOMMU_TLB_FLUSH_MICRO_TLB(4) |
-		    IOMMU_TLB_FLUSH_MICRO_TLB(3) |
-		    IOMMU_TLB_FLUSH_MICRO_TLB(2) |
-		    IOMMU_TLB_FLUSH_MICRO_TLB(1) |
-		    IOMMU_TLB_FLUSH_MICRO_TLB(0));
+		    iommu->micro_tlb_flush_mask);
 
 	ret = readl_poll_timeout_atomic(iommu->base + IOMMU_TLB_FLUSH_REG,
 					reg, !reg,
@@ -1068,6 +1066,11 @@ static int sun50i_iommu_probe(struct platform_device *pdev)
 	spin_lock_init(&iommu->iommu_lock);
 	platform_set_drvdata(pdev, iommu);
 	iommu->dev = &pdev->dev;
+	/* H616 also exposes the G2D master's micro-TLB at bit 6. */
+	if (of_device_is_compatible(pdev->dev.of_node, "allwinner,sun50i-h616-iommu"))
+		iommu->micro_tlb_flush_mask = IOMMU_TLB_FLUSH_MICRO_TLBS_H616;
+	else
+		iommu->micro_tlb_flush_mask = IOMMU_TLB_FLUSH_MICRO_TLBS_H6;
 
 	iommu->pt_pool = kmem_cache_create(dev_name(&pdev->dev),
 					   PT_SIZE, PT_SIZE,
