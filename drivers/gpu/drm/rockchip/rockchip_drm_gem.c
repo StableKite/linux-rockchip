@@ -6,6 +6,7 @@
 
 #include <linux/dma-buf-cache.h>
 #include <linux/iommu.h>
+#include <linux/mutex.h>
 #include <linux/vmalloc.h>
 
 #include <drm/drm.h>
@@ -133,13 +134,22 @@ static void rockchip_gem_free_list(struct list_head lists[])
 
 void rockchip_gem_get_ddr_info(void)
 {
+	static DEFINE_MUTEX(ddr_info_lock);
+	static bool ddr_info_read;
 	struct dram_addrmap_info *ddr_map_info;
+
+	mutex_lock(&ddr_info_lock);
+	if (ddr_info_read)
+		goto unlock;
 
 	ddr_map_info = sip_smc_get_dram_map();
 	if (ddr_map_info) {
 		bank_bit_first = ddr_map_info->bank_bit_first;
 		bank_bit_mask = ddr_map_info->bank_bit_mask;
 	}
+	ddr_info_read = true;
+unlock:
+	mutex_unlock(&ddr_info_lock);
 }
 
 static int rockchip_gem_get_pages(struct rockchip_gem_object *rk_obj)

@@ -3297,6 +3297,10 @@ static int rockchip_drm_platform_probe(struct platform_device *pdev)
 		return ret;
 #endif
 
+	/* Request DDR information only for a valid Rockchip display device. */
+	if (!ret)
+		rockchip_gem_get_ddr_info();
+
 	match = rockchip_drm_match_add(dev);
 	if (IS_ERR(match))
 		return PTR_ERR(match);
@@ -3399,8 +3403,6 @@ static int __init rockchip_drm_init(void)
 	ret = platform_driver_register(&rockchip_drm_platform_driver);
 	if (ret)
 		goto err_unreg_drivers;
-
-	rockchip_gem_get_ddr_info();
 
 	return 0;
 
