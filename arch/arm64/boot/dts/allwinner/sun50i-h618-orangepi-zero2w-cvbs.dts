@@ -6,7 +6,7 @@
 #include "sun50i-h618-orangepi-zero2w.dtsi"
 #include "sun50i-h616-display-de33.dtsi"
 
-&{/soc} {
+SUNXI_SOC_REF {
 	tv-encoder@6520000 {
 		compatible = "allwinner,sun50i-h616-tv-encoder";
 		reg = <0x06520000 0x100>, <0x06524000 0x3fc>;

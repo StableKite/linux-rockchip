@@ -764,11 +764,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp_vir0: endpoint@0 {
-			reg = <0>;
+		isp_vir0: endpoint {
 			remote-endpoint = <&mipi_lvds_sditf>;
 		};
 	};
@@ -869,3 +866,13 @@
 		mcu-hold-mode = <0>;
 	};
 };
+
+/* The selected board profile leaves these alternatives inactive. */
+#ifndef ROCKCHIP_KEEP_DORMANT_INPUT_NODES
+#ifdef ROCKCHIP_LEGACY_ICM42607
+/delete-node/ &icm42607_acc;
+/delete-node/ &icm42607_gyro;
+#else
+/delete-node/ &icm42607;
+#endif
+#endif

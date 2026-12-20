@@ -20,6 +20,7 @@
 #include <linux/of_gpio.h>
 #include <linux/regulator/consumer.h>
 #include <linux/pm_runtime.h>
+#include <linux/property.h>
 
 #include "inv_icm42670.h"
 
@@ -47,6 +48,52 @@ static int icm42670_temp_read_raw(struct iio_dev *indio_dev,
 			       struct iio_chan_spec const *chan,
 			       int *val, int *val2, long mask);
 
+struct icm42670_iio_state {
+	struct icm42670_data data;
+	struct iio_mount_matrix orientation;
+	struct iio_mount_matrix gyro_orientation;
+};
+
+static const struct iio_mount_matrix *
+icm42670_get_mount_matrix(const struct iio_dev *indio_dev,
+			 const struct iio_chan_spec *chan)
+{
+	const struct icm42670_iio_state *st = iio_priv(indio_dev);
+
+	return chan->type == IIO_ANGL_VEL ? &st->gyro_orientation : &st->orientation;
+}
+
+static int icm42670_read_mount_matrices(struct device *dev, struct icm42670_iio_state *st)
+{
+	const char *property = "invensense,gyro-mount-matrix";
+	int len = ARRAY_SIZE(st->gyro_orientation.rotation);
+	int ret;
+
+	ret = iio_read_mount_matrix(dev, &st->orientation);
+	if (ret)
+		return ret;
+
+	if (!device_property_present(dev, property)) {
+		st->gyro_orientation = st->orientation;
+		return 0;
+	}
+
+	ret = device_property_string_array_count(dev, property);
+	if (ret != len)
+		return ret < 0 ? ret : -EINVAL;
+
+	ret = device_property_read_string_array(dev, property, st->gyro_orientation.rotation, len);
+	if (ret != len)
+		return ret < 0 ? ret : -EINVAL;
+
+	return 0;
+}
+
+static const struct iio_chan_spec_ext_info icm42670_ext_info[] = {
+	IIO_MOUNT_MATRIX(IIO_SHARED_BY_TYPE, icm42670_get_mount_matrix),
+	{ }
+};
+
 #define ICM42670_CHANNEL(_type, _axis, _index) {		\
 	.type = _type,						\
 	.modified = 1,						\
@@ -54,6 +101,7 @@ static int icm42670_temp_read_raw(struct iio_dev *indio_dev,
 	.info_mask_separate = BIT(IIO_CHAN_INFO_RAW),		\
 	.info_mask_shared_by_type = BIT(IIO_CHAN_INFO_SCALE) |  \
 		BIT(IIO_CHAN_INFO_SAMP_FREQ),			\
+	.ext_info = icm42670_ext_info,				\
 	.scan_index = _index,					\
 	.scan_type = {						\
 		.sign = 's',					\
@@ -1199,18 +1247,23 @@ int icm42670_core_probe(struct regmap *regmap,
 						int chip_type, icm42670_bus_setup bus_setup)
 {
 	struct iio_dev *indio_dev;
+	struct icm42670_iio_state *st;
 	struct icm42670_data *data;
 	struct device *dev = regmap_get_device(regmap);
 	int ret;
 	struct irq_data *desc;
 	int irq_type;
 
-	indio_dev = devm_iio_device_alloc(dev, sizeof(*data));
+	indio_dev = devm_iio_device_alloc(dev, sizeof(*st));
 	if (!indio_dev)
 		return -ENOMEM;
 
-	data = iio_priv(indio_dev);
-	memset(data, 0, sizeof(struct icm42670_data));
+	st = iio_priv(indio_dev);
+	data = &st->data;
+	ret = icm42670_read_mount_matrices(dev, st);
+	if (ret)
+		return dev_err_probe(dev, ret, "Invalid mount matrix\n");
+
 	mutex_init(&data->lock);
 	data->chip_type = chip_type;
 	data->powerup_count = 0;

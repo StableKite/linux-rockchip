@@ -841,12 +841,9 @@
 				#size-cells = <0>;
 
 				tcon_top_mixer0_in: port@0 {
-					#address-cells = <1>;
-					#size-cells = <0>;
 					reg = <0>;
 
-					tcon_top_mixer0_in_mixer0: endpoint@0 {
-						reg = <0>;
+					tcon_top_mixer0_in_mixer0: endpoint {
 						remote-endpoint = <&mixer0_out_tcon_top_mixer0>;
 					};
 				};
@@ -863,12 +860,9 @@
 				};
 
 				tcon_top_hdmi_in: port@4 {
-					#address-cells = <1>;
-					#size-cells = <0>;
 					reg = <4>;
 
-					tcon_top_hdmi_in_tcon_tv: endpoint@0 {
-						reg = <0>;
+					tcon_top_hdmi_in_tcon_tv: endpoint {
 						remote-endpoint = <&tcon_tv_out_tcon_top>;
 					};
 				};

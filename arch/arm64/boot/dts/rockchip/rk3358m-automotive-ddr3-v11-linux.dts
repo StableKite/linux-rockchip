@@ -15,3 +15,8 @@
 	model = "Rockchip RK3358M AUTOMOTIVE DDR3 V11 Linux board";
 	compatible = "rockchip,rk3358m-automotive-ddr3-v11-linux", "rockchip,px30", "rockchip,rk3358";
 };
+
+&dsi {
+	/delete-property/ #address-cells;
+	/delete-property/ #size-cells;
+};

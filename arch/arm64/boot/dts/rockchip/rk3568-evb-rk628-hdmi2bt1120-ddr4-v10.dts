@@ -13,6 +13,8 @@
 	clock-frequency = <400000>;
 	status = "okay";
 
+	/delete-node/ rk628@50;
+
 	rk628_bt1120: rk628_bt1120@50 {
 		compatible = "rockchip,rk628-bt1120-v4l2";
 		reg = <0x50>;

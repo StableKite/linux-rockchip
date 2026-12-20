@@ -1391,11 +1391,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidphy1_out: endpoint@0 {
-				reg = <0>;
+			csidphy1_out: endpoint {
 				remote-endpoint = <&mipi1_csi2_input>;
 			};
 		};
@@ -1496,11 +1493,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidphy3_out: endpoint@0 {
-				reg = <0>;
+			csidphy3_out: endpoint {
 				remote-endpoint = <&mipi3_csi2_input>;
 			};
 		};
@@ -1550,11 +1544,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidphy4_out: endpoint@0 {
-				reg = <0>;
+			csidphy4_out: endpoint {
 				remote-endpoint = <&mipi4_csi2_input>;
 			};
 		};
@@ -2185,11 +2176,8 @@
 	status = "disabled";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp_vir0: endpoint@0 {
-			reg = <0>;
+		isp_vir0: endpoint {
 			remote-endpoint = <&mipi_lvds_sditf>;
 		};
 	};
@@ -2223,11 +2211,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi1_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi1_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in1>;
 			};
 		};
@@ -2282,11 +2267,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi3_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi3_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in3>;
 			};
 		};
@@ -2405,11 +2387,8 @@
 	status = "disabled";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp_vir1: endpoint@0 {
-			reg = <0>;
+		isp_vir1: endpoint {
 			remote-endpoint = <&mipi1_lvds_sditf>;
 		};
 	};
@@ -2511,3 +2490,17 @@
 &uart0 {
 	status = "okay";
 };
+
+/* Keep the unpopulated 0x36 options only in explicit camera profiles. */
+#if !defined(ROCKCHIP_KEEP_DORMANT_CAMERA_NODES) && !defined(RK3576_LUBANCAT_3_V2_CAM0_OV5647)
+/delete-node/ &ov5647_0;
+/delete-node/ &dcphy0_in_ov5647;
+#endif
+#if !defined(ROCKCHIP_KEEP_DORMANT_CAMERA_NODES) && !defined(RK3576_LUBANCAT_3_V2_CAM0_OV5648)
+/delete-node/ &ov5648_0;
+/delete-node/ &dcphy0_in_ov5648;
+#endif
+#if !defined(ROCKCHIP_KEEP_DORMANT_CAMERA_NODES) && !defined(RK3576_LUBANCAT_3_V2_CAM0_OV8858)
+/delete-node/ &ov8858_0;
+/delete-node/ &dcphy0_in_ov8858;
+#endif

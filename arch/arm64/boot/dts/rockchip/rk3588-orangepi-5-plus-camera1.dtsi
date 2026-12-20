@@ -4,6 +4,8 @@
  *
  */
 
+#include <dt-bindings/i2c/rockchip-shared-address.h>
+
 &mipi_dcphy0 {
     status = "okay";
 };
@@ -36,10 +38,8 @@
 		};
 		port@1 {
 		        reg = <1>;
-		        #address-cells = <1>;
-		        #size-cells = <0>;
-		        csidphy0_out: endpoint@0 {
-		                reg = <0>;
+
+		        csidphy0_out: endpoint {
 		                remote-endpoint = <&mipi2_csi2_input>;
 		        };
 		};
@@ -51,13 +51,18 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c3m0_xfer>;
 
-	vm149c_p1: vm149c-p1@c {
-		compatible = "silicon touch,vm149c";
-		status = "disabled";
-		reg = <0x0c>;
-		rockchip,camera-module-index = <1>;
-		rockchip,camera-module-facing = "back";
-	};
+	RK_I2C_SHARED_BEGIN(c)
+		vm149c_p1: RK_I2C_SHARED_NODE(vm149c-p1, 0, c) {
+			compatible = "silicon touch,vm149c";
+			status = "disabled";
+			reg = <RK_I2C_SHARED_REG(0, c)>;
+			rockchip,camera-module-index = <1>;
+			rockchip,camera-module-facing = "back";
+		};
+	RK_I2C_SHARED_END
+};
+
+&i2c3 {
 
 	ov13850_1: ov13850-1@10 {
 		compatible = "ovti,ov13850";
@@ -82,16 +87,21 @@
 		};
 	};
 
-	dw9714_p1: dw9714-p1@c {
-		compatible = "dongwoon,dw9714";
-		status = "disabled";
-		reg = <0x0c>;
-		rockchip,camera-module-index = <0>;
-		rockchip,vcm-start-current = <10>;
-		rockchip,vcm-rated-current = <85>;
-		rockchip,vcm-step-mode = <5>;
-		rockchip,camera-module-facing = "back";
-	};
+	RK_I2C_SHARED_BEGIN(c)
+		dw9714_p1: RK_I2C_SHARED_NODE(dw9714-p1, 1, c) {
+			compatible = "dongwoon,dw9714";
+			status = "disabled";
+			reg = <RK_I2C_SHARED_REG(1, c)>;
+			rockchip,camera-module-index = <0>;
+			rockchip,vcm-start-current = <10>;
+			rockchip,vcm-rated-current = <85>;
+			rockchip,vcm-step-mode = <5>;
+			rockchip,camera-module-facing = "back";
+		};
+	RK_I2C_SHARED_END
+};
+
+&i2c3 {
 
 	ov13855_1: ov13855-1@36 {
 		compatible = "ovti,ov13855";
@@ -133,10 +143,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
-			mipi2_csi2_output: endpoint@0 {
-				reg = <0>;
+
+			mipi2_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in2>;
 			};
 		};
@@ -180,11 +188,15 @@
 &rkisp0_vir1 {
 	status = "disabled";
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-		isp0_vir1: endpoint@0 {
-			reg = <0>;
+
+		isp0_vir1: endpoint {
 			remote-endpoint = <&mipi2_lvds_sditf>;
 		};
 	};
 };
+
+#ifdef ROCKCHIP_I2C_SHARED_ADDRESSES
+&i2c3 {
+	rockchip,probe-order = <0xc 0>, <0x10 0>, <0xc 1>, <0x36 0>;
+};
+#endif

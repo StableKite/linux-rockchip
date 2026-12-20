@@ -19,12 +19,6 @@
 		__overlay__ {
 			#address-cells = <1>;
 			#size-cells = <0>;
-            spidev@1 {
-                compatible = "spidev";
-                reg = <1>;
-                status = "disabled";
-            };
-
             m6108: mm6108@1 {
             	compatible = "morse,mm610x-spi";
             	reg = <1>;
@@ -49,6 +43,14 @@
 		};
 	};
 };
+
+	fragment@2 {
+		target-path = "/spi@2ad20000/spidev@1";
+		__overlay__ {
+			compatible = "spidev";
+			status = "disabled";
+		};
+	};
 
 };
 

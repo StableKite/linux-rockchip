@@ -2,7 +2,7 @@
 #include "sun50i-h616.dtsi"
 
 / {
-	soc {
+	SUNXI_SOC_NODE {
 		gpu: gpu@1800000 {
 			compatible = "allwinner,sun50i-h616-mali",
 				     "arm,mali-bifrost";

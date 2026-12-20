@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: (GPL-2.0+ OR MIT) */
 
+#include "sunxi-soc-path.h"
+
 &{/aliases} {
-	ethernet0 = "/soc/ethernet@5030000";
+	ethernet0 = SUNXI_SOC_EMAC1_PATH;
 };
 
 &emac1 {

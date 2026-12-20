@@ -588,6 +588,7 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c8m2_xfer>;
 
+#ifdef ROCKCHIP_LEGACY_ICM42607
 	icm42607_acc: icm_acc@68 {
 		status = "okay";
 		compatible = "icm42607_acc";
@@ -607,6 +608,18 @@
 		type = <SENSOR_TYPE_GYROSCOPE>;
 		layout = <6>;
 	};
+#else
+	icm42607: imu@68 {
+		compatible = "invensense,icm42607";
+		reg = <0x68>;
+		int1-gpios = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>;
+		interrupt-parent = <&gpio0>;
+		interrupts = <RK_PC1 IRQ_TYPE_EDGE_RISING>;
+		mount-matrix = "0", "-1", "0",
+			       "-1", "0", "0",
+			       "0", "0", "-1";
+	};
+#endif
 };
 
 &i2c9 {
@@ -1096,11 +1109,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidphy3_out: endpoint@0 {
-				reg = <0>;
+			csidphy3_out: endpoint {
 				remote-endpoint = <&mipi3_csi2_input>;
 			};
 		};
@@ -1169,11 +1179,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi3_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi3_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi3_in0>;
 			};
 		};
@@ -1220,11 +1227,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp_vir0_in0: endpoint@0 {
-			reg = <0>;
+		isp_vir0_in0: endpoint {
 			remote-endpoint = <&mipi_lvds3_sditf>;
 		};
 	};

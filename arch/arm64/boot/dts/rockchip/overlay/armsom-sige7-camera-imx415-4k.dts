@@ -7,6 +7,12 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 
 / {
+	metadata {
+		compatible = "rockchip,rk3588-armsom-sige7", "bananapi,m7";
+		title = "Enable IMX415 on both CSI ports";
+		category = "camera";
+	};
+
 	fragment@0 {
 		target = <&i2c3>;
 

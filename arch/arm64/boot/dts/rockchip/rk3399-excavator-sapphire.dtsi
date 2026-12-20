@@ -4,6 +4,7 @@
  *
  */
 
+#include <dt-bindings/i2c/rockchip-shared-address.h>
 #include "rk3399-sapphire.dtsi"
 #include <dt-bindings/sensor-dev.h>
 / {
@@ -171,40 +172,42 @@
 	i2c-scl-rising-time-ns = <600>;
 	i2c-scl-falling-time-ns = <20>;
 
+	RK_I2C_SHARED_BEGIN(68)
 #ifdef ROCKCHIP_LEGACY_MPU6500
-	mpu6500@68 {
-		status = "disabled";
-		compatible = "invensense,mpu6500";
-		reg = <0x68>;
-		irq-gpio = <&gpio1 22 IRQ_TYPE_EDGE_RISING>;
-		mpu-int_config = <0x10>;
-		mpu-level_shifter = <0>;
-		mpu-orientation = <0 1 0 1 0 0 0 0 1>;
-		orientation-x= <1>;
-		orientation-y= <0>;
-		orientation-z= <0>;
-		mpu-debug = <1>;
-	};
+		RK_I2C_SHARED_NODE(mpu6500, 2, 68) {
+			status = "disabled";
+			compatible = "invensense,mpu6500";
+			reg = <RK_I2C_SHARED_REG(2, 68)>;
+			irq-gpio = <&gpio1 22 IRQ_TYPE_EDGE_RISING>;
+			mpu-int_config = <0x10>;
+			mpu-level_shifter = <0>;
+			mpu-orientation = <0 1 0 1 0 0 0 0 1>;
+			orientation-x= <1>;
+			orientation-y= <0>;
+			orientation-z= <0>;
+			mpu-debug = <1>;
+		};
 #endif
 
-	mpu6500_acc: mpu_acc@68 {
-		compatible = "mpu6500_acc";
-		reg = <0x68>;
-		irq-gpio = <&gpio1 22 IRQ_TYPE_EDGE_RISING>;
-		irq_enable = <0>;
-		poll_delay_ms = <30>;
-		type = <SENSOR_TYPE_ACCEL>;
-		layout = <2>;
-	};
+		mpu6500_acc: RK_I2C_SHARED_NODE(mpu_acc, 0, 68) {
+			compatible = "mpu6500_acc";
+			reg = <RK_I2C_SHARED_REG(0, 68)>;
+			irq-gpio = <&gpio1 22 IRQ_TYPE_EDGE_RISING>;
+			irq_enable = <0>;
+			poll_delay_ms = <30>;
+			type = <SENSOR_TYPE_ACCEL>;
+			layout = <2>;
+		};
 
-	mpu6500_gyro: mpu_gyro@68 {
-		compatible = "mpu6500_gyro";
-		reg = <0x68>;
-		irq_enable = <0>;
-		poll_delay_ms = <30>;
-		type = <SENSOR_TYPE_GYROSCOPE>;
-		layout = <2>;
-	};
+		mpu6500_gyro: RK_I2C_SHARED_NODE(mpu_gyro, 1, 68) {
+			compatible = "mpu6500_gyro";
+			reg = <RK_I2C_SHARED_REG(1, 68)>;
+			irq_enable = <0>;
+			poll_delay_ms = <30>;
+			type = <SENSOR_TYPE_GYROSCOPE>;
+			layout = <2>;
+		};
+	RK_I2C_SHARED_END
 };
 
 &pcie0 {

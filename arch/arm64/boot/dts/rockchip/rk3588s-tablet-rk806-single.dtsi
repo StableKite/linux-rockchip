@@ -4,6 +4,7 @@
  *
  */
 
+#include <dt-bindings/i2c/rockchip-shared-address.h>
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/pwm/pwm.h>
 #include <dt-bindings/pinctrl/rockchip.h>
@@ -1257,34 +1258,36 @@
 	//pinctrl-0 = <&i2c5m3_xfer>;
 	pinctrl-0 = <&i2c5m0_xfer>;
 
-	ls_ucs14620: light@38 {
-		compatible = "ls_ucs14620";
-		status = "okay";
-		reg = <0x38>;
-		type = <SENSOR_TYPE_LIGHT>;
-		irq_enable = <0>;
-		als_threshold_high = <100>;
-		als_threshold_low = <10>;
-		als_ctrl_gain = <3>;/* 0:x1 1:x4 2:x16 3:x64 */
-		als_ctrl_time = <0x9f>;
-		poll_delay_ms = <100>;
-	};
+	RK_I2C_SHARED_BEGIN(38)
+		ls_ucs14620: RK_I2C_SHARED_NODE(light, 0, 38) {
+			compatible = "ls_ucs14620";
+			status = "okay";
+			reg = <RK_I2C_SHARED_REG(0, 38)>;
+			type = <SENSOR_TYPE_LIGHT>;
+			irq_enable = <0>;
+			als_threshold_high = <100>;
+			als_threshold_low = <10>;
+			als_ctrl_gain = <3>;/* 0:x1 1:x4 2:x16 3:x64 */
+			als_ctrl_time = <0x9f>;
+			poll_delay_ms = <100>;
+		};
 
-	ps_ucs14620: proximity@38 {
-		status = "okay";
-		compatible = "ps_ucs14620";
-		reg = <0x38>;
-		type = <SENSOR_TYPE_PROXIMITY>;
-		//pinctrl-names = "default";
-		//pinctrl-0 = <&gpio3_c6>;
-		irq-gpio = <&gpio3 RK_PC6 IRQ_TYPE_LEVEL_LOW>;
-		irq_enable = <0>;
-		ps_threshold_high = <0x20>;
-		ps_threshold_low = <0x1d>;
-		ps_ctrl_gain = <3>; /* 0:x1 1:x2 2:x5 3:x8 */
-		ps_led_current = <3>; /* 0:12.5mA 1:100mA 2:150mA 3:200mA*/
-		poll_delay_ms = <100>;
-	};
+		ps_ucs14620: RK_I2C_SHARED_NODE(proximity, 1, 38) {
+			status = "okay";
+			compatible = "ps_ucs14620";
+			reg = <RK_I2C_SHARED_REG(1, 38)>;
+			type = <SENSOR_TYPE_PROXIMITY>;
+			//pinctrl-names = "default";
+			//pinctrl-0 = <&gpio3_c6>;
+			irq-gpio = <&gpio3 RK_PC6 IRQ_TYPE_LEVEL_LOW>;
+			irq_enable = <0>;
+			ps_threshold_high = <0x20>;
+			ps_threshold_low = <0x1d>;
+			ps_ctrl_gain = <3>; /* 0:x1 1:x2 2:x5 3:x8 */
+			ps_led_current = <3>; /* 0:12.5mA 1:100mA 2:150mA 3:200mA*/
+			poll_delay_ms = <100>;
+		};
+	RK_I2C_SHARED_END
 
 	regulator@3e {
 		compatible = "tps65132";

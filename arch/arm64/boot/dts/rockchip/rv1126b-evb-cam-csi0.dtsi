@@ -131,9 +131,36 @@
 		};
 	};
 
-	imx327: imx327@1a {
-		compatible = "sony,imx327";
+#if defined(ROCKCHIP_RV1126B_CSI0_SHARED_ADDRESS) && \
+	!defined(ROCKCHIP_RV1126B_CSI0_LEGACY) && \
+	!defined(ROCKCHIP_KEEP_DORMANT_CAMERA_NODES) && \
+	!defined(RV1126B_KEEP_SINGLE_CSI0_ALTERNATIVES)
+#define RV1126B_CSI0_ADDRESS_GROUP
+#define RV1126B_CSI0_IMX327_NODE imx327@0
+#define RV1126B_CSI0_IMX415_NODE imx415@1
+#define RV1126B_CSI0_IMX586_NODE imx586@2
+#define RV1126B_CSI0_IMX327_REG 0
+#define RV1126B_CSI0_IMX415_REG 1
+#define RV1126B_CSI0_IMX586_REG 2
+#else
+#define RV1126B_CSI0_IMX327_NODE imx327@1a
+#define RV1126B_CSI0_IMX415_NODE imx415@1a
+#define RV1126B_CSI0_IMX586_NODE imx586@1a
+#define RV1126B_CSI0_IMX327_REG 0x1a
+#define RV1126B_CSI0_IMX415_REG 0x1a
+#define RV1126B_CSI0_IMX586_REG 0x1a
+#endif
+
+#ifdef RV1126B_CSI0_ADDRESS_GROUP
+	shared-address@1a {
+		compatible = "rockchip,i2c-shared-address";
 		reg = <0x1a>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+#endif
+	imx327: RV1126B_CSI0_IMX327_NODE {
+		compatible = "sony,imx327";
+		reg = <RV1126B_CSI0_IMX327_REG>;
 		clocks = <&cru CLK_MIPI0_OUT2IO>;
 		clock-names = "xvclk";
 		reset-gpios = <&gpio4 RK_PA7 GPIO_ACTIVE_HIGH>;
@@ -152,9 +179,9 @@
 		};
 	};
 
-	imx415: imx415@1a {
+	imx415: RV1126B_CSI0_IMX415_NODE {
 		compatible = "sony,imx415";
-		reg = <0x1a>;
+		reg = <RV1126B_CSI0_IMX415_REG>;
 		clocks = <&cru CLK_MIPI0_OUT2IO>;
 		clock-names = "xvclk";
 		reset-gpios = <&gpio4 RK_PA7 GPIO_ACTIVE_LOW>;
@@ -172,9 +199,9 @@
 		};
 	};
 
-	imx586: imx586@1a {
+	imx586: RV1126B_CSI0_IMX586_NODE {
 		compatible = "sony,imx586";
-		reg = <0x1a>;
+		reg = <RV1126B_CSI0_IMX586_REG>;
 		clocks = <&cru CLK_MIPI0_OUT2IO>;
 		clock-names = "xvclk";
 		reset-gpios = <&gpio4 RK_PA7 GPIO_ACTIVE_HIGH>;
@@ -191,6 +218,17 @@
 			};
 		};
 	};
+
+#ifdef RV1126B_CSI0_ADDRESS_GROUP
+	};
+#undef RV1126B_CSI0_ADDRESS_GROUP
+#endif
+#undef RV1126B_CSI0_IMX327_NODE
+#undef RV1126B_CSI0_IMX415_NODE
+#undef RV1126B_CSI0_IMX586_NODE
+#undef RV1126B_CSI0_IMX327_REG
+#undef RV1126B_CSI0_IMX415_REG
+#undef RV1126B_CSI0_IMX586_REG
 
 	sc450ai: sc450ai@30 {
 		compatible = "smartsens,sc450ai";
@@ -443,3 +481,24 @@
 &rkvpss_vir0 {
 	status = "okay";
 };
+
+#if defined(ROCKCHIP_RV1126B_CSI0_FILTER) && !defined(ROCKCHIP_KEEP_RV1126B_CSI0_VARIANTS) && \
+	!defined(ROCKCHIP_KEEP_DORMANT_CAMERA_NODES) && !defined(RV1126B_KEEP_SINGLE_CSI0_ALTERNATIVES)
+#define RV1126B_CSI0_OMIT_UNBUILT_SENSORS
+/delete-node/ &sc635hai;
+/delete-node/ &ox03c10;
+/delete-node/ &os12d40;
+/delete-node/ &csi_dphy_input6;
+/delete-node/ &csi_dphy_input8;
+/delete-node/ &csi_dphy_input10;
+#endif
+
+#if defined(ROCKCHIP_RV1126B_SMARTSENS_FILTER) && !defined(ROCKCHIP_KEEP_RV1126B_CSI0_VARIANTS) && \
+	!defined(ROCKCHIP_KEEP_RV1126B_SMARTSENS_VARIANTS) && !defined(ROCKCHIP_KEEP_DORMANT_CAMERA_NODES) && \
+	!defined(RV1126B_KEEP_SINGLE_CSI0_ALTERNATIVES)
+#define RV1126B_CSI0_OMIT_SC450AI
+/delete-node/ &sc450ai;
+#ifndef RV1126BP_CSI0_SC450AI_ON_I2C1
+/delete-node/ &csi_dphy_input0;
+#endif
+#endif

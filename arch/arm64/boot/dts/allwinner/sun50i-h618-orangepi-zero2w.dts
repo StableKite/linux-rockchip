@@ -33,7 +33,7 @@
 	};
 };
 
-&{/soc} {
+SUNXI_SOC_REF {
 		hdmi: hdmi@6000000 {
 			compatible = "allwinner,sun50i-h616-dw-hdmi",
 				     "allwinner,sun50i-h6-dw-hdmi";

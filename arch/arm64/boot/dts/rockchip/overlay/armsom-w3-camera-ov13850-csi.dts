@@ -7,6 +7,12 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 
 / {
+	metadata {
+		compatible = "rockchip,rk3588-armsom-w3";
+		title = "Enable OV13850 on CSI";
+		category = "camera";
+	};
+
 	fragment@0 {
 		target = <&i2c3>;
 

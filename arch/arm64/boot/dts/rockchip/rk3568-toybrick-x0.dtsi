@@ -228,11 +228,13 @@
 			#address-cells = <1>;
 			#size-cells = <0>;
 
+#ifdef ROCKCHIP_KEEP_DORMANT_CAMERA_NODES
 			mipi_in_ucam0: endpoint@1 {
 				reg = <1>;
 				remote-endpoint = <&ucam_out0>;
 				data-lanes = <1 2>;
 			};
+#endif
 			mipi_in_ucam1: endpoint@2 {
 				reg = <2>;
 				remote-endpoint = <&gc8034_out>;
@@ -357,6 +359,7 @@
 		};
 	};
 
+#ifdef ROCKCHIP_KEEP_DORMANT_CAMERA_NODES
     ov9750_1: ov9750_1@36 {
 		compatible = "ovti,ov9750";
 		reg = <0x36>;
@@ -378,6 +381,7 @@
 			};
 		};
 	};
+#endif
 
 	ov5695: ov5695@36 {
 		status = "okay";
@@ -403,25 +407,13 @@
 	};
 };
 
+/delete-node/ &mxc6655xa;
+
 &i2c5 {
 	status = "okay";
 
-	gs_mxc6655xa: gs_mxc6655xa@15 {
+	mxc6655xa: gs_mxc6655xa: gs_mxc6655xa@15 {
 		status = "okay";
-		compatible = "gs_mxc6655xa";
-		pinctrl-names = "default";
-		pinctrl-0 = <&mxc6655xa_irq_pin>;
-		reg = <0x15>;
-		irq-gpio = <&gpio3 RK_PC1 IRQ_TYPE_LEVEL_LOW>;
-		irq_enable = <0>;
-		poll_delay_ms = <30>;
-		type = <SENSOR_TYPE_ACCEL>;
-		power-off-in-suspend = <1>;
-		layout = <1>;
-	};
-
-    mxc6655xa: mxc6655xa@15 {
-		status = "disabled";
 		compatible = "gs_mxc6655xa";
 		pinctrl-names = "default";
 		pinctrl-0 = <&mxc6655xa_irq_pin>;

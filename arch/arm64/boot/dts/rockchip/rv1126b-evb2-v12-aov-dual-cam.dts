@@ -23,6 +23,7 @@
 };
 
 /* These base-board inputs are replaced by the graph above. */
+#ifdef ROCKCHIP_KEEP_DORMANT_CAMERA_NODES
 &sc450ai {
 	status = "disabled";
 };
@@ -38,3 +39,11 @@
 &imx415_out {
 	/delete-property/ remote-endpoint;
 };
+#else
+#ifndef RV1126B_CSI0_OMIT_SC450AI
+/delete-node/ &sc450ai;
+#endif
+/delete-node/ &imx415;
+#endif
+
+#include "rv1126b-evb-single-csi0-alternatives.dtsi"

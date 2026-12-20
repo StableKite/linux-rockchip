@@ -59,7 +59,7 @@ static const struct spi_device_id icm42670_spi_id[] = {
 };
 MODULE_DEVICE_TABLE(spi, icm42670_spi_id);
 
-static const struct acpi_device_id icm42670_acpi_match[] = {
+static const struct acpi_device_id icm42670_acpi_match[] __maybe_unused = {
 	{"ICM42607", 0},
 	{"ICM42670", 0},
 	{ }

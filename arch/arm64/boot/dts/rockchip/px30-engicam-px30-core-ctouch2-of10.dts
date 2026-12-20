@@ -77,3 +77,8 @@
 &vopl_mmu {
 	status = "okay";
 };
+
+&dsi {
+	/delete-property/ #address-cells;
+	/delete-property/ #size-cells;
+};

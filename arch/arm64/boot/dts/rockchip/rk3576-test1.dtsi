@@ -433,6 +433,7 @@
 &i2c3 {
 	status = "okay";
 
+#ifdef ROCKCHIP_LEGACY_ICM42607
 	icm42607_acc: icm_acc@68 {
 		status = "okay";
 		compatible = "icm42607_acc";
@@ -452,6 +453,18 @@
 		type = <SENSOR_TYPE_GYROSCOPE>;
 		layout = <0>;
 	};
+#else
+	icm42607: imu@68 {
+		compatible = "invensense,icm42607";
+		reg = <0x68>;
+		int1-gpios = <&gpio1 RK_PD5 GPIO_ACTIVE_HIGH>;
+		interrupt-parent = <&gpio1>;
+		interrupts = <RK_PD5 IRQ_TYPE_EDGE_RISING>;
+		mount-matrix = "1", "0", "0",
+			       "0", "1", "0",
+			       "0", "0", "1";
+	};
+#endif
 };
 
 &i2c7 {

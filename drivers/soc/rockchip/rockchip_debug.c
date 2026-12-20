@@ -84,8 +84,9 @@
 #define NUM_CPU_SAMPLES			100
 #define NUM_SAMPLES_TO_PRINT		32
 
-static void __iomem *rockchip_cpu_debug[16];
-static void __iomem *rockchip_cs_pmu[16];
+/* Keep one trailing NULL entry for the sampling loops. */
+static void __iomem *rockchip_cpu_debug[17];
+static void __iomem *rockchip_cs_pmu[17];
 static bool edpcsr_present;
 static char log_buf[1024];
 
@@ -593,6 +594,9 @@ static const struct of_device_id rockchip_debug_dt_match[] __initconst = {
 	{
 		.compatible = "rockchip,debug",
 	},
+	{
+		.compatible = "rockchip,rk3399-debug",
+	},
 	{ /* sentinel */ },
 };
 
@@ -604,46 +608,85 @@ static const struct of_device_id rockchip_cspmu_dt_match[] __initconst = {
 	{ /* sentinel */ },
 };
 
+static void rockchip_unmap_registers(void __iomem **bases)
+{
+	for (; *bases; bases++) {
+		iounmap(*bases);
+		*bases = NULL;
+	}
+}
+
+static int __init rockchip_map_cpu_debug(struct device_node *np)
+{
+	bool shared = of_device_is_compatible(np, "rockchip,rk3399-debug");
+	unsigned int limit = ARRAY_SIZE(rockchip_cpu_debug) - 1;
+	unsigned int i;
+
+	if (shared) {
+		if (of_count_phandle_with_args(np, "rockchip,core-debug", NULL) != 6)
+			return -EINVAL;
+		limit = 6;
+	}
+
+	for (i = 0; i < limit; i++) {
+		if (shared) {
+			struct device_node *core;
+
+			core = of_parse_phandle(np, "rockchip,core-debug", i);
+			if (core && of_device_is_compatible(core, "arm,coresight-cpu-debug"))
+				rockchip_cpu_debug[i] = of_iomap(core, 0);
+			of_node_put(core);
+		} else {
+			rockchip_cpu_debug[i] = of_iomap(np, i);
+		}
+		if (!rockchip_cpu_debug[i])
+			break;
+	}
+
+	if (shared && i != limit) {
+		rockchip_unmap_registers(rockchip_cpu_debug);
+		return -ENODEV;
+	}
+
+	return i ? (int)i : -ENODEV;
+}
+
 static int __init rockchip_debug_init(void)
 {
-	int i;
+	struct device_node *debug_np, *cspmu_np;
+	int i, count;
 	u32 pcs;
-	struct device_node *debug_np = NULL, *cspmu_np = NULL;
 
 	debug_np = of_find_matching_node_and_match(NULL,
 				rockchip_debug_dt_match, NULL);
+	if (!debug_np)
+		return -ENODEV;
 
-	if (debug_np) {
-		i = -1;
-		do {
-			i++;
-			rockchip_cpu_debug[i] = of_iomap(debug_np, i);
-		} while (rockchip_cpu_debug[i]);
-		of_node_put(debug_np);
-	}
+	count = rockchip_map_cpu_debug(debug_np);
+	of_node_put(debug_np);
+	if (count < 0)
+		return count;
 
 	cspmu_np = of_find_matching_node_and_match(NULL,
 				rockchip_cspmu_dt_match, NULL);
-
 	if (cspmu_np) {
-		i = -1;
-		do {
-			i++;
+		for (i = 0; i < count; i++) {
 			rockchip_cs_pmu[i] = of_iomap(cspmu_np, i);
-		} while (rockchip_cs_pmu[i]);
+			if (!rockchip_cs_pmu[i])
+				break;
+		}
 		of_node_put(cspmu_np);
 	}
-
-	if (!debug_np)
-		return -ENODEV;
 
 	pcs = readl(rockchip_cpu_debug[0] + EDDEVID) & 0xf;
 	/* 0x3 EDPCSR, EDCIDSR, and EDVIDSR are implemented */
 	if (pcs == 0x3)
 		edpcsr_present = true;
 
-	if (!edpcsr_present && !cspmu_np)
+	if (!edpcsr_present && !rockchip_cs_pmu[0]) {
+		rockchip_unmap_registers(rockchip_cpu_debug);
 		return -ENODEV;
+	}
 
 	atomic_notifier_chain_register(&panic_notifier_list,
 				       &rockchip_panic_nb);
@@ -662,8 +705,6 @@ arch_initcall(rockchip_debug_init);
 
 static void __exit rockchip_debug_exit(void)
 {
-	int i = 0;
-
 	atomic_notifier_chain_unregister(&panic_notifier_list,
 					 &rockchip_panic_nb);
 	if (IS_ENABLED(CONFIG_NO_GKI)) {
@@ -675,12 +716,8 @@ static void __exit rockchip_debug_exit(void)
 						 &rockchip_rcu_stall_nb);
 	}
 
-	while (rockchip_cpu_debug[i])
-		iounmap(rockchip_cpu_debug[i++]);
-
-	i = 0;
-	while (rockchip_cs_pmu[i])
-		iounmap(rockchip_cs_pmu[i++]);
+	rockchip_unmap_registers(rockchip_cpu_debug);
+	rockchip_unmap_registers(rockchip_cs_pmu);
 }
 module_exit(rockchip_debug_exit);
 

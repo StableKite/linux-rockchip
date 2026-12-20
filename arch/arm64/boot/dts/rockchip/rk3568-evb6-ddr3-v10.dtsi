@@ -6,6 +6,7 @@
 
 /dts-v1/;
 
+#include <dt-bindings/i2c/rockchip-shared-address.h>
 #include "rk3568.dtsi"
 #include "rk3568-evb.dtsi"
 
@@ -136,6 +137,10 @@
 };
 
 &i2c4 {
+#ifdef ROCKCHIP_I2C_SHARED_ADDRESSES
+	/* The 0x37 sensor shares reset and power control with the 0x36 candidates. */
+	rockchip,probe-order = <0x0c 0>, <0x36 0>, <0x37 0>, <0x36 1>;
+#endif
 	status = "okay";
 
 	dw9714: dw9714@c {
@@ -149,29 +154,34 @@
 		rockchip,camera-module-facing = "back";
 	};
 
-	os04a10: os04a10@36 {
-		compatible = "ovti,os04a10";
-		reg = <0x36>;
-		clocks = <&cru CLK_CAM0_OUT>;
-		clock-names = "xvclk";
-		power-domains = <&power RK3568_PD_VI>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&cam_clkout0>;
-		reset-gpios = <&gpio2 RK_PD5 GPIO_ACTIVE_LOW>;
-		pwdn-gpios = <&gpio4 RK_PA6 GPIO_ACTIVE_HIGH>;
-		/* power-gpios = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>; */
-		rockchip,camera-module-index = <0>;
-		rockchip,camera-module-facing = "back";
-		rockchip,camera-module-name = "CMK-OT1607-FV1";
-		/* rockchip,camera-module-lens-name = "M12-4IR-4MP-F16"; */
-		rockchip,camera-module-lens-name = "M12-40IRC-4MP-F16";
-		port {
-			ucam_out0: endpoint {
-				remote-endpoint = <&mipi_in_ucam0>;
-				data-lanes = <1 2 3 4>;
+	RK_I2C_SHARED_BEGIN(36)
+		os04a10: RK_I2C_SHARED_NODE(os04a10, 0, 36) {
+			compatible = "ovti,os04a10";
+			reg = <RK_I2C_SHARED_REG(0, 36)>;
+			clocks = <&cru CLK_CAM0_OUT>;
+			clock-names = "xvclk";
+			power-domains = <&power RK3568_PD_VI>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&cam_clkout0>;
+			reset-gpios = <&gpio2 RK_PD5 GPIO_ACTIVE_LOW>;
+			pwdn-gpios = <&gpio4 RK_PA6 GPIO_ACTIVE_HIGH>;
+			/* power-gpios = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>; */
+			rockchip,camera-module-index = <0>;
+			rockchip,camera-module-facing = "back";
+			rockchip,camera-module-name = "CMK-OT1607-FV1";
+			/* rockchip,camera-module-lens-name = "M12-4IR-4MP-F16"; */
+			rockchip,camera-module-lens-name = "M12-40IRC-4MP-F16";
+			port {
+				ucam_out0: endpoint {
+					remote-endpoint = <&mipi_in_ucam0>;
+					data-lanes = <1 2 3 4>;
+				};
 			};
 		};
-	};
+	RK_I2C_SHARED_END
+};
+
+&i2c4 {
 	gc8034: gc8034@37 {
 		compatible = "galaxycore,gc8034";
 		reg = <0x37>;
@@ -195,29 +205,34 @@
 			};
 		};
 	};
-	ov5695: ov5695@36 {
-		status = "okay";
-		compatible = "ovti,ov5695";
-		reg = <0x36>;
-		clocks = <&cru CLK_CAM0_OUT>;
-		clock-names = "xvclk";
-		power-domains = <&power RK3568_PD_VI>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&cam_clkout0>;
-		reset-gpios = <&gpio2 RK_PD5 GPIO_ACTIVE_LOW>;
-		pwdn-gpios = <&gpio4 RK_PA6 GPIO_ACTIVE_HIGH>;
-		rockchip,camera-module-index = <0>;
-		rockchip,camera-module-facing = "back";
-		rockchip,camera-module-name = "TongJu";
-		rockchip,camera-module-lens-name = "CHT842-MD";
-		lens-focus = <&dw9714>;
-		port {
-			ov5695_out: endpoint {
-				remote-endpoint = <&mipi_in_ucam2>;
-				data-lanes = <1 2>;
+	RK_I2C_SHARED_BEGIN(36)
+		ov5695: RK_I2C_SHARED_NODE(ov5695, 1, 36) {
+			status = "okay";
+			compatible = "ovti,ov5695";
+			reg = <RK_I2C_SHARED_REG(1, 36)>;
+			clocks = <&cru CLK_CAM0_OUT>;
+			clock-names = "xvclk";
+			power-domains = <&power RK3568_PD_VI>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&cam_clkout0>;
+			reset-gpios = <&gpio2 RK_PD5 GPIO_ACTIVE_LOW>;
+			pwdn-gpios = <&gpio4 RK_PA6 GPIO_ACTIVE_HIGH>;
+			rockchip,camera-module-index = <0>;
+			rockchip,camera-module-facing = "back";
+			rockchip,camera-module-name = "TongJu";
+			rockchip,camera-module-lens-name = "CHT842-MD";
+			lens-focus = <&dw9714>;
+			port {
+				ov5695_out: endpoint {
+					remote-endpoint = <&mipi_in_ucam2>;
+					data-lanes = <1 2>;
+				};
 			};
 		};
-	};
+	RK_I2C_SHARED_END
+};
+
+&i2c4 {
 };
 
 &i2c5 {

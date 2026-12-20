@@ -4,6 +4,7 @@
  *
  */
 
+#include <dt-bindings/i2c/rockchip-shared-address.h>
 &csi2_dcphy0 {
 	status = "okay";
 
@@ -65,146 +66,155 @@
 	status = "okay";
 	pinctrl-0 = <&i2c4m3_xfer>;
 
-	imx415: imx415@1a {
-		compatible = "sony,imx415";
-		reg = <0x1a>;
-		clocks = <&cru CLK_MIPI_CAMERAOUT_M0>;
-		clock-names = "xvclk";
-		pinctrl-names = "default";
-		pinctrl-0 = <&cam_clk0m0_clk0>;
-		power-domains = <&power RK3576_PD_VI>;
-		avdd-supply = <&vcc_mipidcphy0>;
-		// reset-gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
-		rockchip,camera-module-index = <0>;
-		rockchip,camera-module-facing = "back";
-		rockchip,camera-module-name = "CMK-OT2022-PX1";
-		rockchip,camera-module-lens-name = "IR0147-50IRC-8M-F20";
-		port {
-			imx415_out0: endpoint {
-				remote-endpoint = <&mipi_in_ucam0>;
-				data-lanes = <1 2 3 4>;
+	RK_I2C_SHARED_BEGIN(1a)
+		imx415: RK_I2C_SHARED_NODE(imx415, 0, 1a) {
+			compatible = "sony,imx415";
+			reg = <RK_I2C_SHARED_REG(0, 1a)>;
+			clocks = <&cru CLK_MIPI_CAMERAOUT_M0>;
+			clock-names = "xvclk";
+			pinctrl-names = "default";
+			pinctrl-0 = <&cam_clk0m0_clk0>;
+			power-domains = <&power RK3576_PD_VI>;
+			avdd-supply = <&vcc_mipidcphy0>;
+			// reset-gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
+			rockchip,camera-module-index = <0>;
+			rockchip,camera-module-facing = "back";
+			rockchip,camera-module-name = "CMK-OT2022-PX1";
+			rockchip,camera-module-lens-name = "IR0147-50IRC-8M-F20";
+			port {
+				imx415_out0: endpoint {
+					remote-endpoint = <&mipi_in_ucam0>;
+					data-lanes = <1 2 3 4>;
+				};
 			};
 		};
-	};
 
-	imx464_0: imx464-0@1a {
-		compatible = "sony,imx464";
-		status = "okay";
-		reg = <0x1a>;
-		clocks = <&cru CLK_MIPI_CAMERAOUT_M0>;
-		clock-names = "xvclk";
-		power-domains = <&power RK3576_PD_VI>;
-		// reset-gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
-		pwdn-gpios = <&gpio3 RK_PD4 GPIO_ACTIVE_HIGH>;//rk3576 evb1 NC as default
-		pinctrl-names = "default";
-		pinctrl-0 = <&cam_clk0m0_clk0>;
-		avdd-supply = <&vcc_mipidcphy0>;
-		rockchip,camera-module-index = <0>;
-		rockchip,camera-module-facing = "back";
-		rockchip,camera-module-name = "CMK-OT1980-PX1";
-		rockchip,camera-module-lens-name = "SHG102";
-		port {
-			imx464_out0: endpoint {
-				remote-endpoint = <&mipi_in_ucam1>;
-				data-lanes = <1 2>;
-			};
-		};
-	};
 
-	sc4336: sc4336@30 {
-		compatible = "smartsens,sc4336";
-		status = "okay";
-		reg = <0x30>;
-		clocks = <&cru CLK_MIPI_CAMERAOUT_M0>;
-		clock-names = "xvclk";
-		power-domains = <&power RK3576_PD_VI>;
-		pinctrl-names = "default";
-		//reset-gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
-		pwdn-gpios = <&gpio3 RK_PD4 GPIO_ACTIVE_HIGH>;//rk3576 evb1 NC as default
-		pinctrl-0 = <&cam_clk0m0_clk0>;
-		avdd-supply = <&vcc_mipidcphy0>;
-		rockchip,camera-module-index = <0>;
-		rockchip,camera-module-facing = "back";
-		rockchip,camera-module-name = "OT01";
-		rockchip,camera-module-lens-name = "40IRC_F16";
-		port {
-			sc4336_out: endpoint {
-				remote-endpoint = <&mipi_in_ucam3>;
-				data-lanes = <1 2>;
+		imx464_0: RK_I2C_SHARED_NODE(imx464-0, 1, 1a) {
+			compatible = "sony,imx464";
+			status = "okay";
+			reg = <RK_I2C_SHARED_REG(1, 1a)>;
+			clocks = <&cru CLK_MIPI_CAMERAOUT_M0>;
+			clock-names = "xvclk";
+			power-domains = <&power RK3576_PD_VI>;
+			// reset-gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
+			pwdn-gpios = <&gpio3 RK_PD4 GPIO_ACTIVE_HIGH>;//rk3576 evb1 NC as default
+			pinctrl-names = "default";
+			pinctrl-0 = <&cam_clk0m0_clk0>;
+			avdd-supply = <&vcc_mipidcphy0>;
+			rockchip,camera-module-index = <0>;
+			rockchip,camera-module-facing = "back";
+			rockchip,camera-module-name = "CMK-OT1980-PX1";
+			rockchip,camera-module-lens-name = "SHG102";
+			port {
+				imx464_out0: endpoint {
+					remote-endpoint = <&mipi_in_ucam1>;
+					data-lanes = <1 2>;
+				};
 			};
 		};
-	};
+	RK_I2C_SHARED_END
 
-	sc850sl: sc850sl@30 {
-		compatible = "smartsens,sc850sl";
-		status = "okay";
-		reg = <0x30>;
-		clocks = <&cru CLK_MIPI_CAMERAOUT_M0>;
-		clock-names = "xvclk";
-		power-domains = <&power RK3576_PD_VI>;
-		pinctrl-names = "default";
-		pwdn-gpios = <&gpio3 RK_PD4 GPIO_ACTIVE_HIGH>;
-		pinctrl-0 = <&cam_clk0m0_clk0>;
-		avdd-supply = <&vcc_mipidcphy0>;
-		rockchip,camera-module-index = <0>;
-		rockchip,camera-module-facing = "back";
-		rockchip,camera-module-name = "default";
-		rockchip,camera-module-lens-name = "default";
-		port {
-			sc850sl_out: endpoint {
-				remote-endpoint = <&mipi_in_ucam5>;
-				data-lanes = <1 2 3 4>;
+	RK_I2C_SHARED_BEGIN(30)
+		sc4336: RK_I2C_SHARED_NODE(sc4336, 0, 30) {
+			compatible = "smartsens,sc4336";
+			status = "okay";
+			reg = <RK_I2C_SHARED_REG(0, 30)>;
+			clocks = <&cru CLK_MIPI_CAMERAOUT_M0>;
+			clock-names = "xvclk";
+			power-domains = <&power RK3576_PD_VI>;
+			pinctrl-names = "default";
+			//reset-gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
+			pwdn-gpios = <&gpio3 RK_PD4 GPIO_ACTIVE_HIGH>;//rk3576 evb1 NC as default
+			pinctrl-0 = <&cam_clk0m0_clk0>;
+			avdd-supply = <&vcc_mipidcphy0>;
+			rockchip,camera-module-index = <0>;
+			rockchip,camera-module-facing = "back";
+			rockchip,camera-module-name = "OT01";
+			rockchip,camera-module-lens-name = "40IRC_F16";
+			port {
+				sc4336_out: endpoint {
+					remote-endpoint = <&mipi_in_ucam3>;
+					data-lanes = <1 2>;
+				};
 			};
 		};
-	};
 
-	imx464_1: imx464-1@36 {
-		compatible = "sony,imx464";
-		status = "okay";
-		reg = <0x36>;
-		clocks = <&cru CLK_MIPI_CAMERAOUT_M0>;
-		clock-names = "xvclk";
-		power-domains = <&power RK3576_PD_VI>;
-		pinctrl-names = "default";
-		// reset-gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
-		pwdn-gpios = <&gpio3 RK_PD4 GPIO_ACTIVE_HIGH>;//rk3576 evb1 NC as default
-		pinctrl-0 = <&cam_clk0m0_clk0>;
-		avdd-supply = <&vcc_mipidcphy0>;
-		rockchip,camera-module-index = <0>;
-		rockchip,camera-module-facing = "back";
-		rockchip,camera-module-name = "CMK-OT1980-PX1";
-		rockchip,camera-module-lens-name = "SHG102";
-		port {
-			imx464_out1: endpoint {
-				remote-endpoint = <&mipi_in_ucam2>;
-				data-lanes = <1 2>;
-			};
-		};
-	};
 
-	os04a10: os04a10@36 {
-		compatible = "ovti,os04a10";
-		status = "okay";
-		reg = <0x36>;
-		clocks = <&cru CLK_MIPI_CAMERAOUT_M0>;
-		clock-names = "xvclk";
-		power-domains = <&power RK3576_PD_VI>;
-		pinctrl-names = "default";
-		// reset-gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
-		pwdn-gpios = <&gpio3 RK_PD4 GPIO_ACTIVE_HIGH>;//rk3576 evb1 NC as default
-		pinctrl-0 = <&cam_clk0m0_clk0>;
-		avdd-supply = <&vcc_mipidcphy0>;
-		rockchip,camera-module-index = <0>;
-		rockchip,camera-module-facing = "back";
-		rockchip,camera-module-name = "CMK-OT1607-FV1";
-		rockchip,camera-module-lens-name = "M12-40IRC-4MP-F16";
-		port {
-			os04a10_out: endpoint {
-				remote-endpoint = <&mipi_in_ucam4>;
-				data-lanes = <1 2>;
+		sc850sl: RK_I2C_SHARED_NODE(sc850sl, 1, 30) {
+			compatible = "smartsens,sc850sl";
+			status = "okay";
+			reg = <RK_I2C_SHARED_REG(1, 30)>;
+			clocks = <&cru CLK_MIPI_CAMERAOUT_M0>;
+			clock-names = "xvclk";
+			power-domains = <&power RK3576_PD_VI>;
+			pinctrl-names = "default";
+			pwdn-gpios = <&gpio3 RK_PD4 GPIO_ACTIVE_HIGH>;
+			pinctrl-0 = <&cam_clk0m0_clk0>;
+			avdd-supply = <&vcc_mipidcphy0>;
+			rockchip,camera-module-index = <0>;
+			rockchip,camera-module-facing = "back";
+			rockchip,camera-module-name = "default";
+			rockchip,camera-module-lens-name = "default";
+			port {
+				sc850sl_out: endpoint {
+					remote-endpoint = <&mipi_in_ucam5>;
+					data-lanes = <1 2 3 4>;
+				};
 			};
 		};
-	};
+	RK_I2C_SHARED_END
+
+	RK_I2C_SHARED_BEGIN(36)
+		imx464_1: RK_I2C_SHARED_NODE(imx464-1, 0, 36) {
+			compatible = "sony,imx464";
+			status = "okay";
+			reg = <RK_I2C_SHARED_REG(0, 36)>;
+			clocks = <&cru CLK_MIPI_CAMERAOUT_M0>;
+			clock-names = "xvclk";
+			power-domains = <&power RK3576_PD_VI>;
+			pinctrl-names = "default";
+			// reset-gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
+			pwdn-gpios = <&gpio3 RK_PD4 GPIO_ACTIVE_HIGH>;//rk3576 evb1 NC as default
+			pinctrl-0 = <&cam_clk0m0_clk0>;
+			avdd-supply = <&vcc_mipidcphy0>;
+			rockchip,camera-module-index = <0>;
+			rockchip,camera-module-facing = "back";
+			rockchip,camera-module-name = "CMK-OT1980-PX1";
+			rockchip,camera-module-lens-name = "SHG102";
+			port {
+				imx464_out1: endpoint {
+					remote-endpoint = <&mipi_in_ucam2>;
+					data-lanes = <1 2>;
+				};
+			};
+		};
+
+
+		os04a10: RK_I2C_SHARED_NODE(os04a10, 1, 36) {
+			compatible = "ovti,os04a10";
+			status = "okay";
+			reg = <RK_I2C_SHARED_REG(1, 36)>;
+			clocks = <&cru CLK_MIPI_CAMERAOUT_M0>;
+			clock-names = "xvclk";
+			power-domains = <&power RK3576_PD_VI>;
+			pinctrl-names = "default";
+			// reset-gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
+			pwdn-gpios = <&gpio3 RK_PD4 GPIO_ACTIVE_HIGH>;//rk3576 evb1 NC as default
+			pinctrl-0 = <&cam_clk0m0_clk0>;
+			avdd-supply = <&vcc_mipidcphy0>;
+			rockchip,camera-module-index = <0>;
+			rockchip,camera-module-facing = "back";
+			rockchip,camera-module-name = "CMK-OT1607-FV1";
+			rockchip,camera-module-lens-name = "M12-40IRC-4MP-F16";
+			port {
+				os04a10_out: endpoint {
+					remote-endpoint = <&mipi_in_ucam4>;
+					data-lanes = <1 2>;
+				};
+			};
+		};
+	RK_I2C_SHARED_END
 
 };
 
@@ -276,11 +286,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp_vir0: endpoint@0 {
-			reg = <0>;
+		isp_vir0: endpoint {
 			remote-endpoint = <&mipi_lvds_sditf>;
 		};
 	};

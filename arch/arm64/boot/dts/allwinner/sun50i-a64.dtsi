@@ -161,6 +161,7 @@
 		status = "disabled";
 
 		simple-audio-card,dai-link@0 {
+			reg = <0>;
 			format = "i2s";
 			frame-master = <&link0_cpu>;
 			bitclock-master = <&link0_cpu>;
@@ -1185,8 +1186,6 @@
 			phys = <&dphy>;
 			phy-names = "dphy";
 			status = "disabled";
-			#address-cells = <1>;
-			#size-cells = <0>;
 
 			port {
 				dsi_in_tcon0: endpoint {

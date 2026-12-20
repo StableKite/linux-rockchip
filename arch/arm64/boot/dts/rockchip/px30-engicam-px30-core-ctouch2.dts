@@ -20,3 +20,8 @@
 		stdout-path = "serial2:115200n8";
 	};
 };
+
+&dsi {
+	/delete-property/ #address-cells;
+	/delete-property/ #size-cells;
+};

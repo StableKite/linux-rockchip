@@ -4,6 +4,8 @@
  *
  */
 
+#include <dt-bindings/i2c/rockchip-shared-address.h>
+
 &csi2_dcphy1 {
 	status = "disabled";
 
@@ -31,11 +33,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidcphy1_out: endpoint@0 {
-				reg = <0>;
+			csidcphy1_out: endpoint {
 				remote-endpoint = <&mipi1_csi2_input>;
 			};
 		};
@@ -45,13 +44,18 @@
 &i2c2 {
 	status = "okay";
 
-	vm149cp1: vm149c@c {
-		compatible = "silicon touch,vm149c";
-		status = "disabled";
-		reg = <0x0c>;
-		rockchip,camera-module-index = <1>;
-		rockchip,camera-module-facing = "front";
-	};
+	RK_I2C_SHARED_BEGIN(c)
+		vm149cp1: RK_I2C_SHARED_NODE(vm149c, 0, c) {
+			compatible = "silicon touch,vm149c";
+			status = "disabled";
+			reg = <RK_I2C_SHARED_REG(0, c)>;
+			rockchip,camera-module-index = <1>;
+			rockchip,camera-module-facing = "front";
+		};
+	RK_I2C_SHARED_END
+};
+
+&i2c2 {
 
 	ov13850_3: ov13850@10 {
 		compatible = "ovti,ov13850";
@@ -77,16 +81,21 @@
 		};
 	};
 
-	dw9714: dw9714@c {
-		compatible = "dongwoon,dw9714";
-		status = "disabled";
-		reg = <0x0c>;
-		rockchip,camera-module-index = <0>;
-		rockchip,vcm-start-current = <10>;
-		rockchip,vcm-rated-current = <85>;
-		rockchip,vcm-step-mode = <5>;
-		rockchip,camera-module-facing = "front";
-	};
+	RK_I2C_SHARED_BEGIN(c)
+		dw9714: RK_I2C_SHARED_NODE(dw9714, 1, c) {
+			compatible = "dongwoon,dw9714";
+			status = "disabled";
+			reg = <RK_I2C_SHARED_REG(1, c)>;
+			rockchip,camera-module-index = <0>;
+			rockchip,vcm-start-current = <10>;
+			rockchip,vcm-rated-current = <85>;
+			rockchip,vcm-step-mode = <5>;
+			rockchip,camera-module-facing = "front";
+		};
+	RK_I2C_SHARED_END
+};
+
+&i2c2 {
 
 	ov13855_3: ov13855@36 {
 		compatible = "ovti,ov13855";
@@ -133,11 +142,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi1_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi1_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in1>;
 			};
 		};
@@ -168,12 +174,15 @@
 	status = "disabled";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp1_in0: endpoint@0 {
-			reg = <0>;
+		isp1_in0: endpoint {
 			remote-endpoint = <&mipi1_lvds_sditf>;
 		};
 	};
 };
+
+#ifdef ROCKCHIP_I2C_SHARED_ADDRESSES
+&i2c2 {
+	rockchip,probe-order = <0xc 0>, <0x10 0>, <0xc 1>, <0x36 0>;
+};
+#endif

@@ -3,7 +3,9 @@
  * Copyright (c) 2025 Rockchip Electronics Co., Ltd.
  *
  */
+#define RV1126BP_CSI0_SC450AI_ON_I2C1
 #include "rv1126b-evb-cam-csi0.dtsi"
+#undef RV1126BP_CSI0_SC450AI_ON_I2C1
 
 &i2c1 {
 	status = "okay";
@@ -80,3 +82,24 @@
 	/delete-node/ sc450ai@30;
 	/delete-node/ sc850sl@30;
 };
+
+#ifndef ROCKCHIP_KEEP_DORMANT_CAMERA_NODES
+/* CSI0 uses I2C1 on RV1126BP. These I2C3 alternatives and their links are disconnected. */
+/delete-node/ &imx327;
+/delete-node/ &imx586;
+#ifndef RV1126B_CSI0_OMIT_UNBUILT_SENSORS
+/delete-node/ &ox03c10;
+/delete-node/ &os12d40;
+#endif
+/delete-node/ &csi_dphy_input4;
+/delete-node/ &csi_dphy_input7;
+#ifndef RV1126B_CSI0_OMIT_UNBUILT_SENSORS
+/delete-node/ &csi_dphy_input8;
+/delete-node/ &csi_dphy_input10;
+#endif
+#endif
+
+#ifdef RV1126B_CSI0_OMIT_SC450AI
+/delete-node/ &sc450ai;
+/delete-node/ &csi_dphy_input0;
+#endif

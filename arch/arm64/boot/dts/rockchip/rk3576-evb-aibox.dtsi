@@ -295,6 +295,7 @@
 
 &i2c3 {
 	status = "okay";
+#ifdef ROCKCHIP_LEGACY_IAM20680
 	iam20680_acc: iam20680_acc@69 {
 		status = "okay";
 		compatible = "invensense,iam20680_acc";
@@ -314,6 +315,17 @@
 		type = <SENSOR_TYPE_GYROSCOPE>;
 		layout = <4>;
 	};
+#else
+	iam20680: imu@69 {
+		compatible = "invensense,iam20680";
+		reg = <0x69>;
+		interrupt-parent = <&gpio0>;
+		interrupts = <RK_PD1 IRQ_TYPE_EDGE_RISING>;
+		mount-matrix = "0", "1", "0",
+			       "-1", "0", "0",
+			       "0", "0", "1";
+	};
+#endif
 };
 
 &i2c7 {
@@ -322,6 +334,7 @@
 	pinctrl-0 = <&i2c7m1_xfer>;
 
 
+#ifdef ROCKCHIP_LEGACY_ICM42607
 	icm42607_acc: icm_acc@68 {
 		status = "okay";
 		compatible = "icm42607_acc";
@@ -341,6 +354,18 @@
 		type = <SENSOR_TYPE_GYROSCOPE>;
 		layout = <4>;
 	};
+#else
+	icm42607: imu@68 {
+		compatible = "invensense,icm42607";
+		reg = <0x68>;
+		int1-gpios = <&gpio1 RK_PD5 GPIO_ACTIVE_HIGH>;
+		interrupt-parent = <&gpio1>;
+		interrupts = <RK_PD5 IRQ_TYPE_EDGE_RISING>;
+		mount-matrix = "0", "1", "0",
+			       "-1", "0", "0",
+			       "0", "0", "1";
+	};
+#endif
 
 	i2c7_onxq000: onxq000-regulator@76 {
 		compatible = "omnivision,onxq000";

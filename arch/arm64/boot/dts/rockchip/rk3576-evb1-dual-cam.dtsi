@@ -57,11 +57,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csi_dphy_output1: endpoint@0 {
-				reg = <0>;
+			csi_dphy_output1: endpoint {
 				remote-endpoint = <&mipi3_csi2_input>;
 			};
 		};
@@ -171,11 +168,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi3_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi3_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in1>;
 			};
 		};
@@ -244,12 +238,8 @@
 &rkisp_vir0 {
 	status = "okay";
 
-	port@0 {
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		isp_vir0: endpoint@0 {
-			reg = <0>;
+	port {
+		isp_vir0: endpoint {
 			remote-endpoint = <&mipi_lvds_sditf>;
 		};
 	};
@@ -259,11 +249,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp_vir1: endpoint@0 {
-			reg = <0>;
+		isp_vir1: endpoint {
 			remote-endpoint = <&mipi1_lvds_sditf>;
 		};
 	};

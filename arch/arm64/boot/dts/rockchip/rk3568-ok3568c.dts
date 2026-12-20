@@ -1470,3 +1470,11 @@
         };
 };
 
+
+/* The stock panel uses edt-ft5x06. These Goodix panels are explicit options. */
+#if !defined(ROCKCHIP_KEEP_DORMANT_INPUT_NODES) && !defined(RK3568_OK3568C_TOUCH_RGB)
+/delete-node/ &gt9xx_rgb;
+#endif
+#if !defined(ROCKCHIP_KEEP_DORMANT_INPUT_NODES) && !defined(RK3568_OK3568C_TOUCH_DSI)
+/delete-node/ &gt9xx_dsi;
+#endif

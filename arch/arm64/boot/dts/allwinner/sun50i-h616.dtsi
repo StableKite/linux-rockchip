@@ -4,6 +4,7 @@
 //   Copyright (C) 2017 Icenowy Zheng <icenowy@aosc.io>
 
 #include <dt-bindings/interrupt-controller/arm-gic.h>
+#include "sunxi-soc-path.h"
 #include <dt-bindings/clock/sun50i-h616-ccu.h>
 #include <dt-bindings/clock/sun50i-h6-r-ccu.h>
 #include <dt-bindings/clock/sun6i-rtc.h>
@@ -102,7 +103,7 @@
 			(GIC_CPU_MASK_SIMPLE(4) | IRQ_TYPE_LEVEL_HIGH)>;
 	};
 
-	soc {
+	SUNXI_SOC_NODE {
 		compatible = "simple-bus";
 		#address-cells = <1>;
 		#size-cells = <1>;

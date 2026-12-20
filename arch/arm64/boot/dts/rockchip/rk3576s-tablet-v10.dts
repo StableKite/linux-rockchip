@@ -777,29 +777,7 @@
 	};
 };
 
-&i2c2 {
-	status = "okay";
-
-	icm42607_acc: icm_acc@68 {
-		status = "okay";
-		compatible = "icm42607_acc";
-		reg = <0x68>;
-		irq-gpio = <&gpio0 RK_PC7 IRQ_TYPE_EDGE_RISING>;
-		irq_enable = <0>;
-		poll_delay_ms = <30>;
-		type = <SENSOR_TYPE_ACCEL>;
-		layout = <2>;
-	};
-
-	icm42607_gyro: icm_gyro@68 {
-		status = "okay";
-		compatible = "icm42607_gyro";
-		reg = <0x68>;
-		poll_delay_ms = <30>;
-		type = <SENSOR_TYPE_GYROSCOPE>;
-		layout = <0>;
-	};
-};
+#include "rk3576-tablet-icm42607.dtsi"
 
 &i2c3 {
 	status = "okay";

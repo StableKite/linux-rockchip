@@ -19,6 +19,29 @@
 
 #include "i2c-core.h"
 
+static bool of_i2c_is_shared_address(const struct device_node *node)
+{
+	return of_device_is_compatible(node, "rockchip,i2c-shared-address");
+}
+
+static int of_i2c_read_addr(struct device_node *node, u32 *addr)
+{
+	struct device_node *parent = of_get_parent(node);
+	int ret;
+
+	if (of_i2c_is_shared_address(parent)) {
+		if (!of_device_is_available(parent))
+			ret = -ENODEV;
+		else
+			ret = of_property_read_u32(parent, "reg", addr);
+	} else {
+		ret = of_property_read_u32(node, "reg", addr);
+	}
+	of_node_put(parent);
+
+	return ret;
+}
+
 int of_i2c_get_board_info(struct device *dev, struct device_node *node,
 			  struct i2c_board_info *info)
 {
@@ -32,7 +55,7 @@ int of_i2c_get_board_info(struct device *dev, struct device_node *node,
 		return -EINVAL;
 	}
 
-	ret = of_property_read_u32(node, "reg", &addr);
+	ret = of_i2c_read_addr(node, &addr);
 	if (ret) {
 		dev_err(dev, "of_i2c: invalid reg on %pOF\n", node);
 		return ret;
@@ -82,10 +105,78 @@ static struct i2c_client *of_i2c_register_device(struct i2c_adapter *adap,
 	return client;
 }
 
+static void of_i2c_register_available_device(struct i2c_adapter *adap,
+					     struct device_node *node)
+{
+	struct i2c_client *client;
+
+	if (of_node_test_and_set_flag(node, OF_POPULATED))
+		return;
+
+	client = of_i2c_register_device(adap, node);
+	if (IS_ERR(client)) {
+		dev_err(&adap->dev, "Failed to create I2C device for %pOF\n", node);
+		of_node_clear_flag(node, OF_POPULATED);
+	}
+}
+
+/*
+ * Some board descriptions share reset or power lines between alternative
+ * clients. Their registration order is significant even on different
+ * addresses. Each pair selects a bus address and an index within a
+ * shared-address group. Direct clients use index zero.
+ */
+static struct device_node *of_i2c_ordered_child(struct device_node *bus,
+					      u32 address, u32 index)
+{
+	struct device_node *node, *child;
+	u32 reg;
+
+	for_each_available_child_of_node(bus, node) {
+		if (of_property_read_u32(node, "reg", &reg) || reg != address)
+			continue;
+		if (!of_i2c_is_shared_address(node)) {
+			if (!index)
+				return node;
+			continue;
+		}
+
+		node->fwnode.flags |= FWNODE_FLAG_NOT_DEVICE;
+		for_each_available_child_of_node(node, child) {
+			if (of_property_read_u32(child, "reg", &reg) || reg != index)
+				continue;
+			of_node_put(node);
+			return child;
+		}
+	}
+
+	return NULL;
+}
+
+static bool of_i2c_is_ordered(struct device_node *bus, struct device_node *node,
+			     const __be32 *order, int pairs)
+{
+	struct device_node *candidate;
+	bool match;
+	int i;
+
+	for (i = 0; i < pairs; i++, order += 2) {
+		candidate = of_i2c_ordered_child(bus, be32_to_cpup(order),
+						 be32_to_cpup(order + 1));
+		match = candidate == node;
+		of_node_put(candidate);
+		if (match)
+			return true;
+	}
+
+	return false;
+}
+
 void of_i2c_register_devices(struct i2c_adapter *adap)
 {
-	struct device_node *bus, *node;
-	struct i2c_client *client;
+	struct device_node *bus, *node, *child;
+	const __be32 *order;
+	int length, pairs, i;
 
 	/* Only register child devices if the adapter has a node pointer set */
 	if (!adap->dev.of_node)
@@ -97,16 +188,28 @@ void of_i2c_register_devices(struct i2c_adapter *adap)
 	if (!bus)
 		bus = of_node_get(adap->dev.of_node);
 
-	for_each_available_child_of_node(bus, node) {
-		if (of_node_test_and_set_flag(node, OF_POPULATED))
-			continue;
+	order = of_get_property(bus, "rockchip,probe-order", &length);
+	pairs = order && !(length % (2 * sizeof(*order))) ?
+		length / (2 * sizeof(*order)) : 0;
+	for (i = 0; i < pairs; i++) {
+		child = of_i2c_ordered_child(bus, be32_to_cpup(order + 2 * i),
+					     be32_to_cpup(order + 2 * i + 1));
+		if (child) {
+			of_i2c_register_available_device(adap, child);
+			of_node_put(child);
+		}
+	}
 
-		client = of_i2c_register_device(adap, node);
-		if (IS_ERR(client)) {
-			dev_err(&adap->dev,
-				 "Failed to create I2C device for %pOF\n",
-				 node);
-			of_node_clear_flag(node, OF_POPULATED);
+	for_each_available_child_of_node(bus, node) {
+		if (of_i2c_is_shared_address(node)) {
+			/* The group describes an address, not a Linux device. */
+			node->fwnode.flags |= FWNODE_FLAG_NOT_DEVICE;
+			for_each_available_child_of_node(node, child) {
+				if (!of_i2c_is_ordered(bus, child, order, pairs))
+					of_i2c_register_available_device(adap, child);
+			}
+		} else if (!of_i2c_is_ordered(bus, node, order, pairs)) {
+			of_i2c_register_available_device(adap, node);
 		}
 	}
 
@@ -160,6 +263,27 @@ const struct of_device_id
 EXPORT_SYMBOL_GPL(i2c_of_match_device);
 
 #if IS_ENABLED(CONFIG_OF_DYNAMIC)
+static struct i2c_adapter *of_i2c_find_adapter(struct device_node *node)
+{
+	struct device_node *parent = of_get_parent(node);
+	struct i2c_adapter *adap;
+
+	if (of_i2c_is_shared_address(parent)) {
+		struct device_node *bus = of_get_parent(parent);
+
+		if (of_device_is_available(parent))
+			adap = of_find_i2c_adapter_by_node(bus);
+		else
+			adap = NULL;
+		of_node_put(bus);
+	} else {
+		adap = of_find_i2c_adapter_by_node(parent);
+	}
+	of_node_put(parent);
+
+	return adap;
+}
+
 static int of_i2c_notify(struct notifier_block *nb, unsigned long action,
 			 void *arg)
 {
@@ -169,7 +293,11 @@ static int of_i2c_notify(struct notifier_block *nb, unsigned long action,
 
 	switch (of_reconfig_get_state_change(action, rd)) {
 	case OF_RECONFIG_CHANGE_ADD:
-		adap = of_find_i2c_adapter_by_node(rd->dn->parent);
+		if (of_i2c_is_shared_address(rd->dn)) {
+			rd->dn->fwnode.flags |= FWNODE_FLAG_NOT_DEVICE;
+			return NOTIFY_OK;
+		}
+		adap = of_i2c_find_adapter(rd->dn);
 		if (adap == NULL)
 			return NOTIFY_OK;	/* not for us */
 

@@ -604,8 +604,12 @@ camera: &i2c7 {
 &isp0 {
 	status = "okay";
 
+	/delete-node/ ports;
 	ports {
-		port@0 {
+		port {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
 			mipi_in_wcam: endpoint@0 {
 				reg = <0>;
 				remote-endpoint = <&wcam_out>;

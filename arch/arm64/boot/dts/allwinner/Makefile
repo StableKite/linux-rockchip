@@ -1,4 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0
+# Keep the original /soc paths for previously released overlay sets.
+ifneq ($(SUNXI_LEGACY_SOC_PATH),)
+DTC_CPPFLAGS += -DSUNXI_LEGACY_SOC_PATH
+endif
+
 dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-amarula-relic.dtb
 dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-bananapi-m64.dtb
 dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-nanopi-a64.dtb

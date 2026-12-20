@@ -6,6 +6,7 @@
 
 /dts-v1/;
 
+#include <dt-bindings/i2c/rockchip-shared-address.h>
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/display/media-bus-format.h>
 #include <dt-bindings/pinctrl/rockchip.h>
@@ -288,53 +289,56 @@
 	};
 
 	/* split mode: lane:2/3 */
-	gc5025: gc5025@37 {
-		status = "okay";
-		compatible = "galaxycore,gc5025";
-		reg = <0x37>;
-		clocks = <&pmucru CLK_WIFI>;
-		clock-names = "xvclk";
-		pinctrl-names = "default";
-		pinctrl-0 = <&refclk_pins>;
-		reset-gpios = <&gpio3 RK_PA5 GPIO_ACTIVE_LOW>;
-		pwdn-gpios = <&gpio3 RK_PB0 GPIO_ACTIVE_LOW>;
-		power-domains = <&power RK3568_PD_VI>;
-		/*power-gpios = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>;*/
-		rockchip,camera-module-index = <1>;
-		rockchip,camera-module-facing = "front";
-		rockchip,camera-module-name = "TongJu";
-		rockchip,camera-module-lens-name = "CHT842-MD";
-		port {
-			gc5025_out: endpoint {
-				remote-endpoint = <&mipi_in_ucam2>;
-				data-lanes = <1 2>;
+	RK_I2C_SHARED_BEGIN(37)
+		gc5025: RK_I2C_SHARED_NODE(gc5025, 0, 37) {
+			status = "okay";
+			compatible = "galaxycore,gc5025";
+			reg = <RK_I2C_SHARED_REG(0, 37)>;
+			clocks = <&pmucru CLK_WIFI>;
+			clock-names = "xvclk";
+			pinctrl-names = "default";
+			pinctrl-0 = <&refclk_pins>;
+			reset-gpios = <&gpio3 RK_PA5 GPIO_ACTIVE_LOW>;
+			pwdn-gpios = <&gpio3 RK_PB0 GPIO_ACTIVE_LOW>;
+			power-domains = <&power RK3568_PD_VI>;
+			/*power-gpios = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>;*/
+			rockchip,camera-module-index = <1>;
+			rockchip,camera-module-facing = "front";
+			rockchip,camera-module-name = "TongJu";
+			rockchip,camera-module-lens-name = "CHT842-MD";
+			port {
+				gc5025_out: endpoint {
+					remote-endpoint = <&mipi_in_ucam2>;
+					data-lanes = <1 2>;
+				};
 			};
 		};
-	};
 
-	/* full mode: lane0-3 */
-	gc8034: gc8034@37 {
-		compatible = "galaxycore,gc8034";
-		status = "okay";
-		reg = <0x37>;
-		clocks = <&cru CLK_CIF_OUT>;
-		clock-names = "xvclk";
-		power-domains = <&power RK3568_PD_VI>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&cif_clk>;
-		reset-gpios = <&gpio3 RK_PA6 GPIO_ACTIVE_LOW>;
-		pwdn-gpios = <&gpio4 RK_PB2 GPIO_ACTIVE_LOW>;
-		rockchip,camera-module-index = <0>;
-		rockchip,camera-module-facing = "back";
-		rockchip,camera-module-name = "RK-CMK-8M-2-v1";
-		rockchip,camera-module-lens-name = "CK8401";
-		port {
-			gc8034_out: endpoint {
-				remote-endpoint = <&dphy0_in>;
-				data-lanes = <1 2 3 4>;
+
+		/* full mode: lane0-3 */
+		gc8034: RK_I2C_SHARED_NODE(gc8034, 1, 37) {
+			compatible = "galaxycore,gc8034";
+			status = "okay";
+			reg = <RK_I2C_SHARED_REG(1, 37)>;
+			clocks = <&cru CLK_CIF_OUT>;
+			clock-names = "xvclk";
+			power-domains = <&power RK3568_PD_VI>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&cif_clk>;
+			reset-gpios = <&gpio3 RK_PA6 GPIO_ACTIVE_LOW>;
+			pwdn-gpios = <&gpio4 RK_PB2 GPIO_ACTIVE_LOW>;
+			rockchip,camera-module-index = <0>;
+			rockchip,camera-module-facing = "back";
+			rockchip,camera-module-name = "RK-CMK-8M-2-v1";
+			rockchip,camera-module-lens-name = "CK8401";
+			port {
+				gc8034_out: endpoint {
+					remote-endpoint = <&dphy0_in>;
+					data-lanes = <1 2 3 4>;
+				};
 			};
 		};
-	};
+	RK_I2C_SHARED_END
 };
 
 &i2c4 {

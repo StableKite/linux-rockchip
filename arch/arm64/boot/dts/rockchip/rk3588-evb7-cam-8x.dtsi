@@ -35,11 +35,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidcphy0_out: endpoint@0 {
-				reg = <0>;
+			csidcphy0_out: endpoint {
 				remote-endpoint = <&mipi0_csi2_input>;
 			};
 		};
@@ -65,11 +62,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidcphy1_out: endpoint@0 {
-				reg = <0>;
+			csidcphy1_out: endpoint {
 				remote-endpoint = <&mipi1_csi2_input>;
 			};
 		};
@@ -212,11 +206,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi0_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi0_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in0>;
 			};
 		};
@@ -243,11 +234,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi1_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi1_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in1>;
 			};
 		};
@@ -274,11 +262,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi2_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi2_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in2>;
 			};
 		};
@@ -333,11 +318,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi4_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi4_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in4>;
 			};
 		};
@@ -582,11 +564,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp0_vir0: endpoint@0 {
-			reg = <0>;
+		isp0_vir0: endpoint {
 			remote-endpoint = <&mipi_lvds_sditf>;
 		};
 	};
@@ -596,11 +575,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp0_vir1: endpoint@0 {
-			reg = <0>;
+		isp0_vir1: endpoint {
 			remote-endpoint = <&mipi2_lvds_sditf>;
 		};
 	};
@@ -610,11 +586,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp0_vir2: endpoint@0 {
-			reg = <0>;
+		isp0_vir2: endpoint {
 			remote-endpoint = <&mipi4_lvds_sditf>;
 		};
 	};
@@ -643,11 +616,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp1_vir0: endpoint@0 {
-			reg = <0>;
+		isp1_vir0: endpoint {
 			remote-endpoint = <&mipi1_lvds_sditf>;
 		};
 	};
@@ -657,11 +627,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp1_vir1: endpoint@0 {
-			reg = <0>;
+		isp1_vir1: endpoint {
 			remote-endpoint = <&mipi3_lvds_sditf>;
 		};
 	};

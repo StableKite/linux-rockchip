@@ -129,3 +129,11 @@
 	/delete-property/ #address-cells;
 	/delete-property/ #size-cells;
 };
+
+&debug {
+	compatible = "rockchip,rk3399-debug";
+	/delete-property/ reg;
+	rockchip,core-debug = <&{/debug@fe430000}>, <&{/debug@fe432000}>,
+			      <&{/debug@fe434000}>, <&{/debug@fe436000}>,
+			      <&{/debug@fe610000}>, <&{/debug@fe710000}>;
+};

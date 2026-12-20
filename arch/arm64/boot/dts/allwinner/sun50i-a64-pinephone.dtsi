@@ -137,6 +137,8 @@
 };
 
 &dsi {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	vcc-dsi-supply = <&reg_dldo1>;
 	status = "okay";
 
@@ -462,6 +464,7 @@
 			"MIC2", "Headset Microphone";
 
 	simple-audio-card,dai-link@2 {
+		reg = <2>;
 		format = "dsp_a";
 		frame-master = <&link2_codec>;
 		bitclock-master = <&link2_codec>;

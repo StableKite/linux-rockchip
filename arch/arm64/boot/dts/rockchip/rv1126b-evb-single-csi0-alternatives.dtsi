@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * The dedicated dual-input and RK628 profiles describe their own CSI0 routes.
+ * Keep same-connector alternatives available to board profiles that request
+ * the complete original sensor list.
+ */
+
+#if !defined(RV1126B_KEEP_SINGLE_CSI0_ALTERNATIVES) && !defined(ROCKCHIP_KEEP_DORMANT_CAMERA_NODES)
+/delete-node/ &imx766;
+/delete-node/ &imx327;
+/delete-node/ &imx586;
+/delete-node/ &sc850sl;
+#ifndef RV1126B_CSI0_OMIT_UNBUILT_SENSORS
+/delete-node/ &sc635hai;
+/delete-node/ &ox03c10;
+/delete-node/ &os12d40;
+#endif
+
+/delete-node/ &csi_dphy_input2;
+/delete-node/ &csi_dphy_input4;
+#ifndef RV1126B_CSI0_OMIT_UNBUILT_SENSORS
+/delete-node/ &csi_dphy_input6;
+#endif
+/delete-node/ &csi_dphy_input7;
+#ifndef RV1126B_CSI0_OMIT_UNBUILT_SENSORS
+/delete-node/ &csi_dphy_input8;
+#endif
+/delete-node/ &csi_dphy_input9;
+#ifndef RV1126B_CSI0_OMIT_UNBUILT_SENSORS
+/delete-node/ &csi_dphy_input10;
+#endif
+#endif

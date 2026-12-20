@@ -156,11 +156,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi3_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi3_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in3>;
 			};
 		};
@@ -191,11 +188,8 @@
 	status = "okay";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp_vir1: endpoint@0 {
-			reg = <0>;
+		isp_vir1: endpoint {
 			remote-endpoint = <&mipi_lvds3_sditf>;
 		};
 	};

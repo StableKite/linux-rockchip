@@ -7,6 +7,12 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 
 / {
+	metadata {
+		compatible = "armsom,cm5-cm4-io";
+		title = "Enable IMX219 on CAM1";
+		category = "camera";
+	};
+
 	fragment@0 {
 		target-path = "/";
 

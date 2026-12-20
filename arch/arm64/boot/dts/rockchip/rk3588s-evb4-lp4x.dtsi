@@ -4,6 +4,7 @@
  *
  */
 
+#include <dt-bindings/i2c/rockchip-shared-address.h>
 #include "dt-bindings/usb/pd.h"
 #include "rk3588s.dtsi"
 #include "rk3588s-evb.dtsi"
@@ -551,24 +552,26 @@
 	};
 #endif
 
-	mpu6500_acc: mpu_acc@68 {
-		compatible = "mpu6500_acc";
-		reg = <0x68>;
-		irq-gpio = <&gpio3 RK_PB4 IRQ_TYPE_EDGE_RISING>;
-		irq_enable = <0>;
-		poll_delay_ms = <30>;
-		type = <SENSOR_TYPE_ACCEL>;
-		layout = <8>;
-	};
+	RK_I2C_SHARED_BEGIN(68)
+		mpu6500_acc: RK_I2C_SHARED_NODE(mpu_acc, 0, 68) {
+			compatible = "mpu6500_acc";
+			reg = <RK_I2C_SHARED_REG(0, 68)>;
+			irq-gpio = <&gpio3 RK_PB4 IRQ_TYPE_EDGE_RISING>;
+			irq_enable = <0>;
+			poll_delay_ms = <30>;
+			type = <SENSOR_TYPE_ACCEL>;
+			layout = <8>;
+		};
 
-	mpu6500_gyro: mpu_gyro@68 {
-		compatible = "mpu6500_gyro";
-		reg = <0x68>;
-		irq_enable = <0>;
-		poll_delay_ms = <30>;
-		type = <SENSOR_TYPE_GYROSCOPE>;
-		layout = <8>;
-	};
+		mpu6500_gyro: RK_I2C_SHARED_NODE(mpu_gyro, 1, 68) {
+			compatible = "mpu6500_gyro";
+			reg = <RK_I2C_SHARED_REG(1, 68)>;
+			irq_enable = <0>;
+			poll_delay_ms = <30>;
+			type = <SENSOR_TYPE_GYROSCOPE>;
+			layout = <8>;
+		};
+	RK_I2C_SHARED_END
 };
 
 &i2c8 {

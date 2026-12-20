@@ -393,3 +393,18 @@ targets += $(dtbo-y) $(dtbotxt-y)
 
 always-y		:= $(dtbo-y) $(dtbotxt-y)
 clean-files		:= *.dtbo
+
+rk-orangepi-shared-overlays := orangepi-5-plus-ov13850.dtbo \
+	orangepi-5-plus-ov13855.dtbo \
+	orangepi-5-pro-cam1.dtbo \
+	orangepi-5-pro-cam2.dtbo \
+	rk3588-ov13850-c1.dtbo \
+	rk3588-ov13850-c2.dtbo \
+	rk3588-ov13850-c3.dtbo \
+	rk3588-ov13855-c1.dtbo \
+	rk3588-ov13855-c2.dtbo \
+	rk3588-ov13855-c3.dtbo
+ifeq ($(ROCKCHIP_I2C_SHARED_LEGACY),)
+$(addprefix $(obj)/,$(rk-orangepi-shared-overlays)): private DTC_CPPFLAGS += -DROCKCHIP_I2C_SHARED_ADDRESSES
+$(obj)/yy3568-camera.dtbo: private DTC_CPPFLAGS += -DROCKCHIP_I2C_SHARED_ADDRESSES
+endif

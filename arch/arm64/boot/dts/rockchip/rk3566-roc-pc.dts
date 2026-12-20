@@ -1582,3 +1582,10 @@
 &vp0 {
 	cursor-win-id = <ROCKCHIP_VOP2_ESMART0>;
 };
+/* The selected board profile leaves these alternatives inactive. */
+#ifndef ROCKCHIP_KEEP_DORMANT_CAMERA_NODES
+/delete-node/ &os04a10;
+/delete-node/ &ov5695;
+/delete-node/ &mipi_in_ucam0;
+/delete-node/ &mipi_in_ucam2;
+#endif

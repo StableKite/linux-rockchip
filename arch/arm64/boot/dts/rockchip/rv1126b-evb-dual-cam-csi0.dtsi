@@ -390,3 +390,16 @@
 &rkvpss_vir1 {
 	status = "okay";
 };
+
+#if defined(ROCKCHIP_RV1126B_SMARTSENS_FILTER) && !defined(ROCKCHIP_KEEP_RV1126B_CSI0_VARIANTS) && \
+	!defined(ROCKCHIP_KEEP_RV1126B_SMARTSENS_VARIANTS) && !defined(ROCKCHIP_KEEP_DORMANT_CAMERA_NODES) && \
+	!defined(RV1126B_KEEP_SINGLE_CSI0_ALTERNATIVES)
+/delete-node/ &sc450ai_1;
+/delete-node/ &sc450ai_2;
+/delete-node/ &sc635hai_1;
+/delete-node/ &sc635hai_2;
+/delete-node/ &csi_dphy1_input0;
+/delete-node/ &csi_dphy1_input2;
+/delete-node/ &csi_dphy2_input0;
+/delete-node/ &csi_dphy2_input3;
+#endif

@@ -408,11 +408,7 @@
 	status = "disabled";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		isp0_mipi_in: endpoint@0 {
-			reg = <0>;
+		isp0_mipi_in: endpoint {
 			remote-endpoint = <&dphy_rx0_out>;
 		};
 	};

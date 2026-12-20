@@ -7,6 +7,12 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 
 / {
+	metadata {
+		compatible = "armsom,cm5-io";
+		title = "Enable OV13850 on CAM1";
+		category = "camera";
+	};
+
 	fragment@0 {
 		target-path = "/";
 		__overlay__ {

@@ -28,10 +28,8 @@
 		};
 		port@1 {
 		        reg = <1>;
-		        #address-cells = <1>;
-		        #size-cells = <0>;
-		        csidphy0_out: endpoint@0 {
-		                reg = <0>;
+
+		        csidphy0_out: endpoint {
 		                remote-endpoint = <&mipi2_csi2_input>;
 		        };
 		};
@@ -41,6 +39,7 @@
 &i2c6 {
 	status = "okay";
 
+#ifdef ROCKCHIP_KEEP_DORMANT_CAMERA_NODES
 	vm149c_p0: vm149c-p0@c {
 		compatible = "silicon touch,vm149c";
 		status = "disabled";
@@ -48,6 +47,7 @@
 		rockchip,camera-module-index = <0>;
 		rockchip,camera-module-facing = "back";
 	};
+#endif
 
 	ov13850_0: ov13850-0@10 {
 		compatible = "ovti,ov13850";
@@ -63,7 +63,9 @@
 		rockchip,camera-module-facing = "back";
 		rockchip,camera-module-name = "CMK-CT0116";
 		rockchip,camera-module-lens-name = "default";
+#ifdef ROCKCHIP_KEEP_DORMANT_CAMERA_NODES
 		lens-focus = <&vm149c_p0>;
+#endif
 		port {
 			ov13850_out0: endpoint {
 				remote-endpoint = <&mipidphy0_in_ucam0>;
@@ -72,6 +74,7 @@
 		};
 	};
 
+#ifdef ROCKCHIP_KEEP_DORMANT_CAMERA_NODES
 	dw9714_p0: dw9714-p0@c {
 		compatible = "dongwoon,dw9714";
 		status = "disabled";
@@ -82,6 +85,7 @@
 		rockchip,vcm-step-mode = <5>;
 		rockchip,camera-module-facing = "back";
 	};
+#endif
 
 	ov13855_0: ov13855-0@36 {
 		compatible = "ovti,ov13855";
@@ -97,7 +101,9 @@
 		rockchip,camera-module-facing = "back";
 		rockchip,camera-module-name = "CMK-OT2016-FV1";
 		rockchip,camera-module-lens-name = "default";
+#ifdef ROCKCHIP_KEEP_DORMANT_CAMERA_NODES
 		lens-focus = <&dw9714_p0>;
+#endif
 		port {
 			ov13855_out0: endpoint {
 				remote-endpoint = <&mipidphy0_in_ucam1>;
@@ -123,10 +129,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
-			mipi2_csi2_output: endpoint@0 {
-				reg = <0>;
+
+			mipi2_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in2>;
 			};
 		};
@@ -154,10 +158,8 @@
 &rkisp0_vir2 {
 	status = "disabled";
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-		isp0_vir2: endpoint@0 {
-			reg = <0>;
+
+		isp0_vir2: endpoint {
 			remote-endpoint = <&mipi2_lvds_sditf>;
 		};
 	};

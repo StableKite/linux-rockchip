@@ -7,6 +7,12 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 
 / {
+	metadata {
+		compatible = "khadas,edge2";
+		title = "Enable IMX415 on CAM3";
+		category = "camera";
+	};
+
 	fragment@0 {
 		target = <&csi2_dphy0_hw>;
 

@@ -67,6 +67,17 @@ properties:
       - const: i2c
       - const: pclk
 
+  rockchip,probe-order:
+    $ref: /schemas/types.yaml#/definitions/uint32-matrix
+    description: |
+      Registration order for clients whose board wiring requires it.
+      Each pair holds an I2C bus address and the child index within a
+      rockchip,i2c-shared-address group. A direct client has index zero.
+      Other available clients follow in their normal Devicetree order.
+    items:
+      minItems: 2
+      maxItems: 2
+
   rockchip,grf:
     $ref: /schemas/types.yaml#/definitions/phandle
     description:
@@ -102,6 +113,41 @@ properties:
       Number of nanoseconds the SDA signal takes to fall
       (t(f) in the I2C specification). If not specified we will use the SCL
       value since they are the same in nearly all cases.
+
+patternProperties:
+  '^shared-address@[0-9a-f]+$':
+    type: object
+    description: |
+      Some boards have alternative devices or independent functions of a
+      device at one I2C address. The group holds the physical address. Each child has a local
+      index and uses the group address without creating another adapter.
+      Children are listed in board probe order. Overlays can change the
+      status of an individual device through its label.
+    properties:
+      compatible:
+        const: rockchip,i2c-shared-address
+      reg:
+        maxItems: 1
+      '#address-cells':
+        const: 1
+      '#size-cells':
+        const: 0
+    patternProperties:
+      '^[a-z][a-z0-9,._+-]*@[0-9a-f]+$':
+        type: object
+        properties:
+          reg:
+            maxItems: 1
+        required:
+          - compatible
+          - reg
+        additionalProperties: true
+    required:
+      - compatible
+      - reg
+      - '#address-cells'
+      - '#size-cells'
+    additionalProperties: false
 
 required:
   - compatible

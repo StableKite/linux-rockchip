@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/iio/imu/invensense,icm42607.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: InvenSense ICM-42607 inertial measurement unit
+
+maintainers:
+  - Hangyu Li <hangyu.li@rock-chips.com>
+
+properties:
+  compatible:
+    const: invensense,icm42607
+
+  reg:
+    maxItems: 1
+
+  interrupts:
+    maxItems: 1
+
+  int1-gpios:
+    description: GPIO connected to the INT1 pin.
+    maxItems: 1
+
+  mount-matrix: true
+
+  invensense,gyro-mount-matrix:
+    $ref: /schemas/types.yaml#/definitions/non-unique-string-array
+    minItems: 9
+    maxItems: 9
+    description: |
+      Optional gyroscope orientation for boards with separate accelerometer
+      and gyroscope coordinate frames. Uses the same row-major convention
+      as mount-matrix. The gyroscope uses mount-matrix when omitted.
+
+  drive-open-drain:
+    type: boolean
+
+  enable-fifo:
+    type: boolean
+    description: Enable FIFO mode.
+
+required:
+  - compatible
+  - reg
+  - interrupts
+  - int1-gpios
+
+additionalProperties: false

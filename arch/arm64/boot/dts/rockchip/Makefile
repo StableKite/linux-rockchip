@@ -1,4 +1,40 @@
 # SPDX-License-Identifier: GPL-2.0
+
+# Select the split sensor nodes when the legacy input drivers are built.
+ifneq ($(filter y m,$(CONFIG_ICM4260X_ACC) $(CONFIG_GYRO_ICM4260X)),)
+DTC_CPPFLAGS += -DROCKCHIP_LEGACY_ICM42607
+endif
+ifneq ($(filter y m,$(CONFIG_IAM20680_ACC) $(CONFIG_GYRO_IAM20680)),)
+DTC_CPPFLAGS += -DROCKCHIP_LEGACY_IAM20680
+endif
+
+# Keep the entire CSI0 sensor list whenever any supported driver is selected.
+ifeq ($(filter y m,$(CONFIG_VIDEO_SC635HAI) $(CONFIG_VIDEO_OX03C10) $(CONFIG_VIDEO_OS12D40)),)
+$(obj)/rv1126b%.dtb: private DTC_CPPFLAGS += -DROCKCHIP_RV1126B_CSI0_FILTER
+endif
+ifeq ($(filter y m,$(CONFIG_VIDEO_SC450AI) $(CONFIG_VIDEO_SC635HAI)),)
+$(obj)/rv1126b%.dtb: private DTC_CPPFLAGS += -DROCKCHIP_RV1126B_SMARTSENS_FILTER
+endif
+
+# Keep flat legacy nodes when building against an older kernel.
+ifeq ($(ROCKCHIP_I2C_SHARED_LEGACY),)
+DTC_CPPFLAGS += -DROCKCHIP_I2C_SHARED_ADDRESSES
+endif
+
+rk-camera-flat := rk3566-evb2-lp4x-v10-ebook.dtb \
+	rk3568-evb1-ddr4-v10-dual-camera.dtb rk3568-evb1-ddr4-v10.dtb
+$(addprefix $(obj)/,$(rk-camera-flat)): private DTC_CPPFLAGS += -UROCKCHIP_I2C_SHARED_ADDRESSES
+
+# These profiles replace the common CSI0 graph below the top-level DTS.
+rv1126b-csi0-special := rv1126b-evb1-v11-fastboot-emmc-projector.dtb \
+	rv1126b-evb1-v12-fastboot-emmc-projector.dtb \
+	rv1126b-evb2-v12-aov-dual-cam.dtb rv1126b-evb2-v12-aov-dual-cam-spi-nor.dtb
+
+ifeq ($(ROCKCHIP_RV1126B_CSI0_LEGACY),)
+$(obj)/rv1126b-%.dtb: private DTC_CPPFLAGS += -DROCKCHIP_RV1126B_CSI0_SHARED_ADDRESS
+$(addprefix $(obj)/,$(rv1126b-csi0-special)): private DTC_CPPFLAGS += -DROCKCHIP_RV1126B_CSI0_LEGACY
+endif
+
 dtb-$(CONFIG_ARCH_ROCKCHIP) += px30-evb.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += px30-engicam-px30-core-ctouch2.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += px30-engicam-px30-core-ctouch2-of10.dtb

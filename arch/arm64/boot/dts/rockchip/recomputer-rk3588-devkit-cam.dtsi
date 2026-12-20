@@ -219,11 +219,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidphy0_out: endpoint@0 {
-				reg = <0>;
+			csidphy0_out: endpoint {
 				remote-endpoint = <&mipi2_csi2_input>;
 			};
 		};
@@ -257,11 +254,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			csidphy3_out: endpoint@0 {
-				reg = <0>;
+			csidphy3_out: endpoint {
 				remote-endpoint = <&mipi4_csi2_input_1>;
 			};
 		};
@@ -290,11 +284,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi2_csi2_output: endpoint@0 {
-				reg = <0>;
+			mipi2_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi2_in0>;
 			};
 		};
@@ -321,11 +312,8 @@
 
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
 
-			mipi4_csi2_output_1: endpoint@0 {
-				reg = <0>;
+			mipi4_csi2_output_1: endpoint {
 				remote-endpoint = <&cif_mipi4_in1>;
 			};
 		};
@@ -382,11 +370,8 @@
 	status = "disabled";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp0_vir0: endpoint@0 {
-			reg = <0>;
+		isp0_vir0: endpoint {
 			remote-endpoint = <&mipi_lvds2_sditf>;
 		};
 	};
@@ -396,11 +381,8 @@
 	status = "disabled";
 
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
 
-		isp1_vir1: endpoint@0 {
-			reg = <0>;
+		isp1_vir1: endpoint {
 			remote-endpoint = <&mipi_lvds4_sditf>;
 		};
 	};

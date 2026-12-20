@@ -9,3 +9,8 @@
 #include "rk3562-project-demo.dtsi"
 #include "rk3562-project-rk628-hdmi2csi.dtsi"
 #include "rk3562-android.dtsi"
+
+&dsi {
+	/delete-property/ #address-cells;
+	/delete-property/ #size-cells;
+};

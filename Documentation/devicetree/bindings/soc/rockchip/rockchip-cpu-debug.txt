@@ -1,0 +1,13 @@
+Rockchip CPU debug register groups
+
+The Rockchip panic debugger uses one external debug register region per CPU.
+On RK3399 these regions are described by the individual CoreSight nodes.
+
+Required properties:
+- compatible: "rockchip,rk3399-debug"
+- rockchip,core-debug: six phandles to "arm,coresight-cpu-debug" nodes. The
+  nodes are listed in CPU order, starting with the four Cortex-A53 CPUs
+  followed by the two Cortex-A72 CPUs.
+
+The existing "rockchip,debug" form with an ordered reg array is still
+supported for existing device trees.

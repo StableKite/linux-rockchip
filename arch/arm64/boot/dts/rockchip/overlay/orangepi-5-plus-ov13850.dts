@@ -91,7 +91,11 @@
 	};
 
 	fragment@11 {
+#ifdef ROCKCHIP_I2C_SHARED_ADDRESSES
+		target-path = "/i2c@feab0000/shared-address@c/vm149c-p1@0";
+#else
 		target-path = "/i2c@feab0000/vm149c-p1@c";
+#endif
 
 		__overlay__ {
 			status = "okay";

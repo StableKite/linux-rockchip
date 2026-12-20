@@ -10,7 +10,7 @@
 	};
 };
 
-&{/soc} {
+SUNXI_SOC_REF {
 	bus@1000000 {
 		compatible = "allwinner,sun50i-h616-de33", "allwinner,sun50i-a64-de2";
 		reg = <0x1000000 0x400000>;

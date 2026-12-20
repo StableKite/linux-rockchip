@@ -42,6 +42,9 @@
 			#address-cells = <1>;
 			#size-cells = <0>;
 
+#ifdef RV1126B_CSI0_OMIT_SC450AI
+			csi_dphy_input0:
+#endif
 			hdmi_mipi_in: endpoint@1 {
 				reg = <1>;
 				remote-endpoint = <&hdmiin_out>;
@@ -159,6 +162,7 @@
 };
 
 /* These base-board inputs are replaced by the graph above. */
+#ifdef ROCKCHIP_KEEP_DORMANT_CAMERA_NODES
 &sc450ai {
 	status = "disabled";
 };
@@ -166,3 +170,17 @@
 &sc450ai_out {
 	/delete-property/ remote-endpoint;
 };
+#else
+#ifndef RV1126B_CSI0_OMIT_SC450AI
+/delete-node/ &sc450ai;
+#endif
+#endif
+
+#include "rv1126b-evb-single-csi0-alternatives.dtsi"
+
+/* RK628 takes the connector used by the single-camera IMX415 and OTP EEPROM. */
+#if !defined(RV1126B_KEEP_SINGLE_CSI0_ALTERNATIVES) && !defined(ROCKCHIP_KEEP_DORMANT_CAMERA_NODES)
+/delete-node/ &imx415;
+/delete-node/ &csi_dphy_input1;
+/delete-node/ &otp_eeprom;
+#endif

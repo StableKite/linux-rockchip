@@ -6,6 +6,7 @@
 
 /dts-v1/;
 
+#include <dt-bindings/i2c/rockchip-shared-address.h>
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/pinctrl/rockchip.h>
 #include <dt-bindings/input/rk-input.h>
@@ -779,48 +780,52 @@
 		status = "disabled";
 	};
 
-	ls_em3071x@24 {
-		compatible = "ls_em3071x";
-		reg = <0x24>;
-		type = <SENSOR_TYPE_LIGHT>;
-		irq_enable = <0>;
-		poll_delay_ms = <100>;
-		status = "okay";
-	};
+	RK_I2C_SHARED_BEGIN(24)
+		RK_I2C_SHARED_NODE(ls_em3071x, 0, 24) {
+			compatible = "ls_em3071x";
+			reg = <RK_I2C_SHARED_REG(0, 24)>;
+			type = <SENSOR_TYPE_LIGHT>;
+			irq_enable = <0>;
+			poll_delay_ms = <100>;
+			status = "okay";
+		};
 
-	ps_em3071x@24 {
-		compatible = "ps_em3071x";
-		reg = <0x24>;
-		type = <SENSOR_TYPE_PROXIMITY>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&em3071x_irq_gpio>;
-		irq-gpio = <&gpio3 RK_PA6 IRQ_TYPE_LEVEL_LOW>;
-		irq_enable = <1>;
-		ps_threshold_high = <25>;
-		ps_threshold_low = <15>;
-		poll_delay_ms = <100>;
-		status = "okay";
-	};
+		RK_I2C_SHARED_NODE(ps_em3071x, 1, 24) {
+			compatible = "ps_em3071x";
+			reg = <RK_I2C_SHARED_REG(1, 24)>;
+			type = <SENSOR_TYPE_PROXIMITY>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&em3071x_irq_gpio>;
+			irq-gpio = <&gpio3 RK_PA6 IRQ_TYPE_LEVEL_LOW>;
+			irq_enable = <1>;
+			ps_threshold_high = <25>;
+			ps_threshold_low = <15>;
+			poll_delay_ms = <100>;
+			status = "okay";
+		};
+	RK_I2C_SHARED_END
 
-	icm20607_acc@68 {
-		compatible = "icm2060x_acc";
-		reg = <0x68>;
-		irq_enable = <0>;
-		poll_delay_ms = <30>;
-		type = <SENSOR_TYPE_ACCEL>;
-		layout = <1>;
-		status = "okay";
-	};
+	RK_I2C_SHARED_BEGIN(68)
+		RK_I2C_SHARED_NODE(icm20607_acc, 0, 68) {
+			compatible = "icm2060x_acc";
+			reg = <RK_I2C_SHARED_REG(0, 68)>;
+			irq_enable = <0>;
+			poll_delay_ms = <30>;
+			type = <SENSOR_TYPE_ACCEL>;
+			layout = <1>;
+			status = "okay";
+		};
 
-	icm20607_gyro@68 {
-		compatible = "icm2060x_gyro";
-		reg = <0x68>;
-		irq_enable = <0>;
-		poll_delay_ms = <30>;
-		type = <SENSOR_TYPE_GYROSCOPE>;
-		layout = <1>;
-		status = "okay";
-	};
+		RK_I2C_SHARED_NODE(icm20607_gyro, 1, 68) {
+			compatible = "icm2060x_gyro";
+			reg = <RK_I2C_SHARED_REG(1, 68)>;
+			irq_enable = <0>;
+			poll_delay_ms = <30>;
+			type = <SENSOR_TYPE_GYROSCOPE>;
+			layout = <1>;
+			status = "okay";
+		};
+	RK_I2C_SHARED_END
 
 	ak09918_compass: ak09918_compass@c {
 		compatible = "ak09918";

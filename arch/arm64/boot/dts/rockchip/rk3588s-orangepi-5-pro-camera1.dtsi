@@ -4,6 +4,8 @@
  *
  */
 
+#include <dt-bindings/i2c/rockchip-shared-address.h>
+
 &csi2_dphy0 {
 	status = "disabled";
 	ports {
@@ -28,10 +30,8 @@
 		};
 		port@1 {
 		        reg = <1>;
-		        #address-cells = <1>;
-		        #size-cells = <0>;
-		        csidphy0_out: endpoint@0 {
-		                reg = <0>;
+
+		        csidphy0_out: endpoint {
 		                remote-endpoint = <&mipi2_csi2_input>;
 		        };
 		};
@@ -43,70 +43,90 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c7m0_xfer>;
 
-	vm149c_p1: vm149c-p1@c {
-		compatible = "silicon touch,vm149c";
-		status = "disabled";
-		reg = <0x0c>;
-		rockchip,camera-module-index = <0>;
-		rockchip,camera-module-facing = "back";
-	};
+	RK_I2C_SHARED_BEGIN(c)
+		vm149c_p1: RK_I2C_SHARED_NODE(vm149c-p1, 0, c) {
+			compatible = "silicon touch,vm149c";
+			status = "disabled";
+			reg = <RK_I2C_SHARED_REG(0, c)>;
+			rockchip,camera-module-index = <0>;
+			rockchip,camera-module-facing = "back";
+		};
+	RK_I2C_SHARED_END
+};
 
-	ov13850_1: ov13850-1@10 {
-		compatible = "ovti,ov13850";
-		status = "disabled";
-		reg = <0x10>;
-		clocks = <&cru CLK_MIPI_CAMARAOUT_M3>;
-		clock-names = "xvclk";
-		pinctrl-names = "default";
-		pinctrl-0 = <&mipim1_camera3_clk>;
-		reset-gpios = <&gpio3 RK_PC4 GPIO_ACTIVE_HIGH>;
-		pwdn-gpios = <&gpio3 RK_PC6 GPIO_ACTIVE_HIGH>;
-		rockchip,camera-module-index = <0>;
-		rockchip,camera-module-facing = "back";
-		rockchip,camera-module-name = "CMK-CT0116";
-		rockchip,camera-module-lens-name = "default";
-		lens-focus = <&vm149c_p1>;
-		port {
-			ov13850_out2: endpoint {
-				remote-endpoint = <&mipi_in_ucam0>;
-				data-lanes = <1 2>;
+&i2c7 {
+
+	RK_I2C_SHARED_BEGIN(10)
+		ov13850_1: RK_I2C_SHARED_NODE(ov13850-1, 0, 10) {
+			compatible = "ovti,ov13850";
+			status = "disabled";
+			reg = <RK_I2C_SHARED_REG(0, 10)>;
+			clocks = <&cru CLK_MIPI_CAMARAOUT_M3>;
+			clock-names = "xvclk";
+			pinctrl-names = "default";
+			pinctrl-0 = <&mipim1_camera3_clk>;
+			reset-gpios = <&gpio3 RK_PC4 GPIO_ACTIVE_HIGH>;
+			pwdn-gpios = <&gpio3 RK_PC6 GPIO_ACTIVE_HIGH>;
+			rockchip,camera-module-index = <0>;
+			rockchip,camera-module-facing = "back";
+			rockchip,camera-module-name = "CMK-CT0116";
+			rockchip,camera-module-lens-name = "default";
+			lens-focus = <&vm149c_p1>;
+			port {
+				ov13850_out2: endpoint {
+					remote-endpoint = <&mipi_in_ucam0>;
+					data-lanes = <1 2>;
+				};
 			};
 		};
-	};
+	RK_I2C_SHARED_END
+};
 
-	dw9714_p1: dw9714-p1@c {
-		compatible = "dongwoon,dw9714";
-		status = "disabled";
-		reg = <0x0c>;
-		rockchip,camera-module-index = <0>;
-		rockchip,vcm-start-current = <10>;
-		rockchip,vcm-rated-current = <85>;
-		rockchip,vcm-step-mode = <5>;
-		rockchip,camera-module-facing = "back";
-	};
+&i2c7 {
 
-	ov13855_1: ov13855-1@36 {
-		compatible = "ovti,ov13855";
-		status = "disabled";
-		reg = <0x36>;
-		clocks = <&cru CLK_MIPI_CAMARAOUT_M3>;
-		clock-names = "xvclk";
-		pinctrl-names = "default";
-		pinctrl-0 = <&mipim1_camera3_clk>;
-		reset-gpios = <&gpio3 RK_PC4 GPIO_ACTIVE_HIGH>;
-		pwdn-gpios = <&gpio3 RK_PC6 GPIO_ACTIVE_HIGH>;
-		rockchip,camera-module-index = <0>;
-		rockchip,camera-module-facing = "back";
-		rockchip,camera-module-name = "CMK-OT2016-FV1";
-		rockchip,camera-module-lens-name = "default";
-		lens-focus = <&dw9714_p1>;
-		port {
-			ov13855_out2: endpoint {
-				remote-endpoint = <&mipi_in_ucam1>;
-				data-lanes = <1 2>;
+	RK_I2C_SHARED_BEGIN(c)
+		dw9714_p1: RK_I2C_SHARED_NODE(dw9714-p1, 1, c) {
+			compatible = "dongwoon,dw9714";
+			status = "disabled";
+			reg = <RK_I2C_SHARED_REG(1, c)>;
+			rockchip,camera-module-index = <0>;
+			rockchip,vcm-start-current = <10>;
+			rockchip,vcm-rated-current = <85>;
+			rockchip,vcm-step-mode = <5>;
+			rockchip,camera-module-facing = "back";
+		};
+	RK_I2C_SHARED_END
+};
+
+&i2c7 {
+
+	RK_I2C_SHARED_BEGIN(36)
+		ov13855_1: RK_I2C_SHARED_NODE(ov13855-1, 0, 36) {
+			compatible = "ovti,ov13855";
+			status = "disabled";
+			reg = <RK_I2C_SHARED_REG(0, 36)>;
+			clocks = <&cru CLK_MIPI_CAMARAOUT_M3>;
+			clock-names = "xvclk";
+			pinctrl-names = "default";
+			pinctrl-0 = <&mipim1_camera3_clk>;
+			reset-gpios = <&gpio3 RK_PC4 GPIO_ACTIVE_HIGH>;
+			pwdn-gpios = <&gpio3 RK_PC6 GPIO_ACTIVE_HIGH>;
+			rockchip,camera-module-index = <0>;
+			rockchip,camera-module-facing = "back";
+			rockchip,camera-module-name = "CMK-OT2016-FV1";
+			rockchip,camera-module-lens-name = "default";
+			lens-focus = <&dw9714_p1>;
+			port {
+				ov13855_out2: endpoint {
+					remote-endpoint = <&mipi_in_ucam1>;
+					data-lanes = <1 2>;
+				};
 			};
 		};
-	};
+	RK_I2C_SHARED_END
+};
+
+&i2c7 {
 };
 
 &mipi2_csi2 {
@@ -125,10 +145,8 @@
 		};
 		port@1 {
 			reg = <1>;
-			#address-cells = <1>;
-			#size-cells = <0>;
-			mipi2_csi2_output: endpoint@0 {
-				reg = <0>;
+
+			mipi2_csi2_output: endpoint {
 				remote-endpoint = <&cif_mipi_in2>;
 			};
 		};
@@ -156,11 +174,15 @@
 &rkisp0_vir1 {
 	status = "disabled";
 	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-		isp0_vir1: endpoint@0 {
-			reg = <0>;
+
+		isp0_vir1: endpoint {
 			remote-endpoint = <&mipi2_lvds_sditf>;
 		};
 	};
 };
+
+#ifdef ROCKCHIP_I2C_SHARED_ADDRESSES
+&i2c7 {
+	rockchip,probe-order = <0xc 0>, <0x10 0>, <0xc 1>, <0x36 0>;
+};
+#endif

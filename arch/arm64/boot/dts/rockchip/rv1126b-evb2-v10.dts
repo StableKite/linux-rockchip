@@ -204,9 +204,11 @@
 	>;
 };
 
+#ifndef RV1126B_CSI0_OMIT_SC450AI
 &sc450ai {
 	reset-gpios = <&gpio4 RK_PA7 GPIO_ACTIVE_LOW>;
 };
+#endif
 
 &sc850sl {
 	reset-gpios = <&gpio4 RK_PA7 GPIO_ACTIVE_HIGH>;
