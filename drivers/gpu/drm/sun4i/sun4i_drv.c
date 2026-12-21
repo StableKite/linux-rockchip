@@ -250,6 +250,7 @@ static void sun4i_drv_unbind(struct device *dev)
 	dev_set_drvdata(dev, NULL);
 	if (drv->commit_workqueue) {
 		down_write(&drv->close_lock);
+		drm_event_stream_close(drm);
 		drm_dev_unplug(drm);
 	} else {
 		drm_dev_unregister(drm);

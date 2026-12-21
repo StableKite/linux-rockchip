@@ -580,8 +580,10 @@ ssize_t drm_read(struct file *filp, char __user *buffer,
 
 	for (;;) {
 		struct drm_pending_event *e = NULL;
+		bool closed;
 
 		spin_lock_irq(&dev->event_lock);
+		closed = dev->event_stream_closed;
 		if (!list_empty(&file_priv->event_list)) {
 			e = list_first_entry(&file_priv->event_list,
 					struct drm_pending_event, link);
@@ -591,7 +593,7 @@ ssize_t drm_read(struct file *filp, char __user *buffer,
 		spin_unlock_irq(&dev->event_lock);
 
 		if (e == NULL) {
-			if (ret)
+			if (ret || closed)
 				break;
 
 			if (filp->f_flags & O_NONBLOCK) {
@@ -601,7 +603,8 @@ ssize_t drm_read(struct file *filp, char __user *buffer,
 
 			mutex_unlock(&file_priv->event_read_lock);
 			ret = wait_event_interruptible(file_priv->event_wait,
-						       !list_empty(&file_priv->event_list));
+						       !list_empty(&file_priv->event_list) ||
+						       READ_ONCE(dev->event_stream_closed));
 			if (ret >= 0)
 				ret = mutex_lock_interruptible(&file_priv->event_read_lock);
 			if (ret)
@@ -655,16 +658,43 @@ EXPORT_SYMBOL(drm_read);
 __poll_t drm_poll(struct file *filp, struct poll_table_struct *wait)
 {
 	struct drm_file *file_priv = filp->private_data;
+	struct drm_device *dev = file_priv->minor->dev;
 	__poll_t mask = 0;
 
 	poll_wait(filp, &file_priv->event_wait, wait);
 
+	spin_lock_irq(&dev->event_lock);
 	if (!list_empty(&file_priv->event_list))
 		mask |= EPOLLIN | EPOLLRDNORM;
+	if (dev->event_stream_closed)
+		mask |= EPOLLHUP | EPOLLERR;
+	spin_unlock_irq(&dev->event_lock);
 
 	return mask;
 }
 EXPORT_SYMBOL(drm_poll);
+
+/**
+ * drm_event_stream_close - end userspace event delivery for a DRM device
+ * @dev: DRM device undergoing permanent removal
+ *
+ * Readers can drain events queued before this call and then observe EOF.
+ * Completions after closure still signal their kernel completion and fence.
+ */
+void drm_event_stream_close(struct drm_device *dev)
+{
+	struct drm_file *file;
+
+	spin_lock_irq(&dev->event_lock);
+	WRITE_ONCE(dev->event_stream_closed, true);
+	spin_unlock_irq(&dev->event_lock);
+
+	mutex_lock(&dev->filelist_mutex);
+	list_for_each_entry(file, &dev->filelist, lhead)
+		wake_up_interruptible_poll(&file->event_wait, EPOLLHUP | EPOLLERR);
+	mutex_unlock(&dev->filelist_mutex);
+}
+EXPORT_SYMBOL(drm_event_stream_close);
 
 /**
  * drm_event_reserve_init_locked - init a DRM event and reserve space for it
@@ -801,6 +831,12 @@ static void drm_send_event_helper(struct drm_device *dev,
 	}
 
 	list_del(&e->pending_link);
+	if (dev->event_stream_closed) {
+		e->file_priv->event_space += e->event->length;
+		kfree(e);
+		return;
+	}
+
 	list_add_tail(&e->link,
 		      &e->file_priv->event_list);
 	wake_up_interruptible_poll(&e->file_priv->event_wait,
