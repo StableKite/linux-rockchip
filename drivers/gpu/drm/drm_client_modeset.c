@@ -88,7 +88,13 @@ static void drm_client_modeset_release(struct drm_client_dev *client)
 	}
 }
 
-void drm_client_modeset_free(struct drm_client_dev *client)
+/**
+ * drm_client_modeset_disconnect - release the client's KMS object references
+ * @client: client that has stopped submitting modesets
+ *
+ * Keep the client file and mutex until its last user releases the client.
+ */
+void drm_client_modeset_disconnect(struct drm_client_dev *client)
 {
 	struct drm_mode_set *modeset;
 
@@ -96,11 +102,19 @@ void drm_client_modeset_free(struct drm_client_dev *client)
 
 	drm_client_modeset_release(client);
 
-	drm_client_for_each_modeset(modeset, client)
+	drm_client_for_each_modeset(modeset, client) {
 		kfree(modeset->connectors);
+		modeset->connectors = NULL;
+		modeset->crtc = NULL;
+	}
 
 	mutex_unlock(&client->modeset_mutex);
+}
+EXPORT_SYMBOL(drm_client_modeset_disconnect);
 
+void drm_client_modeset_free(struct drm_client_dev *client)
+{
+	drm_client_modeset_disconnect(client);
 	mutex_destroy(&client->modeset_mutex);
 	kfree(client->modesets);
 }

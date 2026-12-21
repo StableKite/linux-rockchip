@@ -180,7 +180,9 @@ static int sun4i_drv_bind(struct device *dev)
 		goto free_drm;
 	}
 
-	drm_mode_config_init(drm);
+	ret = drm_mode_config_init_unmanaged(drm);
+	if (ret)
+		goto release_reserved_memory;
 
 	ret = component_bind_all(drm->dev, drm);
 	if (ret) {
@@ -219,6 +221,7 @@ unbind_all:
 	component_unbind_all(dev, NULL);
 cleanup_mode_config:
 	drm_mode_config_cleanup(drm);
+release_reserved_memory:
 	of_reserved_mem_device_release(dev);
 free_drm:
 	drm_dev_put(drm);

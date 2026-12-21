@@ -377,6 +377,12 @@ static void drm_client_buffer_rmfb(struct drm_client_buffer *buffer)
 	if (!buffer->fb)
 		return;
 
+	if (buffer->fb_detached) {
+		drm_framebuffer_put(buffer->fb);
+		buffer->fb = NULL;
+		return;
+	}
+
 	ret = drm_mode_rmfb(buffer->client->dev, buffer->fb->base.id, buffer->client->file);
 	if (ret)
 		drm_err(buffer->client->dev,
@@ -384,6 +390,37 @@ static void drm_client_buffer_rmfb(struct drm_client_buffer *buffer)
 
 	buffer->fb = NULL;
 }
+
+/**
+ * drm_client_framebuffer_detach - retire KMS ownership of a client framebuffer
+ * @buffer: buffer held by a client that has stopped using KMS
+ *
+ * Transfer the private file's framebuffer reference to the buffer and remove
+ * it from modeset discovery and forced mode-config cleanup. The GEM mapping
+ * and framebuffer stay available to the client until it deletes the buffer.
+ */
+void drm_client_framebuffer_detach(struct drm_client_buffer *buffer)
+{
+	struct drm_file *file = buffer->client->file;
+	struct drm_framebuffer *fb = buffer->fb;
+	struct drm_device *dev = buffer->client->dev;
+
+	if (!fb || buffer->fb_detached)
+		return;
+	if (WARN_ON(!drm_dev_is_unplugged(dev)))
+		return;
+
+	mutex_lock(&file->fbs_lock);
+	list_del_init(&fb->filp_head);
+	mutex_unlock(&file->fbs_lock);
+	drm_framebuffer_unregister_private(fb);
+
+	mutex_lock(&dev->mode_config.fb_lock);
+	list_del_init(&fb->head);
+	mutex_unlock(&dev->mode_config.fb_lock);
+	buffer->fb_detached = true;
+}
+EXPORT_SYMBOL(drm_client_framebuffer_detach);
 
 static int drm_client_buffer_addfb(struct drm_client_buffer *buffer,
 				   u32 width, u32 height, u32 format)

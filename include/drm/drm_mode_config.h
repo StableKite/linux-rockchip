@@ -890,6 +890,14 @@ struct drm_mode_config {
 	bool prefer_shadow_fbdev;
 
 	/**
+	 * @fbdev_detach_kms:
+	 *
+	 * On unplug, generic fbdev releases modeset references before driver
+	 * teardown while open fbdev files retain their buffer.
+	 */
+	bool fbdev_detach_kms;
+
+	/**
 	 * @quirk_addfb_prefer_xbgr_30bpp:
 	 *
 	 * Special hack for legacy ADDFB to keep nouveau userspace happy. Should
@@ -957,6 +965,7 @@ struct drm_mode_config {
 };
 
 int __must_check drmm_mode_config_init(struct drm_device *dev);
+int __must_check drm_mode_config_init_unmanaged(struct drm_device *dev);
 
 /**
  * drm_mode_config_init - DRM mode_configuration structure initialization

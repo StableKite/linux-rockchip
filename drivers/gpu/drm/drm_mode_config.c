@@ -381,8 +381,7 @@ static void drm_mode_config_init_release(struct drm_device *dev, void *ptr)
 }
 
 /**
- * drmm_mode_config_init - managed DRM mode_configuration structure
- * 	initialization
+ * drm_mode_config_init_unmanaged - initialize manually managed modeset state
  * @dev: DRM device
  *
  * Initialize @dev's mode_config structure, used for tracking the graphics
@@ -392,12 +391,11 @@ static void drm_mode_config_init_release(struct drm_device *dev, void *ptr)
  * problem, since this should happen single threaded at init time. It is the
  * driver's problem to ensure this guarantee.
  *
- * Cleanup is automatically handled through registering drm_mode_config_cleanup
- * with drmm_add_action().
+ * Call drm_mode_config_cleanup() once after successful initialization.
  *
  * Returns: 0 on success, negative error value on failure.
  */
-int drmm_mode_config_init(struct drm_device *dev)
+int drm_mode_config_init_unmanaged(struct drm_device *dev)
 {
 	int ret;
 
@@ -462,8 +460,25 @@ int drmm_mode_config_init(struct drm_device *dev)
 		dma_resv_fini(&resv);
 	}
 
-	return drmm_add_action_or_reset(dev, drm_mode_config_init_release,
-					NULL);
+	return 0;
+}
+EXPORT_SYMBOL(drm_mode_config_init_unmanaged);
+
+/**
+ * drmm_mode_config_init - initialize DRM-managed modeset state
+ * @dev: DRM device
+ *
+ * The DRM-managed release calls drm_mode_config_cleanup().
+ */
+int drmm_mode_config_init(struct drm_device *dev)
+{
+	int ret;
+
+	ret = drm_mode_config_init_unmanaged(dev);
+	if (ret)
+		return ret;
+
+	return drmm_add_action_or_reset(dev, drm_mode_config_init_release, NULL);
 }
 EXPORT_SYMBOL(drmm_mode_config_init);
 

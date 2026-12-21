@@ -138,6 +138,7 @@ void sun4i_framebuffer_init(struct drm_device *drm)
 	drm->mode_config.max_height = 8192;
 
 	drm->mode_config.funcs = &sun4i_de_mode_config_funcs;
+	drm->mode_config.fbdev_detach_kms = !!drv->commit_workqueue;
 	if (drv->commit_workqueue)
 		drm->mode_config.helper_private = &sun4i_a733_mode_config_helpers;
 	else
