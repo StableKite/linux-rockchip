@@ -988,7 +988,7 @@ static int sun4i_tcon_init_irq(struct device *dev,
 	if (irq < 0)
 		return irq;
 
-	ret = devm_request_irq(dev, irq, sun4i_tcon_handler, 0,
+	ret = devm_request_irq(dev, irq, sun4i_tcon_handler, IRQF_NO_AUTOEN,
 			       dev_name(dev), tcon);
 	if (ret) {
 		dev_err(dev, "Couldn't request the IRQ\n");
@@ -1413,6 +1413,10 @@ static int sun4i_tcon_bind(struct device *dev, struct device *master,
 		}
 	}
 
+	ret = sun4i_tcon_init_irq(dev, tcon);
+	if (ret)
+		goto err_free_dotclock;
+
 	tcon->crtc = sun4i_crtc_init(drm, engine, tcon);
 	if (IS_ERR(tcon->crtc)) {
 		dev_err(dev, "Couldn't create our CRTC\n");
@@ -1459,11 +1463,8 @@ static int sun4i_tcon_bind(struct device *dev, struct device *master,
 				   tcon->id);
 	}
 
-	ret = sun4i_tcon_init_irq(dev, tcon);
-	if (ret)
-		goto err_free_dotclock;
-
 	list_add_tail(&tcon->list, &drv->tcon_list);
+	enable_irq(tcon->irq);
 
 	return 0;
 
@@ -1486,6 +1487,7 @@ static void sun4i_tcon_unbind(struct device *dev, struct device *master,
 {
 	struct sun4i_tcon *tcon = dev_get_drvdata(dev);
 
+	sun4i_tcon_retire_irq(tcon);
 	list_del(&tcon->list);
 	if (tcon->quirks->has_channel_0)
 		sun4i_dclk_free(tcon);

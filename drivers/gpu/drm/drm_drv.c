@@ -477,6 +477,55 @@ void drm_dev_unplug(struct drm_device *dev)
 }
 EXPORT_SYMBOL(drm_dev_unplug);
 
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
+static DEFINE_MUTEX(drm_retained_dma_lock);
+static LIST_HEAD(drm_retained_dma_devices);
+
+/**
+ * drm_dma_is_retained - check if an engine failed to stop DMA
+ * @base: physical address of the engine registers
+ *
+ * A retained engine must not bind again until the system restarts.
+ */
+bool drm_dma_is_retained(resource_size_t base)
+{
+	struct drm_device *dev;
+	bool retained = false;
+
+	mutex_lock(&drm_retained_dma_lock);
+	list_for_each_entry(dev, &drm_retained_dma_devices, retained_dma_entry) {
+		if (dev->retained_dma_base == base) {
+			retained = true;
+			break;
+		}
+	}
+	mutex_unlock(&drm_retained_dma_lock);
+	return retained;
+}
+EXPORT_SYMBOL_GPL(drm_dma_is_retained);
+
+/**
+ * drm_dev_retain_dma - keep a device's DMA ownership after a failed stop
+ * @dev: DRM device undergoing permanent removal
+ * @base: physical address of the engine registers
+ *
+ * There is no release until system restart. The caller must retain all
+ * mappings and detach any retained framebuffers from forced KMS cleanup.
+ */
+void drm_dev_retain_dma(struct drm_device *dev, resource_size_t base)
+{
+	mutex_lock(&drm_retained_dma_lock);
+	if (list_empty(&dev->retained_dma_entry)) {
+		dev->retained_dma_base = base;
+		drm_dev_get(dev);
+		__module_get(THIS_MODULE);
+		list_add_tail(&dev->retained_dma_entry, &drm_retained_dma_devices);
+	}
+	mutex_unlock(&drm_retained_dma_lock);
+}
+EXPORT_SYMBOL_GPL(drm_dev_retain_dma);
+#endif
+
 /*
  * DRM internal mount
  * We want to be able to allocate our own "struct address_space" to control
@@ -606,6 +655,9 @@ static int drm_dev_init(struct drm_device *dev,
 	drm_legacy_init_members(dev);
 	INIT_LIST_HEAD(&dev->filelist);
 	INIT_LIST_HEAD(&dev->filelist_internal);
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
+	INIT_LIST_HEAD(&dev->retained_dma_entry);
+#endif
 	INIT_LIST_HEAD(&dev->clientlist);
 	INIT_LIST_HEAD(&dev->vblank_event_list);
 

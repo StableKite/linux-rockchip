@@ -17,11 +17,13 @@
 #include <drm/drm_atomic.h>
 #include <drm/drm_atomic_helper.h>
 #include <drm/drm_blend.h>
+#include <drm/drm_drv.h>
 #include <drm/drm_fb_dma_helper.h>
 #include <drm/drm_fourcc.h>
 #include <drm/drm_framebuffer.h>
 #include <drm/drm_gem_atomic_helper.h>
 #include <drm/drm_gem_dma_helper.h>
+#include <drm/drm_managed.h>
 
 #include "sun4i_drv.h"
 #include "sun60i_de35_mixer.h"
@@ -84,9 +86,11 @@ struct de35_scanout {
 struct sun60i_de35 {
 	struct sunxi_engine engine;
 	struct device *dev;
+	struct drm_device *drm;
+	resource_size_t dma_base;
 	struct regmap *top;
 	struct regmap *channels;
-	struct reset_control *resets;
+	struct reset_control *resets[2];
 	struct clk_bulk_data clocks[4];
 	struct sun60i_de35_rcq_queue *queue;
 	struct de35_scanout scanout[ARRAY_SIZE(de35_channels)];
@@ -563,12 +567,22 @@ int sun60i_de35_bind(struct device *dev, struct drm_device *drm)
 {
 	struct sun4i_drv *drv = drm->dev_private;
 	struct sun60i_de35 *de;
+	struct resource *top;
+	unsigned int i;
 	int ret;
 
-	de = devm_kzalloc(dev, sizeof(*de), GFP_KERNEL);
+	top = platform_get_resource_byname(to_platform_device(dev), IORESOURCE_MEM, "top");
+	if (!top)
+		return -EINVAL;
+	if (drm_dma_is_retained(top->start))
+		return dev_err_probe(dev, -EIO, "DE3.5 DMA stop failed on previous unbind\n");
+
+	de = drmm_kzalloc(drm, sizeof(*de), GFP_KERNEL);
 	if (!de)
 		return -ENOMEM;
 	de->dev = dev;
+	de->drm = drm;
+	de->dma_base = top->start;
 	de->engine.node = dev->of_node;
 	de->engine.ops = &de35_ops;
 	de->engine.id = 0;
@@ -584,9 +598,11 @@ int sun60i_de35_bind(struct device *dev, struct drm_device *drm)
 	if (ret)
 		return ret;
 
-	de->resets = devm_reset_control_array_get_exclusive(dev);
-	if (IS_ERR(de->resets))
-		return PTR_ERR(de->resets);
+	for (i = 0; i < ARRAY_SIZE(de->resets); i++) {
+		de->resets[i] = devm_reset_control_get_exclusive_by_index(dev, i);
+		if (IS_ERR(de->resets[i]))
+			return PTR_ERR(de->resets[i]);
+	}
 	ret = devm_clk_bulk_get(dev, ARRAY_SIZE(de->clocks), de->clocks);
 	if (ret)
 		return ret;
@@ -598,9 +614,15 @@ int sun60i_de35_bind(struct device *dev, struct drm_device *drm)
 	ret = clk_bulk_prepare_enable(ARRAY_SIZE(de->clocks), de->clocks);
 	if (ret)
 		goto put_pm;
-	ret = reset_control_deassert(de->resets);
+	ret = reset_control_deassert(de->resets[0]);
 	if (ret)
 		goto disable_clocks;
+
+	ret = reset_control_deassert(de->resets[1]);
+	if (ret) {
+		reset_control_assert(de->resets[0]);
+		goto disable_clocks;
+	}
 
 	de35_init_routes(de);
 	list_add_tail(&de->engine.list, &drv->engine_list);
@@ -616,28 +638,90 @@ disable_pm:
 	return ret;
 }
 
+static int de35_assert_resets(struct sun60i_de35 *de)
+{
+	unsigned int i;
+	int ret = 0;
+
+	/* Try both reset lines even when one fails. */
+	for (i = 0; i < ARRAY_SIZE(de->resets); i++) {
+		int err = reset_control_assert(de->resets[i]);
+
+		if (err && !ret)
+			ret = err;
+	}
+
+	for (i = 0; i < ARRAY_SIZE(de->resets); i++) {
+		int status = reset_control_status(de->resets[i]);
+
+		if (status != 1 && !ret)
+			ret = status < 0 ? status : -EIO;
+	}
+
+	return ret;
+}
+
+static void de35_retain_framebuffer(struct drm_framebuffer *fb)
+{
+	struct drm_device *drm;
+
+	if (!fb)
+		return;
+
+	drm = fb->dev;
+	drm_framebuffer_unregister_private(fb);
+	mutex_lock(&drm->mode_config.fb_lock);
+	list_del_init(&fb->head);
+	mutex_unlock(&drm->mode_config.fb_lock);
+}
+
+static void de35_retain_dma(struct sun60i_de35 *de)
+{
+	unsigned int i;
+
+	drm_dev_retain_dma(de->drm, de->dma_base);
+	get_device(de->dev);
+	sun60i_de35_rcq_retain_dma(de->queue);
+
+	for (i = 0; i < ARRAY_SIZE(de35_channels); i++) {
+		de35_retain_framebuffer(de->scanout[i].staged);
+		de35_retain_framebuffer(de->queued[i]);
+		de35_retain_framebuffer(de->active[i]);
+	}
+}
+
 static void de35_stop(struct sunxi_engine *engine)
 {
 	struct sun60i_de35 *de = engine_to_de35(engine);
 	struct device *dev = de->dev;
 	unsigned int i, status;
-	int ret;
+	int drain_ret, disable_ret, reset_ret;
 
 	if (de->stopped)
 		return;
 	de->stopped = true;
-	if (sun60i_de35_rcq_drain(de->queue))
-		dev_warn(dev, "Resetting DE3.5 with a pending register queue\n");
+	drain_ret = sun60i_de35_rcq_drain(de->queue);
 
 	/* Flush the posted disable before asserting the DE system reset. */
-	regmap_write(de->top, DE35_TOP_GLB_CTL, 0);
-	regmap_read(de->top, DE35_TOP_GLB_CTL, &status);
-	ret = reset_control_assert(de->resets);
-	if (ret)
-		dev_err(dev, "Failed to assert DE3.5 resets: %d\n", ret);
+	disable_ret = regmap_write(de->top, DE35_TOP_GLB_CTL, 0);
+	if (!disable_ret) {
+		disable_ret = regmap_read(de->top, DE35_TOP_GLB_CTL, &status);
+		if (!disable_ret && (status & BIT(0)))
+			disable_ret = -EIO;
+	}
+	reset_ret = de35_assert_resets(de);
+	if (drain_ret || disable_ret || reset_ret) {
+		dev_err(dev, "DE3.5 stop unconfirmed: RCQ %d, disable %d, reset %d; retaining DMA until reboot\n",
+			drain_ret, disable_ret, reset_ret);
+		de35_retain_dma(de);
+	}
+
 	clk_bulk_disable_unprepare(ARRAY_SIZE(de->clocks), de->clocks);
 	pm_runtime_put_sync(dev);
 	pm_runtime_disable(dev);
+
+	if (drain_ret || disable_ret || reset_ret)
+		return;
 
 	for (i = 0; i < ARRAY_SIZE(de35_channels); i++) {
 		de35_set_framebuffer(&de->scanout[i].staged, NULL);

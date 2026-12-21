@@ -12,6 +12,7 @@
 #include <linux/of_graph.h>
 #include <linux/of_irq.h>
 #include <linux/regmap.h>
+#include <linux/slab.h>
 
 #include <video/videomode.h>
 
@@ -218,10 +219,20 @@ static void sun4i_crtc_disable_vblank(struct drm_crtc *crtc)
 	sun4i_tcon_enable_vblank(scrtc->tcon, false);
 }
 
+static void sun4i_crtc_destroy(struct drm_crtc *crtc)
+{
+	struct sun4i_crtc *scrtc = drm_crtc_to_sun4i_crtc(crtc);
+	struct device_node *port = crtc->port;
+
+	drm_crtc_cleanup(crtc);
+	of_node_put(port);
+	kfree(scrtc);
+}
+
 static const struct drm_crtc_funcs sun4i_crtc_funcs = {
 	.atomic_destroy_state	= drm_atomic_helper_crtc_destroy_state,
 	.atomic_duplicate_state	= drm_atomic_helper_crtc_duplicate_state,
-	.destroy		= drm_crtc_cleanup,
+	.destroy		= sun4i_crtc_destroy,
 	.page_flip		= drm_atomic_helper_page_flip,
 	.reset			= drm_atomic_helper_crtc_reset,
 	.set_config		= drm_atomic_helper_set_config,
@@ -238,7 +249,7 @@ struct sun4i_crtc *sun4i_crtc_init(struct drm_device *drm,
 	struct drm_plane *primary = NULL, *cursor = NULL;
 	int ret, i;
 
-	scrtc = devm_kzalloc(drm->dev, sizeof(*scrtc), GFP_KERNEL);
+	scrtc = kzalloc(sizeof(*scrtc), GFP_KERNEL);
 	if (!scrtc)
 		return ERR_PTR(-ENOMEM);
 	scrtc->engine = engine;
@@ -248,7 +259,8 @@ struct sun4i_crtc *sun4i_crtc_init(struct drm_device *drm,
 	planes = sunxi_engine_layers_init(drm, engine);
 	if (IS_ERR(planes)) {
 		dev_err(drm->dev, "Couldn't create the planes\n");
-		return NULL;
+		ret = PTR_ERR(planes);
+		goto free_crtc;
 	}
 
 	/* find primary and cursor planes for drm_crtc_init_with_planes */
@@ -274,7 +286,7 @@ struct sun4i_crtc *sun4i_crtc_init(struct drm_device *drm,
 					NULL);
 	if (ret) {
 		dev_err(drm->dev, "Couldn't init DRM CRTC\n");
-		return ERR_PTR(ret);
+		goto free_crtc;
 	}
 
 	drm_crtc_helper_add(&scrtc->crtc, &sun4i_crtc_helper_funcs);
@@ -293,4 +305,8 @@ struct sun4i_crtc *sun4i_crtc_init(struct drm_device *drm,
 	}
 
 	return scrtc;
+
+free_crtc:
+	kfree(scrtc);
+	return ERR_PTR(ret);
 }

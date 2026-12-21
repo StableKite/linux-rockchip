@@ -529,6 +529,10 @@ void drm_put_dev(struct drm_device *dev);
 bool drm_dev_enter(struct drm_device *dev, int *idx);
 void drm_dev_exit(int idx);
 void drm_dev_unplug(struct drm_device *dev);
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
+bool drm_dma_is_retained(resource_size_t base);
+void drm_dev_retain_dma(struct drm_device *dev, resource_size_t base);
+#endif
 
 /**
  * drm_dev_is_unplugged - is a DRM device unplugged

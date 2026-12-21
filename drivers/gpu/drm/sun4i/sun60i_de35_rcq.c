@@ -42,12 +42,19 @@ struct sun60i_de35_rcq_block {
 	bool dirty;
 };
 
+struct sun60i_de35_rcq_dma {
+	struct device *dev;
+	void *area;
+	dma_addr_t address;
+	size_t size;
+	bool retained;
+};
+
 struct sun60i_de35_rcq {
 	struct device *dev;
 	u32 de_base_offset;
 	void *shadow;
-	void *dma_slab;
-	dma_addr_t dma;
+	struct sun60i_de35_rcq_dma backing;
 	spinlock_t lock;
 	unsigned int num_blocks;
 	struct sun60i_de35_rcq_block blocks[];
@@ -59,9 +66,36 @@ struct sun60i_de35_rcq_queue {
 	struct sun60i_de35_rcq *display;
 	struct sun60i_de35_rcq *planes;
 	struct sun60i_de35_rcq_head *heads;
-	dma_addr_t heads_dma;
+	struct sun60i_de35_rcq_dma backing;
 	bool in_flight;
 };
+
+static void sun60i_de35_rcq_free_dma(void *data)
+{
+	struct sun60i_de35_rcq_dma *dma = data;
+
+	if (!dma->retained)
+		dma_free_coherent(dma->dev, dma->size, dma->area, dma->address);
+}
+
+static int sun60i_de35_rcq_alloc_dma(struct device *dev,
+				    struct sun60i_de35_rcq_dma *dma, size_t size)
+{
+	dma->dev = dev;
+	dma->size = size;
+	dma->area = dma_alloc_coherent(dev, size, &dma->address, GFP_KERNEL);
+	if (!dma->area)
+		return -ENOMEM;
+
+	return devm_add_action_or_reset(dev, sun60i_de35_rcq_free_dma, dma);
+}
+
+void sun60i_de35_rcq_retain_dma(struct sun60i_de35_rcq_queue *queue)
+{
+	queue->backing.retained = true;
+	queue->display->backing.retained = true;
+	queue->planes->backing.retained = true;
+}
 
 static bool sun60i_de35_rcq_dma_valid(dma_addr_t addr, size_t size)
 {
@@ -142,6 +176,7 @@ sun60i_de35_rcq_regmap_init(struct device *dev, u32 window_size, u32 de_base_off
 	size_t slab_size = 0;
 	u32 previous_end = 0;
 	unsigned int i;
+	int ret;
 
 	if (!num_blocks || de_base_offset > U32_MAX - window_size)
 		return ERR_PTR(-EINVAL);
@@ -181,10 +216,10 @@ sun60i_de35_rcq_regmap_init(struct device *dev, u32 window_size, u32 de_base_off
 	if (!rcq->shadow)
 		return ERR_PTR(-ENOMEM);
 
-	rcq->dma_slab = dmam_alloc_coherent(dev, slab_size, &rcq->dma, GFP_KERNEL);
-	if (!rcq->dma_slab)
-		return ERR_PTR(-ENOMEM);
-	if (!sun60i_de35_rcq_dma_valid(rcq->dma, slab_size))
+	ret = sun60i_de35_rcq_alloc_dma(dev, &rcq->backing, slab_size);
+	if (ret)
+		return ERR_PTR(ret);
+	if (!sun60i_de35_rcq_dma_valid(rcq->backing.address, slab_size))
 		return ERR_PTR(-ERANGE);
 
 	map = devm_regmap_init(dev, &sun60i_de35_rcq_regmap_bus, rcq, config);
@@ -200,6 +235,7 @@ sun60i_de35_rcq_queue_init(struct device *dev, struct regmap *top,
 {
 	struct sun60i_de35_rcq_queue *queue;
 	size_t count, bytes;
+	int ret;
 
 	/* All DMA source addresses belong to the controller that submits them. */
 	if (display == planes || display->dev != dev || planes->dev != dev)
@@ -213,10 +249,11 @@ sun60i_de35_rcq_queue_init(struct device *dev, struct regmap *top,
 		return ERR_PTR(-ENOMEM);
 
 	bytes = ALIGN(count, 2) * sizeof(*queue->heads);
-	queue->heads = dmam_alloc_coherent(dev, bytes, &queue->heads_dma, GFP_KERNEL);
-	if (!queue->heads)
-		return ERR_PTR(-ENOMEM);
-	if (!sun60i_de35_rcq_dma_valid(queue->heads_dma, bytes))
+	ret = sun60i_de35_rcq_alloc_dma(dev, &queue->backing, bytes);
+	if (ret)
+		return ERR_PTR(ret);
+	queue->heads = queue->backing.area;
+	if (!sun60i_de35_rcq_dma_valid(queue->backing.address, bytes))
 		return ERR_PTR(-ERANGE);
 
 	mutex_init(&queue->lock);
@@ -236,12 +273,12 @@ sun60i_de35_rcq_collect(struct sun60i_de35_rcq *rcq, struct sun60i_de35_rcq_head
 	spin_lock_irqsave(&rcq->lock, flags);
 	for (i = 0; i < rcq->num_blocks; i++) {
 		struct sun60i_de35_rcq_block *block = &rcq->blocks[i];
-		dma_addr_t addr = rcq->dma + block->slab_offset;
+		dma_addr_t addr = rcq->backing.address + block->slab_offset;
 
 		if (!block->dirty)
 			continue;
 
-		memcpy(rcq->dma_slab + block->slab_offset,
+		memcpy(rcq->backing.area + block->slab_offset,
 		       rcq->shadow + block->slab_offset, block->size);
 		head->low_addr = cpu_to_le32(lower_32_bits(addr));
 		head->dw0 = cpu_to_le32(FIELD_PREP(SUN60I_DE35_RCQ_LEN_MASK, block->size) |
@@ -319,11 +356,11 @@ int sun60i_de35_rcq_commit(struct sun60i_de35_rcq_queue *queue)
 
 	dma_wmb();
 	ret = regmap_write(queue->top, SUN60I_DE35_TOP_RCQ_HADDR_L,
-			   lower_32_bits(queue->heads_dma));
+			   lower_32_bits(queue->backing.address));
 	if (ret)
 		goto err_redirty;
 	ret = regmap_write(queue->top, SUN60I_DE35_TOP_RCQ_HADDR_H,
-			   upper_32_bits(queue->heads_dma));
+			   upper_32_bits(queue->backing.address));
 	if (ret)
 		goto err_redirty;
 	ret = regmap_write(queue->top, SUN60I_DE35_TOP_RCQ_LEN, count * sizeof(*end));

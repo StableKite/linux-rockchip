@@ -262,6 +262,10 @@ struct drm_device {
 #ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	/** @event_stream_closed: Terminal userspace event state, set under @event_lock. */
 	bool event_stream_closed;
+	/** @retained_dma_entry: device retained after an unconfirmed DMA stop */
+	struct list_head retained_dma_entry;
+	/** @retained_dma_base: physical engine register base of the failed stop */
+	resource_size_t retained_dma_base;
 #endif
 
 	/** @num_crtcs: Number of CRTCs on this device */

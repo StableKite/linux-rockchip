@@ -36,5 +36,6 @@ bool sun60i_de35_rcq_pending(struct sun60i_de35_rcq_queue *queue);
  * the caller must reset the DMA engine before releasing its buffers.
  */
 int sun60i_de35_rcq_drain(struct sun60i_de35_rcq_queue *queue);
+void sun60i_de35_rcq_retain_dma(struct sun60i_de35_rcq_queue *queue);
 
 #endif /* _SUN60I_DE35_RCQ_H_ */
