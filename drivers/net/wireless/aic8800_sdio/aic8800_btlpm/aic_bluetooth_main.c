@@ -4,6 +4,7 @@
 #include <linux/err.h>
 #include <linux/init.h>
 #include <linux/kernel.h>
+#include <linux/of.h>
 #include <linux/version.h>
 #include <linux/platform_device.h>
 #include "lpm.h"
@@ -17,30 +18,37 @@
 
 static struct platform_device *aicbt_pdev;
 
+static const struct of_device_id aicbt_of_match[] = {
+	{ .compatible = "xunlong,orangepi-zero3w-bt-wake" },
+	{}
+};
+MODULE_DEVICE_TABLE(of, aicbt_of_match);
+
 static struct platform_driver aicbt_driver = {
+	.probe = rfkill_bluetooth_init,
+	.remove = rfkill_bluetooth_remove,
 	.driver = {
-		.owner = THIS_MODULE,
 		.name = "aic_bt",
+		.of_match_table = aicbt_of_match,
 	},
-	//.probe = aicbt_probe,
-	//.remove = aicbt_remove,
 };
 
 static int __init aic_bluetooth_mod_init(void)
 {
+	struct device_node *np;
 	int ret;
-	printk("%s\n", __func__);
-	ret = platform_driver_register(&aicbt_driver);
-	if (ret) {
-		pr_err("register platform driver failed: %d\n", ret);
-		return ret;
+
+	np = of_find_matching_node(NULL, aicbt_of_match);
+	if (np) {
+		of_node_put(np);
+		return platform_driver_register(&aicbt_driver);
 	}
 
 	aicbt_pdev = platform_device_register_simple("aic-bt", PLATFORM_DEVID_NONE, NULL, 0);
 	if (IS_ERR(aicbt_pdev)) {
 		ret = PTR_ERR(aicbt_pdev);
 		pr_err("register platform device failed: %d\n", ret);
-		goto err_driver;
+		return ret;
 	}
 
 	ret = rfkill_bluetooth_init(aicbt_pdev);
@@ -64,20 +72,21 @@ err_rfkill:
 #endif
 err_device:
 	platform_device_unregister(aicbt_pdev);
-err_driver:
-	platform_driver_unregister(&aicbt_driver);
 	return ret;
 }
 
 static void __exit aic_bluetooth_mod_exit(void)
 {
-	printk("%s\n", __func__);
+	if (!aicbt_pdev) {
+		platform_driver_unregister(&aicbt_driver);
+		return;
+	}
+
 #if defined(ANDROID_PLATFORM) && !defined(CONFIG_PLATFORM_ROCKCHIP) && !defined(CONFIG_PLATFORM_ROCKCHIP2)
 	bluesleep_exit(aicbt_pdev);
 #endif
 	rfkill_bluetooth_remove(aicbt_pdev);
 	platform_device_unregister(aicbt_pdev);
-	platform_driver_unregister(&aicbt_driver);
 }
 
 module_init(aic_bluetooth_mod_init);

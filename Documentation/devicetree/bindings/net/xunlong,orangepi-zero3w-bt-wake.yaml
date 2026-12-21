@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/net/xunlong,orangepi-zero3w-bt-wake.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Orange Pi Zero 3W AIC8800D80 Bluetooth wake signal
+
+maintainers:
+  - StableKiteOS <kernel@stablekiteos.local>
+
+description: |
+  The AIC8800D80 combo module uses SDIO for firmware loading and UART for
+  Bluetooth HCI. This node describes the device wake signal for systems
+  using a userspace HCI UART attach program.
+
+properties:
+  compatible:
+    const: xunlong,orangepi-zero3w-bt-wake
+
+  device-wake-gpios:
+    maxItems: 1
+    description: GPIO driven by the host to wake the Bluetooth controller.
+
+required:
+  - compatible
+  - device-wake-gpios
+
+additionalProperties: false

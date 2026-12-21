@@ -9,39 +9,42 @@
  * GNU General Public License for more details.
  */
 
-#include <linux/kernel.h>
-#include <linux/delay.h>
 #include <linux/device.h>
-#include <linux/module.h>
+#include <linux/gpio/consumer.h>
 #include <linux/mutex.h>
 #include <linux/platform_device.h>
 #include <linux/rfkill.h>
-#include <linux/gpio.h>
-#include <linux/ioport.h>
-#include <linux/clk.h>
-#include <linux/of_gpio.h>
-#include <linux/version.h>
+#include <linux/slab.h>
 #include "aic_bsp_export.h"
 #include "rfkill.h"
 
-static struct rfkill *bt_rfk;
-static const char bt_name[] = "bluetooth";
-static DEFINE_MUTEX(bt_power_lock);
-static bool bt_powered;
+struct aic_bt_power {
+	struct rfkill *rfkill;
+	struct gpio_desc *wake;
+	struct mutex lock;
+	bool powered;
+};
 
 static int bluetooth_set_power(void *data, bool blocked)
 {
+	struct aic_bt_power *bt = data;
 	int ret;
 
-	mutex_lock(&bt_power_lock);
+	mutex_lock(&bt->lock);
+	if (blocked && bt->wake && bt->powered)
+		gpiod_set_value_cansleep(bt->wake, 0);
+
 	ret = aicbsp_set_subsys(AIC_BLUETOOTH,
 			       blocked ? AIC_PWR_OFF : AIC_PWR_ON);
 	if (ret >= 0) {
 		/* The BSP returns the shared radio power state on success. */
-		bt_powered = !blocked;
+		bt->powered = !blocked;
 		ret = 0;
 	}
-	mutex_unlock(&bt_power_lock);
+	/* Keep the UART awake while Bluetooth is powered, including a failed block. */
+	if (bt->wake && bt->powered)
+		gpiod_set_value_cansleep(bt->wake, 1);
+	mutex_unlock(&bt->lock);
 	return ret;
 }
 
@@ -51,47 +54,48 @@ static struct rfkill_ops rfkill_bluetooth_ops = {
 
 int rfkill_bluetooth_init(struct platform_device *pdev)
 {
+	struct aic_bt_power *bt;
+	int ret;
 
-	int rc = 0;
+	bt = devm_kzalloc(&pdev->dev, sizeof(*bt), GFP_KERNEL);
+	if (!bt)
+		return -ENOMEM;
 
-	pr_info("-->%s\n", __func__);
-	bt_rfk = rfkill_alloc(bt_name, &pdev->dev, RFKILL_TYPE_BLUETOOTH,
-			&rfkill_bluetooth_ops, NULL);
-	if (!bt_rfk) {
-		rc = -ENOMEM;
-		goto err_rfkill_alloc;
+	if (pdev->dev.of_node) {
+		bt->wake = devm_gpiod_get(&pdev->dev, "device-wake", GPIOD_OUT_LOW);
+		if (IS_ERR(bt->wake))
+			return dev_err_probe(&pdev->dev, PTR_ERR(bt->wake),
+					     "failed to get Bluetooth wake GPIO\n");
 	}
-	/* userspace cannot take exclusive control */
-	rfkill_init_sw_state(bt_rfk, true);
-	rc = rfkill_register(bt_rfk);
-	if (rc)
-		goto err_rfkill_reg;
 
-	pr_info("<--%s\n", __func__);
+	mutex_init(&bt->lock);
+	bt->rfkill = rfkill_alloc("bluetooth", &pdev->dev, RFKILL_TYPE_BLUETOOTH,
+				  &rfkill_bluetooth_ops, bt);
+	if (!bt->rfkill)
+		return -ENOMEM;
 
+	rfkill_init_sw_state(bt->rfkill, true);
+	ret = rfkill_register(bt->rfkill);
+	if (ret) {
+		rfkill_destroy(bt->rfkill);
+		return ret;
+	}
+	platform_set_drvdata(pdev, bt);
 	return 0;
-
-err_rfkill_reg:
-	rfkill_destroy(bt_rfk);
-err_rfkill_alloc:
-	return rc;
 }
 
 int rfkill_bluetooth_remove(struct platform_device *dev)
 {
+	struct aic_bt_power *bt = platform_get_drvdata(dev);
 	int ret = 0;
 
-	pr_info("-->%s\n", __func__);
-	rfkill_unregister(bt_rfk);
+	rfkill_unregister(bt->rfkill);
 	/* Unregister first so no new rfkill callback can acquire power. */
-	if (bt_powered) {
-		ret = bluetooth_set_power(NULL, true);
+	if (bt->powered) {
+		ret = bluetooth_set_power(bt, true);
 		if (ret)
 			dev_warn(&dev->dev, "failed to release Bluetooth power: %d\n", ret);
 	}
-	rfkill_destroy(bt_rfk);
-	bt_rfk = NULL;
-	pr_info("<--%s\n", __func__);
+	rfkill_destroy(bt->rfkill);
 	return ret;
 }
-

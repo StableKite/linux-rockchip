@@ -21,6 +21,11 @@
 		stdout-path = "serial0:115200n8";
 	};
 
+	bluetooth {
+		compatible = "xunlong,orangepi-zero3w-bt-wake";
+		device-wake-gpios = <&r_pio 1 3 GPIO_ACTIVE_HIGH>;
+	};
+
 	fan: pwm-fan {
 		compatible = "pwm-fan";
 		#cooling-cells = <2>;
