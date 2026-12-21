@@ -2154,6 +2154,19 @@ EXPORT_SYMBOL(drm_atomic_helper_commit);
  * drm_atomic_helper_setup_commit() for more details.
  */
 
+static long drm_atomic_wait_pre_swap_completion(struct drm_device *dev,
+						struct completion *done,
+						unsigned long timeout)
+{
+	const struct drm_mode_config_helper_funcs *funcs =
+		dev->mode_config.helper_private;
+
+	if (funcs && funcs->atomic_wait_pre_swap_completion)
+		return funcs->atomic_wait_pre_swap_completion(dev, done, timeout);
+
+	return wait_for_completion_interruptible_timeout(done, timeout);
+}
+
 static int stall_checks(struct drm_crtc *crtc, bool nonblock)
 {
 	struct drm_crtc_commit *commit, *stall_commit = NULL;
@@ -2193,8 +2206,8 @@ static int stall_checks(struct drm_crtc *crtc, bool nonblock)
 	/* We don't want to let commits get ahead of cleanup work too much,
 	 * stalling on 2nd previous commit means triple-buffer won't ever stall.
 	 */
-	ret = wait_for_completion_interruptible_timeout(&stall_commit->cleanup_done,
-							10*HZ);
+	ret = drm_atomic_wait_pre_swap_completion(crtc->dev,
+						 &stall_commit->cleanup_done, 10 * HZ);
 	if (ret == 0)
 		drm_err(crtc->dev, "[CRTC:%d:%s] cleanup_done timed out\n",
 			crtc->base.id, crtc->name);
@@ -2971,7 +2984,8 @@ EXPORT_SYMBOL(drm_atomic_helper_cleanup_planes);
 int drm_atomic_helper_swap_state(struct drm_atomic_state *state,
 				  bool stall)
 {
-	int i, ret;
+	int i;
+	long waited;
 	struct drm_connector *connector;
 	struct drm_connector_state *old_conn_state, *new_conn_state;
 	struct drm_crtc *crtc;
@@ -2998,9 +3012,11 @@ int drm_atomic_helper_swap_state(struct drm_atomic_state *state,
 			if (!commit)
 				continue;
 
-			ret = wait_for_completion_interruptible(&commit->hw_done);
-			if (ret)
-				return ret;
+			waited = drm_atomic_wait_pre_swap_completion(state->dev,
+								     &commit->hw_done,
+								     MAX_SCHEDULE_TIMEOUT);
+			if (waited < 0)
+				return waited;
 		}
 
 		for_each_old_connector_in_state(state, connector, old_conn_state, i) {
@@ -3009,9 +3025,11 @@ int drm_atomic_helper_swap_state(struct drm_atomic_state *state,
 			if (!commit)
 				continue;
 
-			ret = wait_for_completion_interruptible(&commit->hw_done);
-			if (ret)
-				return ret;
+			waited = drm_atomic_wait_pre_swap_completion(state->dev,
+								     &commit->hw_done,
+								     MAX_SCHEDULE_TIMEOUT);
+			if (waited < 0)
+				return waited;
 		}
 
 		for_each_old_plane_in_state(state, plane, old_plane_state, i) {
@@ -3020,9 +3038,11 @@ int drm_atomic_helper_swap_state(struct drm_atomic_state *state,
 			if (!commit)
 				continue;
 
-			ret = wait_for_completion_interruptible(&commit->hw_done);
-			if (ret)
-				return ret;
+			waited = drm_atomic_wait_pre_swap_completion(state->dev,
+								     &commit->hw_done,
+								     MAX_SCHEDULE_TIMEOUT);
+			if (waited < 0)
+				return waited;
 		}
 	}
 

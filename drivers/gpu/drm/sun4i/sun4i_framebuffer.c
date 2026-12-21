@@ -6,6 +6,7 @@
  * Maxime Ripard <maxime.ripard@free-electrons.com>
  */
 
+#include <linux/completion.h>
 #include <linux/dma-fence.h>
 #include <linux/jiffies.h>
 
@@ -91,9 +92,40 @@ static int sun4i_wait_pre_swap_fence(struct drm_device *drm,
 	return READ_ONCE(drv->stopping) ? -ENODEV : 0;
 }
 
+static long sun4i_wait_pre_swap_completion(struct drm_device *drm,
+					  struct completion *done,
+					  unsigned long timeout)
+{
+	struct sun4i_drv *drv = drm->dev_private;
+
+	if (READ_ONCE(drv->shutdown_task) == current)
+		return wait_for_completion_interruptible_timeout(done, timeout);
+
+	do {
+		unsigned long period = min(timeout, msecs_to_jiffies(100));
+		long ret;
+
+		if (READ_ONCE(drv->stopping))
+			return -ENODEV;
+
+		ret = wait_for_completion_interruptible_timeout(done, period);
+		if (ret < 0)
+			return ret;
+		if (READ_ONCE(drv->stopping))
+			return -ENODEV;
+		if (ret)
+			return timeout - period + ret;
+		if (timeout != MAX_SCHEDULE_TIMEOUT)
+			timeout -= period;
+	} while (timeout);
+
+	return 0;
+}
+
 static const struct drm_mode_config_helper_funcs sun4i_a733_mode_config_helpers = {
 	.atomic_commit_tail		= drm_atomic_helper_commit_tail_rpm,
 	.atomic_wait_pre_swap_fence	= sun4i_wait_pre_swap_fence,
+	.atomic_wait_pre_swap_completion = sun4i_wait_pre_swap_completion,
 };
 
 void sun4i_framebuffer_init(struct drm_device *drm)

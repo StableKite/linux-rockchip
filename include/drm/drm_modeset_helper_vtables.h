@@ -49,6 +49,7 @@
  */
 
 enum mode_set_atomic;
+struct completion;
 struct dma_fence;
 struct drm_writeback_connector;
 struct drm_writeback_job;
@@ -1435,6 +1436,18 @@ struct drm_mode_config_helper_funcs {
 	 */
 	int (*atomic_wait_pre_swap_fence)(struct drm_device *dev,
 					 struct dma_fence *fence);
+
+	/**
+	 * @atomic_wait_pre_swap_completion:
+	 *
+	 * Optional interruptible wait for a previous atomic commit before
+	 * changing the current state. Its return value follows
+	 * wait_for_completion_interruptible_timeout(). A negative error
+	 * aborts the new commit before the state has been installed.
+	 */
+	long (*atomic_wait_pre_swap_completion)(struct drm_device *dev,
+						struct completion *done,
+						unsigned long timeout);
 };
 
 #endif
