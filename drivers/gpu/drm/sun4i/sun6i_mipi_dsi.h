@@ -31,6 +31,10 @@ struct sun6i_dsi {
 	struct mipi_dsi_device	*device;
 	struct drm_device	*drm;
 	struct drm_panel	*panel;
+	bool			a733_dsi1;
+	bool			host_removing;
+	bool			host_powered;
+	bool			encoder_enabled;
 };
 
 static inline struct sun6i_dsi *host_to_sun6i_dsi(struct mipi_dsi_host *host)

@@ -25,6 +25,7 @@
 #define TCON_TOP_H616_TCON_TV1_GATE		21
 #define TCON_TOP_TCON_TV0_GATE			20
 #define TCON_TOP_TCON_DSI_GATE			16
+#define TCON_TOP_A733_DSI1_GATE			17
 
 #define CLK_NUM					3
 
@@ -35,6 +36,7 @@ struct sun8i_tcon_top {
 	void __iomem			*regs;
 	struct reset_control		*rst;
 	bool				no_de_mux;
+	bool				a733_lcd1;
 
 	/*
 	 * spinlock is used to synchronize access to same

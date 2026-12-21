@@ -87,3 +87,13 @@ config PHY_SUN60I_A733_USB3
 	  link to the DesignWare USB controller and can switch between
 	  the normal and reverse Type-C lane pairs. Select M to build
 	  the phy-sun60i-a733-usb3 module.
+
+config PHY_SUN60I_A733_DSI
+	tristate "Allwinner A733 DSI1 combo PHY"
+	depends on ARCH_SUNXI || COMPILE_TEST
+	depends on COMMON_CLK && HAS_IOMEM && OF && RESET_CONTROLLER
+	select GENERIC_PHY
+	select GENERIC_PHY_MIPI_DPHY
+	help
+	  Enable the A733 DSI1 combo PHY for the four-lane MIPI D-PHY
+	  display mode used by the Orange Pi Zero 3W LCD accessory.

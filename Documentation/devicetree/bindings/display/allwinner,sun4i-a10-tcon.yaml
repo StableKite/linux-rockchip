@@ -37,6 +37,7 @@ properties:
       - const: allwinner,sun20i-d1-tcon-tv
       - const: allwinner,sun50i-h616-tcon-tv
       - const: allwinner,sun60i-a733-tcon-tv
+      - const: allwinner,sun60i-a733-tcon-lcd1
 
       - items:
           - enum:
@@ -176,6 +177,29 @@ required:
 additionalProperties: false
 
 allOf:
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: allwinner,sun60i-a733-tcon-lcd1
+    then:
+      properties:
+        clocks:
+          minItems: 2
+          maxItems: 2
+        clock-names:
+          items:
+            - const: ahb
+            - const: tcon-ch0
+        resets:
+          maxItems: 1
+        reset-names:
+          const: lcd
+      required:
+        - power-domains
+        - "#clock-cells"
+        - clock-output-names
+
   - if:
       properties:
         compatible:
@@ -377,7 +401,9 @@ allOf:
       properties:
         compatible:
           contains:
-            const: allwinner,sun60i-a733-tcon-tv
+            enum:
+              - allwinner,sun60i-a733-tcon-tv
+              - allwinner,sun60i-a733-tcon-lcd1
 
     then:
       required:

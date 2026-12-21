@@ -45,6 +45,7 @@ properties:
       - allwinner,sun50i-h6-tcon-top
       - allwinner,sun50i-h616-tcon-top
       - allwinner,sun60i-a733-tcon-top
+      - allwinner,sun60i-a733-tcon-top0
 
   reg:
     maxItems: 1
@@ -124,7 +125,9 @@ allOf:
         compatible:
           not:
             contains:
-              const: allwinner,sun50i-h616-tcon-top
+              enum:
+                - allwinner,sun50i-h616-tcon-top
+                - allwinner,sun60i-a733-tcon-top0
     then:
       properties:
         ports:
@@ -281,7 +284,42 @@ allOf:
       required:
         - power-domains
 
-    else:
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: allwinner,sun60i-a733-tcon-top0
+    then:
+      properties:
+        clocks:
+          items:
+            - description: Display subsystem interface clock
+            - description: Display subsystem AHB clock
+            - description: LCD1 clock from the DSI1 PHY
+        clock-names:
+          items:
+            - const: bus
+            - const: ahb
+            - const: dsi
+        clock-output-names:
+          items:
+            - description: DSI1 output clock name
+        resets:
+          items:
+            - description: TCON TOP0 interface reset
+            - description: Video output subsystem 0 reset
+      required:
+        - power-domains
+
+  - if:
+      properties:
+        compatible:
+          not:
+            contains:
+              enum:
+                - allwinner,sun60i-a733-tcon-top
+                - allwinner,sun60i-a733-tcon-top0
+    then:
       properties:
         power-domains: false
         resets:

@@ -25,7 +25,33 @@ struct sun8i_tcon_top_quirks {
 	 * to HDMI and clear TVE mode in TCON_TOP_TCON_TV_SETUP_REG.
 	 */
 	bool no_de_mux;
+	bool a733_lcd1;
 };
+
+#define A733_TCON_TOP0_CLK_SRC_REG		0x0c
+#define A733_TCON_TOP0_LCD1_DISPLL		BIT(1)
+#define A733_TCON_TOP0_PHY1_DISPLL		BIT(5)
+#define A733_TCON_TOP0_DE0_PORT			GENMASK(3, 0)
+#define A733_TCON_TOP0_DE1_PORT			GENMASK(7, 4)
+
+static void sun60i_a733_tcon_top0_setup(struct sun8i_tcon_top *top)
+{
+	u32 ports = readl(top->regs + TCON_TOP_PORT_SEL_REG);
+	u32 clocks = readl(top->regs + A733_TCON_TOP0_CLK_SRC_REG);
+
+	/* Route DE0 to LCD1, preserving the previous DE0 destination for DE1. */
+	if (FIELD_GET(A733_TCON_TOP0_DE1_PORT, ports) == 1) {
+		u32 old_de0 = FIELD_GET(A733_TCON_TOP0_DE0_PORT, ports);
+
+		ports &= ~A733_TCON_TOP0_DE1_PORT;
+		ports |= FIELD_PREP(A733_TCON_TOP0_DE1_PORT, old_de0);
+	}
+	ports &= ~A733_TCON_TOP0_DE0_PORT;
+	ports |= FIELD_PREP(A733_TCON_TOP0_DE0_PORT, 1);
+	writel(ports, top->regs + TCON_TOP_PORT_SEL_REG);
+	writel(clocks | A733_TCON_TOP0_LCD1_DISPLL | A733_TCON_TOP0_PHY1_DISPLL,
+	       top->regs + A733_TCON_TOP0_CLK_SRC_REG);
+}
 
 static bool sun8i_tcon_top_node_is_tcon_top(struct device_node *node)
 {
@@ -42,6 +68,8 @@ int sun8i_tcon_top_set_hdmi_src(struct device *dev, int tcon)
 		dev_err(dev, "Device is not TCON TOP!\n");
 		return -EINVAL;
 	}
+	if (tcon_top->a733_lcd1)
+		return -EINVAL;
 
 	if (tcon < 2 || tcon > 3) {
 		dev_err(dev, "TCON index must be 2 or 3!\n");
@@ -171,6 +199,7 @@ static int sun8i_tcon_top_bind(struct device *dev, struct device *master,
 		return -ENOMEM;
 	tcon_top->clk_data = clk_data;
 	tcon_top->no_de_mux = quirks->no_de_mux;
+	tcon_top->a733_lcd1 = quirks->a733_lcd1;
 
 	spin_lock_init(&tcon_top->reg_lock);
 
@@ -223,7 +252,9 @@ static int sun8i_tcon_top_bind(struct device *dev, struct device *master,
 		goto err_disable_ahb;
 	}
 
-	if (quirks->no_de_mux) {
+	if (quirks->a733_lcd1) {
+		sun60i_a733_tcon_top0_setup(tcon_top);
+	} else if (quirks->no_de_mux) {
 		writel(readl(regs + TCON_TOP_TCON_TV_SETUP_REG) &
 		       ~TCON_TOP_TV_SETUP_TVE_MODE,
 		       regs + TCON_TOP_TCON_TV_SETUP_REG);
@@ -248,10 +279,11 @@ static int sun8i_tcon_top_bind(struct device *dev, struct device *master,
 	}
 
 	i = 0;
-	clk_data->hws[CLK_TCON_TOP_TV0] =
-		sun8i_tcon_top_register_gate(dev, tv0_parent, regs,
-					     &tcon_top->reg_lock,
-					     TCON_TOP_TCON_TV0_GATE, i++);
+	if (!quirks->a733_lcd1)
+		clk_data->hws[CLK_TCON_TOP_TV0] =
+			sun8i_tcon_top_register_gate(dev, tv0_parent, regs,
+						     &tcon_top->reg_lock,
+						     TCON_TOP_TCON_TV0_GATE, i++);
 
 	if (quirks->has_tcon_tv1)
 		clk_data->hws[CLK_TCON_TOP_TV1] =
@@ -263,6 +295,7 @@ static int sun8i_tcon_top_bind(struct device *dev, struct device *master,
 		clk_data->hws[CLK_TCON_TOP_DSI] =
 			sun8i_tcon_top_register_gate(dev, "dsi", regs,
 						     &tcon_top->reg_lock,
+						     quirks->a733_lcd1 ? TCON_TOP_A733_DSI1_GATE :
 						     TCON_TOP_TCON_DSI_GATE, i++);
 
 	for (i = 0; i < CLK_NUM; i++)
@@ -362,6 +395,12 @@ static const struct sun8i_tcon_top_quirks sun60i_a733_tcon_top_quirks = {
 	.no_de_mux	= true,
 };
 
+static const struct sun8i_tcon_top_quirks sun60i_a733_tcon_top0_quirks = {
+	.no_de_mux	= true,
+	.has_dsi	= true,
+	.a733_lcd1	= true,
+};
+
 /* sun4i_drv uses this list to check if a device node is a TCON TOP */
 const struct of_device_id sun8i_tcon_top_of_table[] = {
 	{
@@ -383,6 +422,10 @@ const struct of_device_id sun8i_tcon_top_of_table[] = {
 	{
 		.compatible = "allwinner,sun60i-a733-tcon-top",
 		.data = &sun60i_a733_tcon_top_quirks
+	},
+	{
+		.compatible = "allwinner,sun60i-a733-tcon-top0",
+		.data = &sun60i_a733_tcon_top0_quirks,
 	},
 	{ /* sentinel */ }
 };

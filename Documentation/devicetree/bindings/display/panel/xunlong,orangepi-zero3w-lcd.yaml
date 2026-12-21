@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/display/panel/xunlong,orangepi-zero3w-lcd.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Xunlong Orange Pi Zero 3W 800 x 1280 MIPI DSI panel
+
+maintainers:
+  - Allwinner sunxi maintainers <linux-sunxi@lists.linux.dev>
+
+allOf:
+  - $ref: panel-common.yaml#
+
+properties:
+  compatible:
+    const: xunlong,orangepi-zero3w-lcd
+
+  reg:
+    maxItems: 1
+
+  enable-gpios: true
+  reset-gpios: true
+  power-supply: true
+  backlight: true
+
+required:
+  - compatible
+  - reg
+  - enable-gpios
+  - reset-gpios
+  - power-supply
+  - backlight
+
+unevaluatedProperties: false

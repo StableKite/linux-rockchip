@@ -6,3 +6,4 @@ obj-$(CONFIG_PHY_SUN50I_USB3)		+= phy-sun50i-usb3.o
 obj-$(CONFIG_PHY_SUN60I_U2PHY)	+= phy-sun60i-u2phy.o
 obj-$(CONFIG_PHY_SUN60I_A733_SERDES) += phy-sun60i-a733-serdes.o
 obj-$(CONFIG_PHY_SUN60I_A733_USB3) += phy-sun60i-a733-usb3.o
+obj-$(CONFIG_PHY_SUN60I_A733_DSI) += phy-sun60i-a733-dsi.o

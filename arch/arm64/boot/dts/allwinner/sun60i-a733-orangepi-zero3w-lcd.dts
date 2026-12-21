@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
+#include "sun60i-a733-orangepi-zero3w.dts"
+
+/ {
+	lcd_backlight: backlight {
+		compatible = "pwm-backlight";
+		pwms = <&pwm1 7 25000 0>;
+		power-supply = <&reg_vcc_5v>;
+		brightness-levels = <0 255>;
+		num-interpolated-steps = <255>;
+		default-brightness-level = <200>;
+	};
+
+	soc@0 {
+		tcon_top0: tcon-top@5500000 {
+			compatible = "allwinner,sun60i-a733-tcon-top0";
+			reg = <0x05500000 0x1000>;
+			clocks = <&ccu CLK_BUS_DPSS_TOP0>,
+				 <&ccu CLK_AHB_VID_COUT0>, <&dsi1_phy 1>;
+			clock-names = "bus", "ahb", "dsi";
+			clock-output-names = "tcon-top0-dsi1";
+			resets = <&ccu RST_BUS_DPSS_TOP0>, <&ccu RST_BUS_VIDEO_OUT0>;
+			power-domains = <&pck600 PD_VO>;
+			#clock-cells = <1>;
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+
+					top0_in_mixer0: endpoint {
+						remote-endpoint = <&mixer0_out_tcon_top>;
+					};
+				};
+
+				port@1 {
+					#address-cells = <1>;
+					#size-cells = <0>;
+					reg = <1>;
+
+					top0_out_lcd1: endpoint@1 {
+						reg = <1>;
+						remote-endpoint = <&lcd1_in_top0>;
+					};
+				};
+			};
+		};
+
+		lcd1: lcd-controller@5502000 {
+			compatible = "allwinner,sun60i-a733-tcon-lcd1";
+			reg = <0x05502000 0x1000>;
+			interrupts = <GIC_SPI 55 IRQ_TYPE_LEVEL_HIGH 0>;
+			clocks = <&ccu CLK_BUS_TCON_LCD1>, <&tcon_top0 CLK_TCON_TOP_DSI>;
+			clock-names = "ahb", "tcon-ch0";
+			clock-output-names = "tcon-lcd1-pixel";
+			resets = <&ccu RST_BUS_TCON_LCD1>;
+			reset-names = "lcd";
+			power-domains = <&pck600 PD_VO>;
+			#clock-cells = <0>;
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+
+					lcd1_in_top0: endpoint {
+						remote-endpoint = <&top0_out_lcd1>;
+					};
+				};
+
+				port@1 {
+					#address-cells = <1>;
+					#size-cells = <0>;
+					reg = <1>;
+
+					lcd1_out_dsi1: endpoint@1 {
+						reg = <1>;
+						remote-endpoint = <&dsi1_in_lcd1>;
+					};
+				};
+			};
+		};
+
+		dsi1: dsi@5508000 {
+			compatible = "allwinner,sun60i-a733-mipi-dsi1";
+			reg = <0x05508000 0x1000>;
+			interrupts = <GIC_SPI 60 IRQ_TYPE_LEVEL_HIGH 0>;
+			clocks = <&ccu CLK_BUS_DSI1>, <&ccu CLK_DSI1>;
+			clock-names = "bus", "mod";
+			assigned-clocks = <&ccu CLK_DSI1>;
+			assigned-clock-parents = <&ccu CLK_PLL_PERIPH0_150M>;
+			assigned-clock-rates = <150000000>;
+			resets = <&ccu RST_BUS_DSI1>;
+			power-domains = <&pck600 PD_VO>;
+			phys = <&dsi1_phy>;
+			phy-names = "dphy";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			panel@0 {
+				compatible = "xunlong,orangepi-zero3w-lcd";
+				reg = <0>;
+				backlight = <&lcd_backlight>;
+				power-supply = <&reg_dcdc1>;
+				enable-gpios = <&pio 9 22 GPIO_ACTIVE_HIGH>;
+				reset-gpios = <&pio 9 23 GPIO_ACTIVE_LOW>;
+			};
+
+			port {
+				dsi1_in_lcd1: endpoint {
+					remote-endpoint = <&lcd1_out_dsi1>;
+				};
+			};
+		};
+
+		dsi1_phy: phy@5509000 {
+			compatible = "allwinner,sun60i-a733-dsi1-phy";
+			reg = <0x05509000 0x200>;
+			clocks = <&ccu CLK_BUS_DSI1>, <&hosc>;
+			clock-names = "bus", "ref";
+			resets = <&ccu RST_BUS_DSI1>;
+			power-domains = <&pck600 PD_VO>;
+			#clock-cells = <1>;
+			#phy-cells = <0>;
+		};
+	};
+};
+
+&de {
+	status = "okay";
+};
+
+&i2c12 {
+	clock-frequency = <400000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&lcd_i2c12_pins>;
+	status = "okay";
+
+	touchscreen@14 {
+		compatible = "goodix,gt9271";
+		reg = <0x14>;
+		interrupt-parent = <&pio>;
+		interrupts = <10 23 IRQ_TYPE_LEVEL_HIGH>;
+		irq-gpios = <&pio 10 23 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&pio 10 22 GPIO_ACTIVE_HIGH>;
+		touchscreen-size-x = <1280>;
+		touchscreen-size-y = <800>;
+		touchscreen-inverted-x;
+		touchscreen-swapped-x-y;
+		/* The power sequence of the touch controller depends on the adapter. */
+		status = "disabled";
+	};
+};
+
+&pio {
+	vcc-pj-supply = <&reg_dcdc8>;
+	vcc-pk-supply = <&reg_dcdc8>;
+
+	lcd_i2c12_pins: lcd-i2c12-pins {
+		pins = "PK24", "PK25";
+		function = "i2c12";
+		allwinner,pinmux = <5>;
+	};
+
+	lcd_pwm1_pin: lcd-pwm1-pin {
+		pins = "PJ25";
+		function = "pwm1";
+		allwinner,pinmux = <3>;
+	};
+};
+
+&pwm1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&lcd_pwm1_pin>;
+	status = "okay";
+};
+
+&tcon_top1 {
+	status = "disabled";
+};
+
+&tcon_tv0 {
+	status = "disabled";
+};
+
+/* Mixer0 has only one active destination in this LCD-specific profile. */
+&tcon_top_mixer0_in_mixer0 {
+	/delete-property/ remote-endpoint;
+};
+
+&mixer0_out_tcon_top {
+	remote-endpoint = <&top0_in_mixer0>;
+};

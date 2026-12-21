@@ -12,11 +12,15 @@
 #include <linux/clk.h>
 #include <linux/list.h>
 #include <linux/regmap.h>
+#include <linux/rwsem.h>
 
 struct sun4i_drv {
 	struct list_head	engine_list;
 	struct list_head	frontend_list;
 	struct list_head	tcon_list;
+	struct workqueue_struct *commit_workqueue;
+	struct rw_semaphore	close_lock;
+	struct task_struct	*shutdown_task;
 };
 
 #endif /* _SUN4I_DRV_H_ */

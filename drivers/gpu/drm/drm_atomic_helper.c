@@ -1984,10 +1984,11 @@ void drm_atomic_helper_async_commit(struct drm_device *dev,
 EXPORT_SYMBOL(drm_atomic_helper_async_commit);
 
 /**
- * drm_atomic_helper_commit - commit validated state object
+ * drm_atomic_helper_commit_with_workqueue - commit a validated state object
  * @dev: DRM device
  * @state: the driver state object
  * @nonblock: whether nonblocking behavior is requested.
+ * @workqueue: queue for nonblocking commits, kept alive until all commits finish
  *
  * This function commits a with drm_atomic_helper_check() pre-validated state
  * object. This can still fail when e.g. the framebuffer reservation fails. This
@@ -2001,9 +2002,10 @@ EXPORT_SYMBOL(drm_atomic_helper_async_commit);
  * RETURNS:
  * Zero for success or -errno.
  */
-int drm_atomic_helper_commit(struct drm_device *dev,
-			     struct drm_atomic_state *state,
-			     bool nonblock)
+int drm_atomic_helper_commit_with_workqueue(struct drm_device *dev,
+					    struct drm_atomic_state *state,
+					    bool nonblock,
+					    struct workqueue_struct *workqueue)
 {
 	int ret;
 
@@ -2066,7 +2068,7 @@ int drm_atomic_helper_commit(struct drm_device *dev,
 
 	drm_atomic_state_get(state);
 	if (nonblock)
-		queue_work(system_unbound_wq, &state->commit_work);
+		queue_work(workqueue, &state->commit_work);
 	else
 		commit_tail(state);
 
@@ -2075,6 +2077,23 @@ int drm_atomic_helper_commit(struct drm_device *dev,
 err:
 	drm_atomic_helper_cleanup_planes(dev, state);
 	return ret;
+}
+EXPORT_SYMBOL(drm_atomic_helper_commit_with_workqueue);
+
+/**
+ * drm_atomic_helper_commit - commit a validated state object
+ * @dev: DRM device
+ * @state: the driver state object
+ * @nonblock: whether nonblocking behavior is requested
+ *
+ * Returns zero for success or a negative error code.
+ */
+int drm_atomic_helper_commit(struct drm_device *dev,
+			     struct drm_atomic_state *state,
+			     bool nonblock)
+{
+	return drm_atomic_helper_commit_with_workqueue(dev, state, nonblock,
+						      system_unbound_wq);
 }
 EXPORT_SYMBOL(drm_atomic_helper_commit);
 

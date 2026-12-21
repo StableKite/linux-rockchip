@@ -362,6 +362,52 @@ static void sun4i_tcon0_mode_set_dithering(struct sun4i_tcon *tcon,
 	regmap_write(tcon->regs, SUN4I_TCON_FRM_CTL_REG, val);
 }
 
+static void sun60i_a733_tcon_lcd1_mode_set(struct sun4i_tcon *tcon,
+					 const struct drm_display_mode *mode)
+{
+	u32 hbp = mode->crtc_htotal - mode->crtc_hsync_end;
+	u32 vbp = mode->crtc_vtotal - mode->crtc_vsync_end;
+	u32 hsync = mode->crtc_hsync_end - mode->crtc_hsync_start;
+	u32 vsync = mode->crtc_vsync_end - mode->crtc_vsync_start;
+	u32 block_space, start_delay;
+
+	/* Four-lane RGB888 uses the vendor DSI divisor of six. */
+	if (mode->crtc_htotal < mode->crtc_hdisplay + 40 || !vbp)
+		return;
+	block_space = mode->crtc_htotal - mode->crtc_hdisplay - 40;
+	start_delay = min(vbp, 3U) * mode->crtc_htotal / 8 - 1;
+
+	tcon->dclk_min_div = 1;
+	tcon->dclk_max_div = 1;
+	sun4i_tcon0_mode_set_common(tcon, mode);
+	regmap_write(tcon->regs, SUN4I_TCON0_BASIC1_REG,
+		     SUN4I_TCON0_BASIC1_H_TOTAL(mode->crtc_htotal) |
+		     SUN4I_TCON0_BASIC1_H_BACKPORCH(hbp + hsync));
+	regmap_write(tcon->regs, SUN4I_TCON0_BASIC2_REG,
+		     SUN4I_TCON0_BASIC2_V_TOTAL(mode->crtc_vtotal * 2) |
+		     SUN4I_TCON0_BASIC2_V_BACKPORCH(vbp + vsync));
+	regmap_write(tcon->regs, SUN4I_TCON0_BASIC3_REG,
+		     SUN4I_TCON0_BASIC3_H_SYNC(hsync) | SUN4I_TCON0_BASIC3_V_SYNC(vsync));
+	regmap_update_bits(tcon->regs, SUN4I_TCON0_CTL_REG,
+			   SUN4I_TCON0_CTL_IF_MASK | SUN4I_TCON0_CTL_CLK_DELAY_MASK,
+			   SUN4I_TCON0_CTL_IF_8080 | SUN4I_TCON0_CTL_CLK_DELAY(2));
+	regmap_write(tcon->regs, SUN4I_TCON0_CPU_IF_REG,
+		     SUN4I_TCON0_CPU_IF_MODE_DSI | SUN4I_TCON0_CPU_IF_TRI_FIFO_FLUSH |
+		     SUN4I_TCON0_CPU_IF_TRI_FIFO_EN | SUN4I_TCON0_CPU_IF_TRI_EN);
+	regmap_write(tcon->regs, SUN4I_TCON0_CPU_TRI0_REG,
+		     SUN60I_TCON0_CPU_TRI0_BLOCK_SPACE(block_space) |
+		     SUN4I_TCON0_CPU_TRI0_BLOCK_SIZE(mode->crtc_hdisplay));
+	regmap_write(tcon->regs, SUN4I_TCON0_CPU_TRI1_REG,
+		     SUN4I_TCON0_CPU_TRI1_BLOCK_NUM(mode->crtc_vdisplay));
+	regmap_write(tcon->regs, SUN4I_TCON0_CPU_TRI2_REG,
+		     SUN4I_TCON0_CPU_TRI2_TRANS_START_SET(10) |
+		     SUN4I_TCON0_CPU_TRI2_START_DELAY(start_delay));
+	regmap_write(tcon->regs, SUN4I_TCON_SAFE_PERIOD_REG,
+		     SUN4I_TCON_SAFE_PERIOD_NUM(mode->crtc_clock * 15 / 1000) |
+		     SUN4I_TCON_SAFE_PERIOD_MODE(3));
+	regmap_write(tcon->regs, SUN4I_TCON0_IO_TRI_REG, 0xe0000000);
+}
+
 static void sun4i_tcon0_mode_set_cpu(struct sun4i_tcon *tcon,
 				     const struct drm_encoder *encoder,
 				     const struct drm_display_mode *mode)
@@ -373,6 +419,11 @@ static void sun4i_tcon0_mode_set_cpu(struct sun4i_tcon *tcon,
 	u8 lanes = device->lanes;
 	u32 block_space, start_delay;
 	u32 tcon_div;
+
+	if (tcon->quirks->a733_lcd1) {
+		sun60i_a733_tcon_lcd1_mode_set(tcon, mode);
+		return;
+	}
 
 	tcon->dclk_min_div = SUN6I_DSI_TCON_DIV;
 	tcon->dclk_max_div = SUN6I_DSI_TCON_DIV;
@@ -1683,6 +1734,13 @@ static const struct sun4i_tcon_quirks sun60i_a733_tv_quirks = {
 	.set_mux		= sun8i_r40_tcon_tv_set_mux,
 };
 
+static const struct sun4i_tcon_quirks sun60i_a733_lcd1_quirks = {
+	.has_channel_0		= true,
+	.has_power_domain	= true,
+	.a733_lcd1		= true,
+	.dclk_min_div		= 1,
+};
+
 /* sun4i_drv uses this list to check if a device node is a TCON */
 const struct of_device_id sun4i_tcon_of_table[] = {
 	{ .compatible = "allwinner,sun4i-a10-tcon", .data = &sun4i_a10_quirks },
@@ -1704,6 +1762,7 @@ const struct of_device_id sun4i_tcon_of_table[] = {
 	{ .compatible = "allwinner,sun20i-d1-tcon-tv", .data = &sun8i_r40_tv_quirks },
 	{ .compatible = "allwinner,sun50i-h616-tcon-tv", .data = &sun50i_h616_tv_quirks },
 	{ .compatible = "allwinner,sun60i-a733-tcon-tv", .data = &sun60i_a733_tv_quirks },
+	{ .compatible = "allwinner,sun60i-a733-tcon-lcd1", .data = &sun60i_a733_lcd1_quirks },
 	{ }
 };
 MODULE_DEVICE_TABLE(of, sun4i_tcon_of_table);

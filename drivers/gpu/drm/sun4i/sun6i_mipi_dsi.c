@@ -14,6 +14,7 @@
 #include <linux/phy/phy-mipi-dphy.h>
 #include <linux/phy/phy.h>
 #include <linux/platform_device.h>
+#include <linux/pm_runtime.h>
 #include <linux/regmap.h>
 #include <linux/regulator/consumer.h>
 #include <linux/reset.h>
@@ -725,12 +726,24 @@ static void sun6i_dsi_encoder_enable(struct drm_encoder *encoder)
 
 	DRM_DEBUG_DRIVER("Enabling DSI output\n");
 
-	err = regulator_enable(dsi->regulator);
-	if (err)
-		dev_warn(dsi->dev, "failed to enable VCC-DSI supply: %d\n", err);
+	if (dsi->a733_dsi1) {
+		err = pm_runtime_resume_and_get(dsi->dev);
+		if (err < 0)
+			goto report_error;
+	}
 
-	reset_control_deassert(dsi->reset);
-	clk_prepare_enable(dsi->mod_clk);
+	if (dsi->regulator) {
+		err = regulator_enable(dsi->regulator);
+		if (err)
+			goto put_pm;
+	}
+
+	err = reset_control_deassert(dsi->reset);
+	if (err)
+		goto disable_supply;
+	err = clk_prepare_enable(dsi->mod_clk);
+	if (err)
+		goto assert_reset;
 
 	/*
 	 * Enable the DSI block.
@@ -759,18 +772,30 @@ static void sun6i_dsi_encoder_enable(struct drm_encoder *encoder)
 	sun6i_dsi_setup_format(dsi, mode);
 	sun6i_dsi_setup_timings(dsi, mode);
 
-	phy_init(dsi->dphy);
+	err = phy_init(dsi->dphy);
+	if (err)
+		goto disable_controller;
+	err = phy_mipi_dphy_get_default_config(mode->clock * 1000,
+					       mipi_dsi_pixel_format_to_bpp(device->format),
+					       device->lanes, cfg);
+	if (err)
+		goto exit_phy;
+	err = phy_set_mode(dsi->dphy, PHY_MODE_MIPI_DPHY);
+	if (err)
+		goto exit_phy;
+	err = phy_configure(dsi->dphy, &opts);
+	if (err)
+		goto exit_phy;
+	err = phy_power_on(dsi->dphy);
+	if (err)
+		goto exit_phy;
+	WRITE_ONCE(dsi->host_powered, true);
 
-	phy_mipi_dphy_get_default_config(mode->clock * 1000,
-					 mipi_dsi_pixel_format_to_bpp(device->format),
-					 device->lanes, cfg);
-
-	phy_set_mode(dsi->dphy, PHY_MODE_MIPI_DPHY);
-	phy_configure(dsi->dphy, &opts);
-	phy_power_on(dsi->dphy);
-
-	if (dsi->panel)
-		drm_panel_prepare(dsi->panel);
+	if (dsi->panel) {
+		err = drm_panel_prepare(dsi->panel);
+		if (err)
+			goto power_off_phy;
+	}
 
 	/*
 	 * FIXME: This should be moved after the switch to HS mode.
@@ -784,14 +809,41 @@ static void sun6i_dsi_encoder_enable(struct drm_encoder *encoder)
 	 * ordering on the panels I've tested it with, so I guess this
 	 * will do for now, until that IP is better understood.
 	 */
-	if (dsi->panel)
-		drm_panel_enable(dsi->panel);
+	if (dsi->panel) {
+		err = drm_panel_enable(dsi->panel);
+		if (err)
+			goto unprepare_panel;
+	}
 
 	sun6i_dsi_start(dsi, DSI_START_HSC);
 
 	udelay(1000);
 
 	sun6i_dsi_start(dsi, DSI_START_HSD);
+	dsi->encoder_enabled = true;
+	return;
+
+unprepare_panel:
+	drm_panel_unprepare(dsi->panel);
+power_off_phy:
+	WRITE_ONCE(dsi->host_powered, false);
+	sun6i_dsi_inst_abort(dsi);
+	phy_power_off(dsi->dphy);
+exit_phy:
+	phy_exit(dsi->dphy);
+disable_controller:
+	regmap_write(dsi->regs, SUN6I_DSI_CTL_REG, 0);
+	clk_disable_unprepare(dsi->mod_clk);
+assert_reset:
+	reset_control_assert(dsi->reset);
+disable_supply:
+	if (dsi->regulator)
+		regulator_disable(dsi->regulator);
+put_pm:
+	if (dsi->a733_dsi1)
+		pm_runtime_put_sync(dsi->dev);
+report_error:
+	dev_err(dsi->dev, "cannot enable DSI output: %d\n", err);
 }
 
 static void sun6i_dsi_encoder_disable(struct drm_encoder *encoder)
@@ -800,17 +852,45 @@ static void sun6i_dsi_encoder_disable(struct drm_encoder *encoder)
 
 	DRM_DEBUG_DRIVER("Disabling DSI output\n");
 
+	if (!dsi->encoder_enabled)
+		return;
+	dsi->encoder_enabled = false;
+
 	if (dsi->panel) {
 		drm_panel_disable(dsi->panel);
 		drm_panel_unprepare(dsi->panel);
 	}
 
+	WRITE_ONCE(dsi->host_powered, false);
+	if (dsi->a733_dsi1) {
+		sun6i_dsi_inst_abort(dsi);
+		regmap_write(dsi->regs, SUN6I_DSI_CTL_REG, 0);
+	}
 	phy_power_off(dsi->dphy);
 	phy_exit(dsi->dphy);
 
 	clk_disable_unprepare(dsi->mod_clk);
 	reset_control_assert(dsi->reset);
-	regulator_disable(dsi->regulator);
+	if (dsi->regulator)
+		regulator_disable(dsi->regulator);
+	if (dsi->a733_dsi1)
+		pm_runtime_put_sync(dsi->dev);
+}
+
+static enum drm_mode_status sun6i_dsi_encoder_mode_valid(struct drm_encoder *encoder,
+							const struct drm_display_mode *mode)
+{
+	struct sun6i_dsi *dsi = encoder_to_sun6i_dsi(encoder);
+
+	if (!dsi->a733_dsi1)
+		return MODE_OK;
+	if (mode->hdisplay != 800 || mode->hsync_start != 820 || mode->hsync_end != 840 ||
+	    mode->htotal != 860 || mode->vdisplay != 1280 || mode->vsync_start != 1310 ||
+	    mode->vsync_end != 1314 || mode->vtotal != 1322 || mode->flags & DRM_MODE_FLAG_INTERLACE)
+		return MODE_BAD;
+	if (mode->clock != 68215 && mode->clock != 68000)
+		return MODE_CLOCK_RANGE;
+	return MODE_OK;
 }
 
 static int sun6i_dsi_get_modes(struct drm_connector *connector)
@@ -845,6 +925,7 @@ static const struct drm_connector_funcs sun6i_dsi_connector_funcs = {
 static const struct drm_encoder_helper_funcs sun6i_dsi_enc_helper_funcs = {
 	.disable	= sun6i_dsi_encoder_disable,
 	.enable		= sun6i_dsi_encoder_enable,
+	.mode_valid	= sun6i_dsi_encoder_mode_valid,
 };
 
 static u32 sun6i_dsi_dcs_build_pkt_hdr(struct sun6i_dsi *dsi,
@@ -965,15 +1046,27 @@ static int sun6i_dsi_attach(struct mipi_dsi_host *host,
 	struct sun6i_dsi *dsi = host_to_sun6i_dsi(host);
 	struct drm_panel *panel = of_drm_find_panel(device->dev.of_node);
 
+	if (dsi->a733_dsi1) {
+		if (READ_ONCE(dsi->host_removing))
+			return -ENODEV;
+		if (!of_device_is_compatible(device->dev.of_node, "xunlong,orangepi-zero3w-lcd") ||
+		    device->lanes != 4 || device->format != MIPI_DSI_FMT_RGB888 ||
+		    !(device->mode_flags & MIPI_DSI_MODE_VIDEO) ||
+		    device->mode_flags & MIPI_DSI_MODE_VIDEO_BURST)
+			return -EINVAL;
+	}
+
 	if (IS_ERR(panel))
 		return PTR_ERR(panel);
-	if (!dsi->drm || !dsi->drm->registered)
+	if (!dsi->a733_dsi1 && (!dsi->drm || !dsi->drm->registered))
 		return -EPROBE_DEFER;
 
 	dsi->panel = panel;
 	dsi->device = device;
 
-	drm_kms_helper_hotplug_event(dsi->drm);
+	/* On A733, attaching the panel precedes binding the DRM aggregate. */
+	if (!dsi->a733_dsi1)
+		drm_kms_helper_hotplug_event(dsi->drm);
 
 	dev_info(host->dev, "Attached device %s\n", device->name);
 
@@ -988,9 +1081,27 @@ static int sun6i_dsi_detach(struct mipi_dsi_host *host,
 	dsi->panel = NULL;
 	dsi->device = NULL;
 
-	drm_kms_helper_hotplug_event(dsi->drm);
+	if (!dsi->a733_dsi1 && dsi->drm && dsi->drm->registered)
+		drm_kms_helper_hotplug_event(dsi->drm);
 
 	return 0;
+}
+
+static int sun6i_dsi_release_panel(struct device *dev, void *unused)
+{
+	if (of_device_is_compatible(dev->of_node, "xunlong,orangepi-zero3w-lcd"))
+		device_release_driver(dev);
+	return 0;
+}
+
+static void sun6i_dsi_unregister_host(struct sun6i_dsi *dsi)
+{
+	if (dsi->a733_dsi1) {
+		/* Detach under the child device lock before the DSI core walks it. */
+		WRITE_ONCE(dsi->host_removing, true);
+		device_for_each_child(dsi->dev, NULL, sun6i_dsi_release_panel);
+	}
+	mipi_dsi_host_unregister(&dsi->host);
 }
 
 static ssize_t sun6i_dsi_transfer(struct mipi_dsi_host *host,
@@ -998,6 +1109,9 @@ static ssize_t sun6i_dsi_transfer(struct mipi_dsi_host *host,
 {
 	struct sun6i_dsi *dsi = host_to_sun6i_dsi(host);
 	int ret;
+
+	if (dsi->a733_dsi1 && !READ_ONCE(dsi->host_powered))
+		return -EPIPE;
 
 	ret = sun6i_dsi_inst_wait_for_completion(dsi);
 	if (ret < 0)
@@ -1054,6 +1168,9 @@ static int sun6i_dsi_bind(struct device *dev, struct device *master,
 	struct sun6i_dsi *dsi = dev_get_drvdata(dev);
 	int ret;
 
+	if (dsi->a733_dsi1 && !dsi->panel)
+		return -ENODEV;
+
 	drm_encoder_helper_add(&dsi->encoder,
 			       &sun6i_dsi_enc_helper_funcs);
 	ret = drm_simple_encoder_init(drm, &dsi->encoder,
@@ -1104,6 +1221,7 @@ static int sun6i_dsi_probe(struct platform_device *pdev)
 	struct device *dev = &pdev->dev;
 	const char *bus_clk_name = NULL;
 	struct sun6i_dsi *dsi;
+	unsigned long mod_rate;
 	void __iomem *base;
 	int ret;
 
@@ -1114,8 +1232,9 @@ static int sun6i_dsi_probe(struct platform_device *pdev)
 	dsi->dev = dev;
 	dsi->host.ops = &sun6i_dsi_host_ops;
 	dsi->host.dev = dev;
+	dsi->a733_dsi1 = of_device_is_compatible(dev->of_node, "allwinner,sun60i-a733-mipi-dsi1");
 
-	if (of_device_is_compatible(dev->of_node,
+	if (dsi->a733_dsi1 || of_device_is_compatible(dev->of_node,
 				    "allwinner,sun6i-a31-mipi-dsi"))
 		bus_clk_name = "bus";
 
@@ -1125,7 +1244,12 @@ static int sun6i_dsi_probe(struct platform_device *pdev)
 		return PTR_ERR(base);
 	}
 
-	dsi->regulator = devm_regulator_get(dev, "vcc-dsi");
+	if (dsi->a733_dsi1)
+		dsi->regulator = devm_regulator_get_optional(dev, "vcc-dsi");
+	else
+		dsi->regulator = devm_regulator_get(dev, "vcc-dsi");
+	if (dsi->a733_dsi1 && dsi->regulator == ERR_PTR(-ENODEV))
+		dsi->regulator = NULL;
 	if (IS_ERR(dsi->regulator))
 		return dev_err_probe(dev, PTR_ERR(dsi->regulator),
 				     "Couldn't get VCC-DSI supply\n");
@@ -1151,7 +1275,7 @@ static int sun6i_dsi_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
-	if (of_device_is_compatible(dev->of_node,
+	if (dsi->a733_dsi1 || of_device_is_compatible(dev->of_node,
 				    "allwinner,sun6i-a31-mipi-dsi")) {
 		dsi->mod_clk = devm_clk_get(dev, "mod");
 		if (IS_ERR(dsi->mod_clk)) {
@@ -1165,7 +1289,16 @@ static int sun6i_dsi_probe(struct platform_device *pdev)
 	 * In order to operate properly, that clock seems to be always
 	 * set to 297MHz.
 	 */
-	clk_set_rate_exclusive(dsi->mod_clk, 297000000);
+	mod_rate = dsi->a733_dsi1 ? 150000000 : 297000000;
+	ret = clk_set_rate_exclusive(dsi->mod_clk, mod_rate);
+	if (ret)
+		goto err_attach_clk;
+
+	if (dsi->a733_dsi1) {
+		ret = devm_pm_runtime_enable(dev);
+		if (ret)
+			goto err_unprotect_clk;
+	}
 
 	dsi->dphy = devm_phy_get(dev, "dphy");
 	if (IS_ERR(dsi->dphy)) {
@@ -1189,7 +1322,7 @@ static int sun6i_dsi_probe(struct platform_device *pdev)
 	return 0;
 
 err_remove_dsi_host:
-	mipi_dsi_host_unregister(&dsi->host);
+	sun6i_dsi_unregister_host(dsi);
 err_unprotect_clk:
 	clk_rate_exclusive_put(dsi->mod_clk);
 err_attach_clk:
@@ -1204,7 +1337,7 @@ static int sun6i_dsi_remove(struct platform_device *pdev)
 	struct sun6i_dsi *dsi = dev_get_drvdata(dev);
 
 	component_del(&pdev->dev, &sun6i_dsi_ops);
-	mipi_dsi_host_unregister(&dsi->host);
+	sun6i_dsi_unregister_host(dsi);
 	clk_rate_exclusive_put(dsi->mod_clk);
 
 	regmap_mmio_detach_clk(dsi->regs);
@@ -1215,6 +1348,7 @@ static int sun6i_dsi_remove(struct platform_device *pdev)
 static const struct of_device_id sun6i_dsi_of_table[] = {
 	{ .compatible = "allwinner,sun6i-a31-mipi-dsi" },
 	{ .compatible = "allwinner,sun50i-a64-mipi-dsi" },
+	{ .compatible = "allwinner,sun60i-a733-mipi-dsi1" },
 	{ }
 };
 MODULE_DEVICE_TABLE(of, sun6i_dsi_of_table);

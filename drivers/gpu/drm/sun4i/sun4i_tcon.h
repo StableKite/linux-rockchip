@@ -185,6 +185,7 @@
 
 #define SUN4I_TCON0_CPU_TRI0_REG		0x160
 #define SUN4I_TCON0_CPU_TRI0_BLOCK_SPACE(space)		((((space) - 1) & 0xfff) << 16)
+#define SUN60I_TCON0_CPU_TRI0_BLOCK_SPACE(space)		(((space) & 0xfff) << 16)
 #define SUN4I_TCON0_CPU_TRI0_BLOCK_SIZE(size)		(((size) - 1) & 0xfff)
 
 #define SUN4I_TCON0_CPU_TRI1_REG		0x164
@@ -253,6 +254,7 @@ struct sun4i_tcon_quirks {
 	bool	hdmi_pad;	/* h616 has to enable pad for HDMI */
 	bool	basic1_vtotal; /* sun60i tcon-tv stores extended vtotal in BASIC1 */
 	bool	has_power_domain;
+	bool	a733_lcd1;
 	bool	has_pixel_depth; /* sun60i tcon-tv has data io pol/tri and pixel depth regs */
 	u8	dclk_min_div;	/* minimum divider for TCON0 DCLK */
 

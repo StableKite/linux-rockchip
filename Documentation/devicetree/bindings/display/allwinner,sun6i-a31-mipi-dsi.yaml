@@ -15,6 +15,7 @@ properties:
     enum:
       - allwinner,sun6i-a31-mipi-dsi
       - allwinner,sun50i-a64-mipi-dsi
+      - allwinner,sun60i-a733-mipi-dsi1
 
   reg:
     maxItems: 1
@@ -34,6 +35,9 @@ properties:
       - const: mod
 
   resets:
+    maxItems: 1
+
+  power-domains:
     maxItems: 1
 
   vcc-dsi-supply:
@@ -59,11 +63,25 @@ required:
   - phys
   - phy-names
   - resets
-  - vcc-dsi-supply
   - port
 
 allOf:
   - $ref: dsi-controller.yaml#
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: allwinner,sun60i-a733-mipi-dsi1
+    then:
+      properties:
+        clocks:
+          minItems: 2
+      required:
+        - clock-names
+        - power-domains
+    else:
+      required:
+        - vcc-dsi-supply
   - if:
       properties:
         compatible:

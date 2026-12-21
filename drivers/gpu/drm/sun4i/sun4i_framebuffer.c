@@ -9,6 +9,7 @@
 #include <drm/drm_atomic.h>
 #include <drm/drm_atomic_helper.h>
 #include <drm/drm_blend.h>
+#include <drm/drm_drv.h>
 #include <drm/drm_gem_framebuffer_helper.h>
 
 #include "sun4i_drv.h"
@@ -30,9 +31,30 @@ static int sun4i_de_atomic_check(struct drm_device *dev,
 	return drm_atomic_helper_check_planes(dev, state);
 }
 
+static int sun4i_de_atomic_commit(struct drm_device *drm,
+				  struct drm_atomic_state *state, bool nonblock)
+{
+	struct sun4i_drv *drv = drm->dev_private;
+	int idx, ret;
+
+	if (!drv->commit_workqueue)
+		return drm_atomic_helper_commit(drm, state, nonblock);
+
+	/* Only the synchronous teardown modeset can enter after unplug. */
+	if (!nonblock && READ_ONCE(drv->shutdown_task) == current)
+		return drm_atomic_helper_commit(drm, state, false);
+
+	if (!drm_dev_enter(drm, &idx))
+		return -ENODEV;
+	ret = drm_atomic_helper_commit_with_workqueue(drm, state, nonblock,
+						     drv->commit_workqueue);
+	drm_dev_exit(idx);
+	return ret;
+}
+
 static const struct drm_mode_config_funcs sun4i_de_mode_config_funcs = {
 	.atomic_check		= sun4i_de_atomic_check,
-	.atomic_commit		= drm_atomic_helper_commit,
+	.atomic_commit		= sun4i_de_atomic_commit,
 	.fb_create		= drm_gem_fb_create,
 };
 

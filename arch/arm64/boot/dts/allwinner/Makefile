@@ -53,6 +53,7 @@ dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-orangepi-zero3w.dtb
 dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-orangepi-zero3w-pwm-headers.dtb
 dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-orangepi-zero3w-hdmi.dtb
 dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-orangepi-zero3w-hdmi-audio.dtb
+dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-orangepi-zero3w-lcd.dtb
 dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-orangepi-zero3w-powervr.dtb
 dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-orangepi-zero3w-emmc.dtbo
 dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-orangepi-zero3w-emmc-hs200.dtbo

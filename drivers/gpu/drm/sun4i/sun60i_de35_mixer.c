@@ -7,6 +7,7 @@
 #include <linux/clk.h>
 #include <linux/dma-mapping.h>
 #include <linux/of_address.h>
+#include <linux/of_graph.h>
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/pm_runtime.h>
@@ -532,17 +533,24 @@ static int de35_register_queue(struct platform_device *pdev, struct sun60i_de35 
 
 static void de35_init_routes(struct sun60i_de35 *de)
 {
+	struct device_node *top;
+	u32 tcon_mux = 0x0000fff4;
 	u32 ports = 0;
 	unsigned int i;
 
-	/* TCON TV0 is output 4 on the DE2TCON mux. */
+	/* DE0 uses output 4 for TV0 or output 1 for LCD1 on TOP0. */
+	top = of_graph_get_remote_node(de->engine.node, 1, -1);
+	if (of_device_is_compatible(top, "allwinner,sun60i-a733-tcon-top0"))
+		tcon_mux = 0x0000fff1;
+	of_node_put(top);
+
 	for (i = 0; i < ARRAY_SIZE(de35_channels); i++)
 		ports |= de35_channels[i].mux << (4 * i);
 
 	regmap_set_bits(de->top, DE35_TOP_RESET, BIT(0) | BIT(16));
 	regmap_set_bits(de->top, DE35_TOP_CLOCK, BIT(0) | BIT(16));
 	regmap_set_bits(de->top, DE35_TOP_MBUS_CLOCK, BIT(0) | BIT(4));
-	regmap_write(de->top, DE35_TOP_DE2TCON_MUX, 0x0000fff4);
+	regmap_write(de->top, DE35_TOP_DE2TCON_MUX, tcon_mux);
 	regmap_write(de->top, DE35_TOP_VCH2CORE_MUX, 0);
 	regmap_write(de->top, DE35_TOP_UCH2CORE_MUX, 0);
 	regmap_write(de->top, DE35_TOP_PORT2CHN_MUX, ports);

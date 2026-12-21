@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/phy/allwinner,sun60i-a733-dsi1-phy.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Allwinner A733 DSI1 combo PHY
+
+maintainers:
+  - Allwinner sunxi maintainers <linux-sunxi@lists.linux.dev>
+
+description: |
+  The DSI1 combo PHY uses a shared reset and exposes two display PLL clock
+  outputs. Clock specifier 0 is the high-speed clock. Clock specifier 1
+  is the low-speed clock. PHY consumers hold a PHY power reference while
+  using either output.
+
+properties:
+  compatible:
+    const: allwinner,sun60i-a733-dsi1-phy
+
+  reg:
+    maxItems: 1
+
+  clocks:
+    items:
+      - description: DSI1 bus gate
+      - description: 24 MHz PLL reference clock
+
+  clock-names:
+    items:
+      - const: bus
+      - const: ref
+
+  resets:
+    maxItems: 1
+
+  power-domains:
+    maxItems: 1
+
+  "#phy-cells":
+    const: 0
+
+  "#clock-cells":
+    const: 1
+
+required:
+  - compatible
+  - reg
+  - clocks
+  - clock-names
+  - resets
+  - power-domains
+  - "#phy-cells"
+  - "#clock-cells"
+
+additionalProperties: false
