@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/sound/rockchip,headset-legacy.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip legacy headset jack detection
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+properties:
+  compatible:
+    const: rockchip_headset
+
+  headset_gpio:
+    $ref: /schemas/types.yaml#/definitions/phandle-array
+    description: Rockchip GPIO input for jack detection, with pin index and polarity flags.
+    maxItems: 1
+    items:
+      minItems: 3
+      maxItems: 3
+
+  io-channels:
+    description: ADC input used for headset hook detection when no hook GPIO is supplied.
+    maxItems: 1
+
+required:
+  - compatible
+  - headset_gpio
+
+additionalProperties: true
+
+examples:
+  - |
+    #include <dt-bindings/gpio/gpio.h>
+
+    rk-headset {
+        compatible = "rockchip_headset";
+        headset_gpio = <&gpio1 27 GPIO_ACTIVE_HIGH>;
+        io-channels = <&saradc 3>;
+    };

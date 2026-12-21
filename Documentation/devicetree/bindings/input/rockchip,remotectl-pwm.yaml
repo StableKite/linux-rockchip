@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/input/rockchip,remotectl-pwm.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip PWM infrared remote control receiver
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+description: |
+  A Rockchip PWM input can receive infrared commands. The key tables map
+  received scancodes to Linux input events for each remote address.
+
+properties:
+  compatible:
+    enum:
+      - rockchip,remotectl-pwm
+      - rockchip,remotectl-pwm-v4
+
+  reg:
+    maxItems: 1
+
+  interrupts:
+    minItems: 1
+    items:
+      - description: PWM capture interrupt.
+      - description: Additional interrupt for the hardware power-key match.
+
+  clocks:
+    minItems: 1
+    maxItems: 4
+
+  remote_pwm_id:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: PWM index for the legacy receiver. The channel is the index modulo four.
+
+  handle_cpu_id:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: CPU index requested for receiver interrupt affinity.
+
+  remote_support_psci:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Nonzero requests firmware-assisted infrared wakeup where supported.
+
+  rockchip,disable-rc:
+    type: boolean
+    description: Prevent the receiver from selecting the internal RC oscillator.
+
+patternProperties:
+  '^ir_key[0-9]+$':
+    type: object
+    properties:
+      rockchip,usercode:
+        $ref: /schemas/types.yaml#/definitions/uint32
+        description: NEC remote address encoded in one cell.
+        maximum: 65535
+
+      rockchip,key_table:
+        $ref: /schemas/types.yaml#/definitions/uint32-matrix
+        description: Pairs of the received scancode and the Linux input keycode.
+        minItems: 1
+        maxItems: 60
+        items:
+          items:
+            - description: Infrared scancode.
+            - description: Linux input keycode.
+
+    required:
+      - rockchip,usercode
+      - rockchip,key_table
+
+    additionalProperties: false
+
+required:
+  - compatible
+  - reg
+  - interrupts
+  - clocks
+
+additionalProperties: true
+
+examples:
+  - |
+    #include <dt-bindings/input/input.h>
+    #include <dt-bindings/interrupt-controller/arm-gic.h>
+
+    pwm@febf0030 {
+        compatible = "rockchip,remotectl-pwm";
+        reg = <0xfebf0030 0x10>;
+        interrupts = <GIC_SPI 350 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 351 IRQ_TYPE_LEVEL_HIGH>;
+        clocks = <&cru 1>;
+        remote_pwm_id = <3>;
+        handle_cpu_id = <1>;
+        remote_support_psci = <0>;
+
+        ir_key1 {
+            rockchip,usercode = <0xfb04>;
+            rockchip,key_table = <0xa3 KEY_ENTER>, <0xe4 KEY_FAVORITES>;
+        };
+    };

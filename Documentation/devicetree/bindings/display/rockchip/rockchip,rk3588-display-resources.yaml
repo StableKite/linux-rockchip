@@ -66,6 +66,17 @@ properties:
     enum: [0, 1, 2, 3, 4, 5]
     default: 1
 
+  cec-enable:
+    description: |
+      Enable CEC on an HDMI controller. The driver tests for the presence
+      of the property, so both legacy strings enable CEC. New descriptions
+      use a flag and omit it when CEC should be disabled.
+    oneOf:
+      - type: boolean
+      - $ref: /schemas/types.yaml#/definitions/string
+        enum: ['true', 'false']
+        deprecated: true
+
 allOf:
   - if:
       properties:
@@ -86,6 +97,7 @@ if:
 then:
   properties:
     rockchip,vo1_grf: false
+    cec-enable: false
 else:
   properties:
     rockchip,aclk-normal-mode-rates: false
@@ -112,4 +124,5 @@ examples:
         rockchip,vo1_grf = <&vo1_grf>;
         hpd-trigger-level = <1>;
         edid-version = <2>;
+        cec-enable;
     };
