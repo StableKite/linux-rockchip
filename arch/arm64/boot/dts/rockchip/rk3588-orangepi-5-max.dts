@@ -35,25 +35,25 @@
 		keyup-threshold-microvolt = <1800000>;
 		poll-interval = <100>;
 
-		vol-up-key {
+		button-vol-up {
 			label = "volume up";
 			linux,code = <KEY_VOLUMEUP>;
 			press-threshold-microvolt = <17000>;
 		};
 
-		vol-down-key {
+		button-vol-down {
 			label = "volume down";
 			linux,code = <KEY_VOLUMEDOWN>;
 			press-threshold-microvolt = <417000>;
 		};
 
-		menu-key {
+		button-menu {
 			label = "menu";
 			linux,code = <KEY_MENU>;
 			press-threshold-microvolt = <890000>;
 		};
 
-		back-key {
+		button-back {
 			label = "back";
 			linux,code = <KEY_BACK>;
 			press-threshold-microvolt = <1235000>;
@@ -329,7 +329,6 @@
 		regulator-max-microvolt = <3300000>;
 		regulator-boot-on;
 		regulator-always-on;
-		enable-active-low;
 		gpios = <&gpio0 RK_PD3 GPIO_ACTIVE_LOW>;
 		startup-delay-us = <50000>;
 		vin-supply = <&vcc12v_dcin>;
@@ -1115,7 +1114,7 @@
 	};
 
 	lcd {
-		lcd_rst_gpio: lcd-rst-gpio {
+		lcd_rst_gpio: lcd-rst-pins {
 			rockchip,pins = <1 RK_PD3 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 	};
@@ -1131,19 +1130,19 @@
 	};
 
 	wireless-bluetooth {
-		uart7_gpios: uart7-gpios {
+		uart7_gpios: uart7-pins {
 			rockchip,pins = <4 RK_PC2 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 
-		bt_reset_gpio: bt-reset-gpio {
+		bt_reset_gpio: bt-reset-pins {
 			rockchip,pins = <4 RK_PC4 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 
-		bt_wake_gpio: bt-wake-gpio {
+		bt_wake_gpio: bt-wake-pins {
 			rockchip,pins = <4 RK_PC5 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 
-		bt_irq_gpio: bt-irq-gpio {
+		bt_irq_gpio: bt-irq-pins {
 			rockchip,pins = <0 RK_PA0 RK_FUNC_GPIO &pcfg_pull_down>;
 		};
 	};

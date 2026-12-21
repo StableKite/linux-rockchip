@@ -79,7 +79,9 @@
 #endif
 			compatible = "shared-dma-pool";
 			reusable;
+#ifndef RK3588_CMA_FIXED
 			size = <0x0 (8 * 0x100000)>;
+#endif
 			linux,cma-default;
 		};
 
