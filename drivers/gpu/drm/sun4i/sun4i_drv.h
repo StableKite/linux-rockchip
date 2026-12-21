@@ -20,6 +20,7 @@ struct sun4i_drv {
 	struct list_head	tcon_list;
 	struct workqueue_struct *commit_workqueue;
 	struct rw_semaphore	close_lock;
+	bool			stopping;
 	struct task_struct	*shutdown_task;
 };
 

@@ -6,6 +6,9 @@
  * Maxime Ripard <maxime.ripard@free-electrons.com>
  */
 
+#include <linux/dma-fence.h>
+#include <linux/jiffies.h>
+
 #include <drm/drm_atomic.h>
 #include <drm/drm_atomic_helper.h>
 #include <drm/drm_blend.h>
@@ -44,6 +47,9 @@ static int sun4i_de_atomic_commit(struct drm_device *drm,
 	if (!nonblock && READ_ONCE(drv->shutdown_task) == current)
 		return drm_atomic_helper_commit(drm, state, false);
 
+	if (READ_ONCE(drv->stopping))
+		return -ENODEV;
+
 	if (!drm_dev_enter(drm, &idx))
 		return -ENODEV;
 	ret = drm_atomic_helper_commit_with_workqueue(drm, state, nonblock,
@@ -62,13 +68,46 @@ static const struct drm_mode_config_helper_funcs sun4i_de_mode_config_helpers = 
 	.atomic_commit_tail	= drm_atomic_helper_commit_tail_rpm,
 };
 
+static int sun4i_wait_pre_swap_fence(struct drm_device *drm,
+				    struct dma_fence *fence)
+{
+	struct sun4i_drv *drv = drm->dev_private;
+	long ret;
+
+	/*
+	 * Unplug waits for active ioctls through SRCU. Use bounded waits so
+	 * an external fence cannot hold the ioctl in SRCU after unbind starts.
+	 */
+	do {
+		if (READ_ONCE(drv->stopping))
+			return -ENODEV;
+
+		ret = dma_fence_wait_timeout(fence, true, msecs_to_jiffies(100));
+	} while (!ret);
+
+	if (ret < 0)
+		return ret;
+
+	return READ_ONCE(drv->stopping) ? -ENODEV : 0;
+}
+
+static const struct drm_mode_config_helper_funcs sun4i_a733_mode_config_helpers = {
+	.atomic_commit_tail		= drm_atomic_helper_commit_tail_rpm,
+	.atomic_wait_pre_swap_fence	= sun4i_wait_pre_swap_fence,
+};
+
 void sun4i_framebuffer_init(struct drm_device *drm)
 {
+	struct sun4i_drv *drv = drm->dev_private;
+
 	drm_mode_config_reset(drm);
 
 	drm->mode_config.max_width = 8192;
 	drm->mode_config.max_height = 8192;
 
 	drm->mode_config.funcs = &sun4i_de_mode_config_funcs;
-	drm->mode_config.helper_private = &sun4i_de_mode_config_helpers;
+	if (drv->commit_workqueue)
+		drm->mode_config.helper_private = &sun4i_a733_mode_config_helpers;
+	else
+		drm->mode_config.helper_private = &sun4i_de_mode_config_helpers;
 }

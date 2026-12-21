@@ -1598,6 +1598,8 @@ int drm_atomic_helper_wait_for_fences(struct drm_device *dev,
 				      struct drm_atomic_state *state,
 				      bool pre_swap)
 {
+	const struct drm_mode_config_helper_funcs *funcs =
+		dev->mode_config.helper_private;
 	struct drm_plane *plane;
 	struct drm_plane_state *new_plane_state;
 	int i, ret;
@@ -1609,11 +1611,13 @@ int drm_atomic_helper_wait_for_fences(struct drm_device *dev,
 		WARN_ON(!new_plane_state->fb);
 
 		/*
-		 * If waiting for fences pre-swap (ie: nonblock), userspace can
-		 * still interrupt the operation. Instead of blocking until the
-		 * timer expires, make the wait interruptible.
+		 * Userspace can interrupt the wait before a synchronous commit
+		 * installs the new state.
 		 */
-		ret = dma_fence_wait(new_plane_state->fence, pre_swap);
+		if (pre_swap && funcs && funcs->atomic_wait_pre_swap_fence)
+			ret = funcs->atomic_wait_pre_swap_fence(dev, new_plane_state->fence);
+		else
+			ret = dma_fence_wait(new_plane_state->fence, pre_swap);
 		if (ret)
 			return ret;
 

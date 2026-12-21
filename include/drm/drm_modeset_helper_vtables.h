@@ -49,6 +49,7 @@
  */
 
 enum mode_set_atomic;
+struct dma_fence;
 struct drm_writeback_connector;
 struct drm_writeback_job;
 
@@ -1423,6 +1424,17 @@ struct drm_mode_config_helper_funcs {
 	 * This hook is optional.
 	 */
 	int (*atomic_commit_setup)(struct drm_atomic_state *state);
+
+	/**
+	 * @atomic_wait_pre_swap_fence:
+	 *
+	 * Optional interruptible fence wait for a synchronous atomic commit
+	 * before the new state is installed. Return zero once the fence has
+	 * signaled, or a negative error to abort the commit. The caller owns
+	 * the fence reference. Post-swap waits retain the standard behavior.
+	 */
+	int (*atomic_wait_pre_swap_fence)(struct drm_device *dev,
+					 struct dma_fence *fence);
 };
 
 #endif
