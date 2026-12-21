@@ -109,17 +109,36 @@ static void sun4i_crtc_atomic_flush(struct drm_crtc *crtc,
 	}
 }
 
+void sun4i_crtc_stop_applied(struct drm_crtc *crtc)
+{
+	struct sun4i_crtc *scrtc = drm_crtc_to_sun4i_crtc(crtc);
+	struct drm_encoder *encoder = scrtc->applied_encoder;
+
+	if (!encoder)
+		return;
+
+	drm_crtc_vblank_off(crtc);
+	sun4i_tcon_set_status(scrtc->tcon, encoder, false);
+	scrtc->applied_encoder = NULL;
+}
+EXPORT_SYMBOL_GPL(sun4i_crtc_stop_applied);
+
 static void sun4i_crtc_atomic_disable(struct drm_crtc *crtc,
 				      struct drm_atomic_state *state)
 {
-	struct drm_encoder *encoder = sun4i_crtc_get_encoder(crtc);
+	struct sun4i_drv *drv = crtc->dev->dev_private;
 	struct sun4i_crtc *scrtc = drm_crtc_to_sun4i_crtc(crtc);
 
 	DRM_DEBUG_DRIVER("Disabling the CRTC\n");
 
-	drm_crtc_vblank_off(crtc);
+	if (drv->a733_dsi1) {
+		sun4i_crtc_stop_applied(crtc);
+	} else {
+		struct drm_encoder *encoder = sun4i_crtc_get_encoder(crtc);
 
-	sun4i_tcon_set_status(scrtc->tcon, encoder, false);
+		drm_crtc_vblank_off(crtc);
+		sun4i_tcon_set_status(scrtc->tcon, encoder, false);
+	}
 
 	if (crtc->state->event && !crtc->state->active) {
 		spin_lock_irq(&crtc->dev->event_lock);
@@ -133,6 +152,7 @@ static void sun4i_crtc_atomic_disable(struct drm_crtc *crtc,
 static void sun4i_crtc_atomic_enable(struct drm_crtc *crtc,
 				     struct drm_atomic_state *state)
 {
+	struct sun4i_drv *drv = crtc->dev->dev_private;
 	struct drm_encoder *encoder = sun4i_crtc_get_encoder(crtc);
 	struct sun4i_crtc *scrtc = drm_crtc_to_sun4i_crtc(crtc);
 
@@ -142,6 +162,8 @@ static void sun4i_crtc_atomic_enable(struct drm_crtc *crtc,
 		return;
 
 	sun4i_tcon_set_status(scrtc->tcon, encoder, true);
+	if (drv->a733_dsi1)
+		scrtc->applied_encoder = encoder;
 
 	drm_crtc_vblank_on(crtc);
 }

@@ -1448,6 +1448,17 @@ struct drm_mode_config_helper_funcs {
 	long (*atomic_wait_pre_swap_completion)(struct drm_device *dev,
 						struct completion *done,
 						unsigned long timeout);
+
+	/**
+	 * @atomic_commit_is_retiring:
+	 *
+	 * Optional notification that this device is permanently shutting
+	 * down and accepted commits may finish without programming hardware.
+	 * Drivers must close event delivery first, preserve the current
+	 * scanout buffers independently of atomic state and disable the
+	 * applied hardware configuration before releasing those buffers.
+	 */
+	bool (*atomic_commit_is_retiring)(struct drm_device *dev);
 };
 
 #endif

@@ -128,6 +128,21 @@ static const struct drm_mode_config_helper_funcs sun4i_a733_mode_config_helpers 
 	.atomic_wait_pre_swap_completion = sun4i_wait_pre_swap_completion,
 };
 
+static bool sun4i_lcd_commit_is_retiring(struct drm_device *drm)
+{
+	struct sun4i_drv *drv = drm->dev_private;
+
+	return READ_ONCE(drv->stopping) &&
+	       READ_ONCE(drv->shutdown_task) != current;
+}
+
+static const struct drm_mode_config_helper_funcs sun4i_a733_lcd_mode_config_helpers = {
+	.atomic_commit_tail		= drm_atomic_helper_commit_tail_rpm,
+	.atomic_wait_pre_swap_fence	= sun4i_wait_pre_swap_fence,
+	.atomic_wait_pre_swap_completion = sun4i_wait_pre_swap_completion,
+	.atomic_commit_is_retiring	= sun4i_lcd_commit_is_retiring,
+};
+
 void sun4i_framebuffer_init(struct drm_device *drm)
 {
 	struct sun4i_drv *drv = drm->dev_private;
@@ -139,7 +154,9 @@ void sun4i_framebuffer_init(struct drm_device *drm)
 
 	drm->mode_config.funcs = &sun4i_de_mode_config_funcs;
 	drm->mode_config.fbdev_detach_kms = !!drv->commit_workqueue;
-	if (drv->commit_workqueue)
+	if (drv->a733_dsi1)
+		drm->mode_config.helper_private = &sun4i_a733_lcd_mode_config_helpers;
+	else if (drv->commit_workqueue)
 		drm->mode_config.helper_private = &sun4i_a733_mode_config_helpers;
 	else
 		drm->mode_config.helper_private = &sun4i_de_mode_config_helpers;

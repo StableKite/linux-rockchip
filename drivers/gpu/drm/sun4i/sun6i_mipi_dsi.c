@@ -28,6 +28,7 @@
 #include <drm/drm_simple_kms_helper.h>
 
 #include "sun4i_crtc.h"
+#include "sun4i_drv.h"
 #include "sun4i_tcon.h"
 #include "sun6i_mipi_dsi.h"
 
@@ -1195,6 +1196,11 @@ static int sun6i_dsi_bind(struct device *dev, struct device *master,
 	drm_connector_attach_encoder(&dsi->connector, &dsi->encoder);
 
 	dsi->drm = drm;
+	if (dsi->a733_dsi1) {
+		struct sun4i_drv *drv = drm->dev_private;
+
+		drv->a733_dsi1 = true;
+	}
 
 	return 0;
 

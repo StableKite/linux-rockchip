@@ -29,6 +29,7 @@
 #include <drm/drm_probe_helper.h>
 #include <drm/drm_vblank.h>
 
+#include "sun4i_crtc.h"
 #include "sun4i_drv.h"
 #include "sun4i_frontend.h"
 #include "sun4i_framebuffer.h"
@@ -249,12 +250,14 @@ static void sun4i_drv_unbind(struct device *dev)
 	struct drm_device *drm = dev_get_drvdata(dev);
 	struct sun4i_drv *drv = drm->dev_private;
 	struct sunxi_engine *engine;
+	struct drm_encoder *encoder;
+	struct drm_crtc *crtc;
 
 	dev_set_drvdata(dev, NULL);
 	if (drv->commit_workqueue) {
+		drm_event_stream_close(drm);
 		WRITE_ONCE(drv->stopping, true);
 		down_write(&drv->close_lock);
-		drm_event_stream_close(drm);
 		drm_dev_unplug(drm);
 	} else {
 		drm_dev_unregister(drm);
@@ -266,6 +269,17 @@ static void sun4i_drv_unbind(struct device *dev)
 	}
 	drm_atomic_helper_shutdown(drm);
 	WRITE_ONCE(drv->shutdown_task, NULL);
+	if (drv->a733_dsi1) {
+		/*
+		 * A retired commit may have installed a software state that
+		 * differs from the configuration still running in hardware.
+		 */
+		drm_for_each_encoder(encoder, drm)
+			if (encoder->encoder_type == DRM_MODE_ENCODER_DSI)
+				encoder->helper_private->disable(encoder);
+		drm_for_each_crtc(crtc, drm)
+			sun4i_crtc_stop_applied(crtc);
+	}
 	list_for_each_entry(engine, &drv->engine_list, list)
 		if (engine->ops->stop)
 			engine->ops->stop(engine);

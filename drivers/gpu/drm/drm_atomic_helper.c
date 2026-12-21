@@ -1573,6 +1573,22 @@ void drm_atomic_helper_commit_modeset_enables(struct drm_device *dev,
 }
 EXPORT_SYMBOL(drm_atomic_helper_commit_modeset_enables);
 
+static int drm_atomic_wait_retirable_fence(struct drm_device *dev,
+					  struct dma_fence *fence,
+					  bool (*is_retiring)(struct drm_device *))
+{
+	long ret;
+
+	do {
+		if (is_retiring(dev))
+			return -ENODEV;
+
+		ret = dma_fence_wait_timeout(fence, false, msecs_to_jiffies(100));
+	} while (!ret);
+
+	return ret < 0 ? ret : 0;
+}
+
 /**
  * drm_atomic_helper_wait_for_fences - wait for fences stashed in plane state
  * @dev: DRM device
@@ -1616,6 +1632,9 @@ int drm_atomic_helper_wait_for_fences(struct drm_device *dev,
 		 */
 		if (pre_swap && funcs && funcs->atomic_wait_pre_swap_fence)
 			ret = funcs->atomic_wait_pre_swap_fence(dev, new_plane_state->fence);
+		else if (!pre_swap && funcs && funcs->atomic_commit_is_retiring)
+			ret = drm_atomic_wait_retirable_fence(dev, new_plane_state->fence,
+							     funcs->atomic_commit_is_retiring);
 		else
 			ret = dma_fence_wait(new_plane_state->fence, pre_swap);
 		if (ret)
@@ -1794,6 +1813,31 @@ void drm_atomic_helper_commit_tail_rpm(struct drm_atomic_state *old_state)
 }
 EXPORT_SYMBOL(drm_atomic_helper_commit_tail_rpm);
 
+static void drm_atomic_retire_commit(struct drm_atomic_state *state)
+{
+	struct drm_device *dev = state->dev;
+	struct drm_crtc_state *crtc_state;
+	struct drm_crtc *crtc;
+	unsigned long flags;
+	int i;
+
+	spin_lock_irqsave(&dev->event_lock, flags);
+	for_each_new_crtc_in_state(state, crtc, crtc_state, i) {
+		struct drm_pending_vblank_event *event = crtc_state->event;
+
+		if (!event)
+			continue;
+		crtc_state->event = NULL;
+		if (event->base.fence)
+			dma_fence_set_error(event->base.fence, -ENODEV);
+		drm_crtc_send_vblank_event(crtc, event);
+	}
+	spin_unlock_irqrestore(&dev->event_lock, flags);
+
+	drm_atomic_helper_commit_hw_done(state);
+	drm_atomic_helper_cleanup_planes(dev, state);
+}
+
 static void commit_tail(struct drm_atomic_state *old_state)
 {
 	struct drm_device *dev = old_state->dev;
@@ -1819,8 +1863,14 @@ static void commit_tail(struct drm_atomic_state *old_state)
 	start = ktime_get();
 
 	drm_atomic_helper_wait_for_fences(dev, old_state, false);
+	if (funcs && funcs->atomic_commit_is_retiring &&
+	    funcs->atomic_commit_is_retiring(dev))
+		goto retire;
 
 	drm_atomic_helper_wait_for_dependencies(old_state);
+	if (funcs && funcs->atomic_commit_is_retiring &&
+	    funcs->atomic_commit_is_retiring(dev))
+		goto retire;
 
 	/*
 	 * We cannot safely access new_crtc_state after
@@ -1842,6 +1892,11 @@ static void commit_tail(struct drm_atomic_state *old_state)
 						 (unsigned long)commit_time_ms,
 						 new_self_refresh_mask);
 
+	goto done;
+
+retire:
+	drm_atomic_retire_commit(old_state);
+done:
 	drm_atomic_helper_commit_cleanup_done(old_state);
 
 	drm_atomic_state_put(old_state);
