@@ -27,6 +27,28 @@ properties:
   vcc-supply:
     description: VDD power supply
 
+  rockchip,camera-module-index:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Module index used in Rockchip V4L2 subdevice names.
+
+  rockchip,camera-module-facing:
+    $ref: /schemas/types.yaml#/definitions/string
+    description: Facing of the camera relative to the device.
+    enum: [back, front]
+
+  rockchip,vcm-start-current:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Starting actuator current in milliamperes.
+
+  rockchip,vcm-rated-current:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Rated actuator current in milliamperes.
+
+  rockchip,vcm-step-mode:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Codes per step in bits 3 to 2 and step period in bits 1 to 0.
+    maximum: 15
+
 required:
   - compatible
   - reg

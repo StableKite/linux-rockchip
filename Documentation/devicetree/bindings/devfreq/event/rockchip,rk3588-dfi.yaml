@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/devfreq/event/rockchip,rk3588-dfi.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip RK3588 DDR monitor configuration registers
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+description:
+  The DDR monitor driver reads the DRAM type, channel layout and dynamic
+  DRAM information from the PMU general register files.
+
+properties:
+  compatible:
+    const: rockchip,rk3588-dfi
+
+  rockchip,pmu_grf:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: PMU general register files supplying the DRAM configuration.
+
+required:
+  - compatible
+  - rockchip,pmu_grf
+
+additionalProperties: true
+
+examples:
+  - |
+    dfi@fe060000 {
+        compatible = "rockchip,rk3588-dfi";
+        reg = <0xfe060000 0x10000>;
+        rockchip,pmu_grf = <&pmu1_grf>;
+    };

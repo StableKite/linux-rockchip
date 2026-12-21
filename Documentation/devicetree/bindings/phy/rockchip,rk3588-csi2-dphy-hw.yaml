@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/phy/rockchip,rk3588-csi2-dphy-hw.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip RK3576 and RK3588 CSI-2 D-PHY hardware references
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+description:
+  The hardware instances supply the register banks used by the virtual camera
+  D-PHY interfaces. Each instance refers to its own GRF and the shared system GRF.
+
+properties:
+  compatible:
+    enum:
+      - rockchip,rk3576-csi2-dphy-hw
+      - rockchip,rk3588-csi2-dphy-hw
+
+  rockchip,grf:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: General register files dedicated to the D-PHY instance.
+
+  rockchip,sys_grf:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Shared system general register files accessed by the D-PHY hardware driver.
+
+required:
+  - compatible
+  - rockchip,grf
+  - rockchip,sys_grf
+
+additionalProperties: true
+
+examples:
+  - |
+    csi2-dphy0-hw@fedc0000 {
+        compatible = "rockchip,rk3588-csi2-dphy-hw";
+        reg = <0xfedc0000 0x8000>;
+        rockchip,grf = <&mipidphy0_grf>;
+        rockchip,sys_grf = <&sys_grf>;
+    };

@@ -219,6 +219,18 @@ properties:
             the queue is blocked from transmitting for the pause time specified
             in the PFC frame.
 
+  rx-queues-config:
+    $ref: snps,dwmac-mtl-queues.yaml#
+    description: Embedded RX configuration referenced by snps,mtl-rx-config.
+    properties:
+      snps,tx-queues-to-use: false
+
+  tx-queues-config:
+    $ref: snps,dwmac-mtl-queues.yaml#
+    description: Embedded TX configuration referenced by snps,mtl-tx-config.
+    properties:
+      snps,rx-queues-to-use: false
+
   snps,reset-gpio:
     deprecated: true
     maxItems: 1

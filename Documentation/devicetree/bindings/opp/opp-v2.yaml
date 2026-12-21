@@ -4,7 +4,7 @@
 $id: http://devicetree.org/schemas/opp/opp-v2.yaml#
 $schema: http://devicetree.org/meta-schemas/core.yaml#
 
-title: Generic OPP (Operating Performance Points) Bindings
+title: Operating Performance Points
 
 maintainers:
   - Viresh Kumar <viresh.kumar@linaro.org>
@@ -15,6 +15,156 @@ allOf:
 properties:
   compatible:
     const: operating-points-v2
+
+  nvmem-cells: true
+
+  nvmem-cell-names: true
+
+  rockchip,grf:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Phandle to the General Register Files syscon used for OPP setup.
+
+  rockchip,dsu-grf:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Phandle to the DynamIQ Shared Unit General Register Files syscon.
+
+  rockchip,idle-threshold-freq:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: CPU frequency threshold in kHz for Rockchip idle coordination.
+
+  rockchip,init-freq:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Initial frequency in kHz used when selecting the initial OPP.
+
+  rockchip,opp-clocks:
+    $ref: /schemas/types.yaml#/definitions/phandle-array
+    description: Clock specifiers for clocks enabled around operating point changes.
+
+  rockchip,opp-shared-dsu:
+    type: boolean
+    description: Coordinate this CPU cluster's operating points with the DynamIQ Shared Unit.
+
+  rockchip,pvtm-pvtpll:
+    type: boolean
+    description: Use the PVTPLL counter instead of a separate PVTM channel.
+
+  rockchip,supported-hw:
+    type: boolean
+    description: Enable operating point selection using Rockchip silicon bin and speed grade.
+
+  rockchip,temp-hysteresis:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Rockchip thermal hysteresis in millicelsius.
+
+  rockchip,low-temp:
+    $ref: /schemas/types.yaml#/definitions/int32
+    description: Rockchip low temperature threshold in millicelsius.
+
+  rockchip,low-temp-min-volt:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Minimum supply voltage at low temperature, in microvolts.
+
+  rockchip,high-temp:
+    $ref: /schemas/types.yaml#/definitions/int32
+    description: Rockchip high temperature threshold in millicelsius.
+
+  rockchip,high-temp-max-freq:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Maximum clock frequency at high temperature, in kHz.
+
+  rockchip,reboot-freq:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: CPU frequency used by the Rockchip monitor while rebooting, in kHz.
+
+  volt-mem-read-margin:
+    $ref: /schemas/types.yaml#/definitions/uint32-matrix
+    description: Rockchip memory read margins keyed by supply voltage in microvolts.
+    minItems: 1
+    items:
+      minItems: 2
+      maxItems: 2
+
+  low-volt-mem-read-margin:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Rockchip memory read margin used at low supply voltage.
+
+  intermediate-threshold-freq:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Rockchip threshold frequency for intermediate clock rates, in kHz.
+
+  rockchip,pvtm-hw:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Silicon-bin mask selecting the hardware-specific PVTM table.
+
+  rockchip,pvtm-offset:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Byte offset of the PVTM value register in the PVTPLL bank.
+
+  rockchip,pvtm-sample-time:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: PVTM sampling time in microseconds.
+
+  rockchip,pvtm-freq:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Clock frequency in kHz during PVTM calibration.
+
+  rockchip,pvtm-volt:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Supply voltage in microvolts during PVTM calibration.
+
+  rockchip,pvtm-ref-temp:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Reference temperature in degrees Celsius for PVTM calibration.
+
+  rockchip,pvtm-temp-prop:
+    $ref: /schemas/types.yaml#/definitions/int32-array
+    description: Signed PVTM coefficients below and above the reference temperature.
+    minItems: 2
+    maxItems: 2
+
+  rockchip,pvtm-thermal-zone:
+    $ref: /schemas/types.yaml#/definitions/string
+    description: Name of the thermal zone used for PVTM calibration.
+
+  rockchip,pvtm-low-len-sel:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Highest voltage selector eligible for the short PVTPLL length.
+
+  rockchip,pvtm-voltage-sel:
+    $ref: /schemas/types.yaml#/definitions/uint32-matrix
+    description: Rows of minimum PVTM, maximum PVTM and voltage selector.
+    minItems: 1
+    items:
+      minItems: 3
+      maxItems: 3
+
+  rockchip,pvtm-voltage-sel-hw:
+    $ref: /schemas/types.yaml#/definitions/uint32-matrix
+    description: PVTM range and voltage selector rows for bins in rockchip,pvtm-hw.
+    minItems: 1
+    items:
+      minItems: 3
+      maxItems: 3
+
+  rockchip,leakage-voltage-sel:
+    $ref: /schemas/types.yaml#/definitions/uint32-matrix
+    description: Rows of minimum leakage, maximum leakage and voltage selector.
+    minItems: 1
+    items:
+      minItems: 3
+      maxItems: 3
+
+patternProperties:
+  '^rockchip,pvtm-voltage-sel-B[0-9]+$':
+    $ref: /schemas/types.yaml#/definitions/uint32-matrix
+    description: PVTM range and voltage selector rows for the numbered silicon bin.
+    minItems: 1
+    items:
+      minItems: 3
+      maxItems: 3
+
+dependencies:
+  nvmem-cell-names: [nvmem-cells]
 
 unevaluatedProperties: false
 

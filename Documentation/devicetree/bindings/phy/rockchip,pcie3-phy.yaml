@@ -13,19 +13,16 @@ properties:
   compatible:
     enum:
       - rockchip,rk3568-pcie3-phy
+      - rockchip,rk3588-pcie3-phy
 
   reg:
     maxItems: 1
 
   clocks:
-    minItems: 3
+    minItems: 2
     maxItems: 3
 
-  clock-names:
-    items:
-      - const: refclk_m
-      - const: refclk_n
-      - const: pclk
+  clock-names: true
 
   data-lanes:
     description: which lanes (by position) should be mapped to which
@@ -55,6 +52,49 @@ properties:
     $ref: /schemas/types.yaml#/definitions/phandle
     description: phandle to the syscon managing the pipe "general register files"
 
+  rockchip,pcie30-phymode:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Lane aggregation or bifurcation mode from phy-snps-pcie3.h.
+    enum: [0, 1, 2, 3, 4]
+    default: 4
+
+  rockchip,rx-common-refclk-mode:
+    $ref: /schemas/types.yaml#/definitions/uint32-array
+    description: Receive common reference clock setting per lane, with one enabling the mode.
+    minItems: 1
+    maxItems: 4
+    items:
+      enum: [0, 1]
+
+  rockchip,skip-init:
+    type: boolean
+    description: Reuse the firmware-initialized PHY state.
+
+allOf:
+  - if:
+      properties:
+        compatible:
+          const: rockchip,rk3588-pcie3-phy
+    then:
+      properties:
+        clocks:
+          maxItems: 2
+        clock-names:
+          items:
+            - const: pclk
+            - const: phpclk
+    else:
+      properties:
+        clocks:
+          minItems: 3
+        clock-names:
+          items:
+            - const: refclk_m
+            - const: refclk_n
+            - const: pclk
+        rockchip,pcie30-phymode: false
+        rockchip,rx-common-refclk-mode: false
+
 required:
   - compatible
   - reg
@@ -77,4 +117,21 @@ examples:
       resets = <&cru SRST_PCIE30PHY>;
       reset-names = "phy";
       rockchip,phy-grf = <&pcie30_phy_grf>;
+    };
+
+  - |
+    #include <dt-bindings/clock/rk3588-cru.h>
+    #include <dt-bindings/phy/phy-snps-pcie3.h>
+
+    phy@fee80000 {
+      compatible = "rockchip,rk3588-pcie3-phy";
+      reg = <0xfee80000 0x20000>;
+      #phy-cells = <0>;
+      clocks = <&cru PCLK_PCIE_COMBO_PIPE_PHY>, <&cru PCLK_PHP_ROOT>;
+      clock-names = "pclk", "phpclk";
+      resets = <&cru SRST_PCIE30_PHY>;
+      reset-names = "phy";
+      rockchip,phy-grf = <&pcie30_phy_grf>;
+      rockchip,pipe-grf = <&php_grf>;
+      rockchip,pcie30-phymode = <PHY_MODE_PCIE_AGGREGATION>;
     };

@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/net/rockchip,uio-gmac.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip UIO Ethernet controller reference
+
+maintainers:
+  - David Wu <david.wu@rock-chips.com>
+
+properties:
+  compatible:
+    const: rockchip,uio-gmac
+
+  rockchip,ethernet:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Reference to the DesignWare Ethernet controller associated with this UIO node.
+
+required:
+  - compatible
+  - rockchip,ethernet
+
+additionalProperties: false
+
+examples:
+  - |
+    gmac0-uio {
+        compatible = "rockchip,uio-gmac";
+        rockchip,ethernet = <&gmac0>;
+        status = "disabled";
+    };

@@ -19,18 +19,23 @@ properties:
     maxItems: 1
 
   clocks:
+    minItems: 3
     items:
-      - description: phy ref clock.
-      - description: phy pcs immortal clock.
-      - description: phy peripheral clock.
+      - description: PHY reference clock.
+      - description: PHY PCS immortal clock.
+      - description: PHY peripheral clock.
+      - description: USB 2.0 UTMI interface clock.
 
   clock-names:
+    minItems: 3
     items:
       - const: refclk
       - const: immortal
       - const: pclk
+      - const: utmi
 
   resets:
+    items:
       - description: phy init reset.
       - description: phy cmn reset.
       - description: phy lane reset.
@@ -38,13 +43,36 @@ properties:
       - description: phy pma apb reset.
 
   reset-names:
+    items:
       - const: init
       - const: cmn
       - const: lane
       - const: pcs_apb
       - const: pma_apb
 
+  orientation-switch:
+    type: boolean
+    description: Register the PHY as the USB Type-C orientation switch.
+
+  svid:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    const: 0xff01
+    description: DisplayPort Alternate Mode identifier used to select the PHY mux.
+
+  sbu1-dc-gpios:
+    maxItems: 1
+    description: Control the SBU1 path for the DisplayPort auxiliary channel.
+
+  sbu2-dc-gpios:
+    maxItems: 1
+    description: Control the SBU2 path for the DisplayPort auxiliary channel.
+
+  port:
+    $ref: /schemas/graph.yaml#/properties/port
+    description: Graph connections for the Type-C orientation and Alternate Mode mux.
+
   rockchip,dp-lane-mux:
+    $ref: /schemas/types.yaml#/definitions/uint32-array
     minItems: 2
     maxItems: 4
     description:
@@ -126,6 +154,20 @@ required:
   - dp-port
   - u3-port
 
+allOf:
+  - if:
+      properties:
+        clock-names:
+          minItems: 4
+    then:
+      properties:
+        clocks:
+          minItems: 4
+    else:
+      properties:
+        clocks:
+          maxItems: 3
+
 additionalProperties: false
 
 examples:
@@ -134,7 +176,7 @@ examples:
 
     usbdp_phy0: phy@fed80000 {
       compatible = "rockchip,rk3588-usbdp-phy";
-      reg = <0x0 0xfed80000 0x0 0x10000>;
+      reg = <0xfed80000 0x10000>;
       rockchip,u2phy-grf = <&usb2phy0_grf>;
       rockchip,usb-grf = <&usb_grf>;
       rockchip,usbdpphy-grf = <&usbdpphy0_grf>;
@@ -159,4 +201,5 @@ examples:
       usbdp_phy0_u3: u3-port {
         #phy-cells = <0>;
         status = "disabled";
+      };
     };

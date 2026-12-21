@@ -15,13 +15,12 @@ description: |
   which can be powered up/down by software based on different
   application scenarios to save power.
 
-  Power domains contained within power-controller node are
-  generic power domain providers documented in
-  Documentation/devicetree/bindings/power/power-domain.yaml.
+  On RK3588 the power controller provides all the domains. Child nodes
+  describe the domain IDs, hierarchy and resources managed by the controller.
+  A consumer uses the controller phandle followed by the domain ID.
 
-  IP cores belonging to a power domain should contain a
-  "power-domains" property that is a phandle for the
-  power domain node representing the domain.
+  The older bindings include the provider cell count on domain nodes.
+  Their existing child node requirements are retained.
 
 properties:
   $nodename:
@@ -58,6 +57,18 @@ properties:
 required:
   - compatible
   - "#power-domain-cells"
+
+allOf:
+  - if:
+      not:
+        properties:
+          compatible:
+            contains:
+              const: rockchip,rk3588-power-controller
+    then:
+      patternProperties:
+        "^power-domain@[0-9a-f]+$":
+          $ref: "#/$defs/legacy-pd-node"
 
 additionalProperties: false
 
@@ -101,6 +112,15 @@ patternProperties:
                 const: 0
 
 $defs:
+  legacy-pd-node:
+    type: object
+    required:
+      - "#power-domain-cells"
+    patternProperties:
+      "^power-domain@[0-9a-f]+$":
+        $ref: "#/$defs/legacy-pd-node"
+    additionalProperties: true
+
   pd-node:
     type: object
     description: |
@@ -172,7 +192,6 @@ $defs:
 
     required:
       - reg
-      - "#power-domain-cells"
 
 examples:
   - |
@@ -348,40 +367,37 @@ examples:
     };
 
   - |
-    #include <dt-bindings/clock/rockchip,rk3572-cru.h>
-    #include <dt-bindings/power/rockchip,rk3572-power-controller.h>
+    #include <dt-bindings/power/rk3588-power.h>
 
     soc {
         #address-cells = <2>;
         #size-cells = <2>;
 
-        npu_grf: syscon@26020000 {
-            compatible = "rockchip,rk3572-npu-grf", "syscon";
-            reg = <0x0 0x26020000 0x0 0x2000>;
+        power-management@fd8d8000 {
+            compatible = "rockchip,rk3588-pmu", "syscon", "simple-mfd";
+            reg = <0x0 0xfd8d8000 0x0 0x400>;
 
-            perf_npu: perf-npu {
-                              /* offset mask w_mask_en value is_init */
-                rockchip,perf-cfg = <0x4  0x1    0x1 0x0 0x0>,
-                                    <0x40 0xffff 0x1 0x0 0x0>;
-            };
-        };
+            power-controller {
+                compatible = "rockchip,rk3588-power-controller";
+                #power-domain-cells = <1>;
+                #address-cells = <1>;
+                #size-cells = <0>;
 
-        power-management@26550000 {
-            compatible = "rockchip,rk3572-pmu", "syscon", "simple-mfd";
-            reg = <0x0 0x26550000 0x0 0x1000>;
-
-                power-controller {
-                    compatible = "rockchip,rk3572-power-controller";
-                    #power-domain-cells = <1>;
+                power-domain@8 {
+                    reg = <RK3588_PD_NPU>;
                     #address-cells = <1>;
                     #size-cells = <0>;
 
-                    /* These power domains are grouped by VD_NPU */
-                    power-domain@RK3572_PD_NPU {
-                        reg = <RK3572_PD_NPU>;
-                        pm_perf = <&perf_npu>;
-                        #power-domain-cells = <0>;
+                    power-domain@9 {
+                        reg = <RK3588_PD_NPUTOP>;
+                        #address-cells = <1>;
+                        #size-cells = <0>;
+
+                        power-domain@a {
+                            reg = <RK3588_PD_NPU1>;
+                        };
                     };
                 };
             };
         };
+    };

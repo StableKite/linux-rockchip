@@ -21,14 +21,11 @@ properties:
 
   clocks:
     minItems: 2
-    maxItems: 3
+    maxItems: 4
 
   clock-names:
     minItems: 2
-    items:
-      - const: dp
-      - const: pclk
-      - const: grf
+    maxItems: 4
 
   power-domains:
     maxItems: 1
@@ -122,6 +119,47 @@ allOf:
           minItems: 2
         reset-names:
           minItems: 2
+
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk3588-edp
+    then:
+      properties:
+        clock-names:
+          oneOf:
+            - $ref: '#/$defs/standard-clock-names'
+            - items:
+                - const: dp
+                - const: pclk
+                - const: spdif
+                - const: hclk
+    else:
+      properties:
+        clock-names:
+          $ref: '#/$defs/standard-clock-names'
+
+  - if:
+      properties:
+        clock-names:
+          minItems: 4
+    then:
+      properties:
+        clocks:
+          minItems: 4
+    else:
+      properties:
+        clocks:
+          maxItems: 3
+
+$defs:
+  standard-clock-names:
+    minItems: 2
+    items:
+      - const: dp
+      - const: pclk
+      - const: grf
 
 unevaluatedProperties: false
 

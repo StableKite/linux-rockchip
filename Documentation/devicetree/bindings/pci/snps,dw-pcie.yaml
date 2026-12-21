@@ -15,6 +15,29 @@ description: |
 
 allOf:
   - $ref: /schemas/pci/pci-bus.yaml#
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk3588-pcie
+    then:
+      properties:
+        reg:
+          items:
+            - description: Rockchip APB registers
+            - description: DesignWare DBI registers
+            - description: PCI configuration space
+        reg-names:
+          items:
+            - const: pcie-apb
+            - const: pcie-dbi
+            - const: config
+    else:
+      properties:
+        reg-names:
+          items:
+            enum: [ dbi, dbi2, config, atu, atu_dma, app, appl, elbi, mgmt,
+                    ctrl, parf, cfg, link, ulreg, smu, mpu, apb, phy ]
 
 properties:
   compatible:
@@ -33,9 +56,6 @@ properties:
   reg-names:
     minItems: 2
     maxItems: 5
-    items:
-      enum: [ dbi, dbi2, config, atu, atu_dma, app, appl, elbi, mgmt, ctrl,
-              parf, cfg, link, ulreg, smu, mpu, apb, phy ]
 
   num-lanes:
     description: |

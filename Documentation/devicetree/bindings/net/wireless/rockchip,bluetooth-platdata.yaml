@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/net/wireless/rockchip,bluetooth-platdata.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip legacy Bluetooth platform GPIOs
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+description:
+  This describes the property names used by the Rockchip downstream rfkill
+  Bluetooth platform driver.
+
+properties:
+  compatible:
+    const: bluetooth-platdata
+
+  uart_rts_gpios:
+    $ref: /schemas/types.yaml#/definitions/phandle-array
+    description: UART RTS line when selected as a GPIO during power sequencing.
+    maxItems: 1
+    items:
+      minItems: 3
+      maxItems: 3
+
+  BT,reset_gpio:
+    $ref: /schemas/types.yaml#/definitions/phandle-array
+    description: Reset line of the Bluetooth controller.
+    maxItems: 1
+    items:
+      minItems: 3
+      maxItems: 3
+
+  BT,wake_gpio:
+    $ref: /schemas/types.yaml#/definitions/phandle-array
+    description: GPIO driven by the host to wake the Bluetooth controller.
+    maxItems: 1
+    items:
+      minItems: 3
+      maxItems: 3
+
+  BT,wake_host_irq:
+    $ref: /schemas/types.yaml#/definitions/phandle-array
+    description: GPIO driven by the Bluetooth controller to wake the host.
+    maxItems: 1
+    items:
+      minItems: 3
+      maxItems: 3
+
+required:
+  - compatible
+
+additionalProperties: true
+
+examples:
+  - |
+    #include <dt-bindings/gpio/gpio.h>
+
+    wireless-bluetooth {
+        compatible = "bluetooth-platdata";
+        BT,reset_gpio = <&gpio0 6 GPIO_ACTIVE_HIGH>;
+        BT,wake_gpio = <&gpio0 22 GPIO_ACTIVE_HIGH>;
+    };

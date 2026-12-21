@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: (GPL-2.0-only)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/media/rockchip,camera-links.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip vendor camera interface references
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+description: |
+  The vendor Rockchip camera pipeline describes virtual camera interfaces
+  separately from the hardware instances providing their register banks.
+  CIF subdevice interfaces link to the corresponding capture interface.
+
+select:
+  properties:
+    compatible:
+      contains:
+        enum:
+          - rockchip,rk3588-csi2-dphy
+          - rockchip,rk3588-mipi-csi2
+          - rockchip,rk3588-rkispp-vir
+          - rockchip,rkcif-dvp
+          - rockchip,rkcif-mipi-lvds
+          - rockchip,rkcif-sditf
+          - rockchip,rkisp-vir
+  required:
+    - compatible
+
+properties:
+  rockchip,hw:
+    $ref: /schemas/types.yaml#/definitions/phandle-array
+    description: Hardware providers in the order used by the virtual interface driver.
+    minItems: 1
+    maxItems: 6
+    items:
+      maxItems: 1
+
+  rockchip,cif:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Reference to the capture interface for a CIF subdevice.
+
+allOf:
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk3588-csi2-dphy
+    then:
+      properties:
+        rockchip,hw:
+          minItems: 2
+          maxItems: 2
+      required:
+        - rockchip,hw
+
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk3588-mipi-csi2
+    then:
+      properties:
+        rockchip,hw:
+          minItems: 6
+          maxItems: 6
+      required:
+        - rockchip,hw
+
+  - if:
+      properties:
+        compatible:
+          contains:
+            enum:
+              - rockchip,rk3588-rkispp-vir
+              - rockchip,rkcif-dvp
+              - rockchip,rkcif-mipi-lvds
+              - rockchip,rkisp-vir
+    then:
+      properties:
+        rockchip,hw:
+          maxItems: 1
+
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rkcif-sditf
+    then:
+      required:
+        - rockchip,cif
+
+additionalProperties: true
+
+examples:
+  - |
+    rkcif-sditf {
+      compatible = "rockchip,rkcif-sditf";
+      rockchip,cif = <&cif>;
+    };

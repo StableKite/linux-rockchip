@@ -4,10 +4,10 @@ Required properties:
 - compatible: the value must be "rockchip,mpp-service"
 
 - rockchip,taskqueue-count: the value of queue nodes for task running
-	the value must be between 1 and 8
+	the current driver supports 1 to 30 queues
 
 - rockchip,resetgroup-count: the value of reset clk groups for device reset
-	the value must be between 1 and 8
+	the current driver supports 0 to 30 reset groups
 
 Example:
 	mpp_srv: mpp_srv {

@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/net/snps,dwmac-mtl-queues.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Synopsys DesignWare Ethernet MTL queue counts
+
+maintainers:
+  - Giuseppe Cavallaro <peppe.cavallaro@st.com>
+
+description:
+  The Ethernet controller references the RX and TX configuration nodes
+  through snps,mtl-rx-config and snps,mtl-tx-config. A queue count is
+  optional and defaults to one. The stmmac driver supports up to eight
+  queues in each direction.
+
+select:
+  anyOf:
+    - required:
+        - snps,rx-queues-to-use
+    - required:
+        - snps,tx-queues-to-use
+
+properties:
+  snps,rx-queues-to-use:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Number of receive queues used by the Ethernet controller.
+    minimum: 1
+    maximum: 8
+
+  snps,tx-queues-to-use:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Number of transmit queues used by the Ethernet controller.
+    minimum: 1
+    maximum: 8
+
+additionalProperties: true
+
+examples:
+  - |
+    rx-queues-config {
+        snps,rx-queues-to-use = <1>;
+        queue0 {};
+    };
+
+    tx-queues-config {
+        snps,tx-queues-to-use = <2>;
+        queue0 {};
+        queue1 {};
+    };

@@ -27,6 +27,10 @@ properties:
         items:
           - const: rockchip,rk3568-dwc-ahci
           - const: snps,dwc-ahci
+      - description: Rockchip vendor AHCI controller
+        items:
+          - const: rockchip,rk-ahci
+          - const: snps,dwc-ahci
 
 patternProperties:
   "^sata-port@[0-9a-e]$":

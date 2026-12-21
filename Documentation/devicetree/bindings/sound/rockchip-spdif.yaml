@@ -26,6 +26,9 @@ properties:
       - const: rockchip,rk3568-spdif
       - const: rockchip,rk3588-spdif
       - items:
+          - const: rockchip,rk3588-spdif
+          - const: rockchip,rk3568-spdif
+      - items:
           - enum:
               - rockchip,rk3188-spdif
               - rockchip,rk3288-spdif

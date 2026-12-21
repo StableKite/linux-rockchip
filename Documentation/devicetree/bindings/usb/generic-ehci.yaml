@@ -21,6 +21,28 @@ allOf:
       properties:
         reg:
           maxItems: 1
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk3588-ehci
+    then:
+      properties:
+        clocks:
+          minItems: 4
+          maxItems: 4
+        clock-names:
+          items:
+            - const: usbhost
+            - const: arbiter
+            - const: utmi
+            - const: alk_usb
+        phy-names:
+          const: usb2-phy
+    else:
+      properties:
+        phy-names:
+          const: usb
 
 properties:
   compatible:
@@ -60,6 +82,7 @@ properties:
               - ibm,476gtr-ehci
               - nxp,lpc1850-ehci
               - qca,ar7100-ehci
+              - rockchip,rk3588-ehci
               - snps,hsdk-v1.0-ehci
               - socionext,uniphier-ehci
           - const: generic-ehci
@@ -135,8 +158,7 @@ properties:
     minItems: 1
     maxItems: 3
 
-  phy-names:
-    const: usb
+  phy-names: true
 
   iommus:
     maxItems: 1

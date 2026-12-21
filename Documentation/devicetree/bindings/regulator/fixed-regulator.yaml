@@ -18,6 +18,8 @@ description:
 
 allOf:
   - $ref: "regulator.yaml#"
+  - not:
+      required: [gpio, gpios]
   - if:
       properties:
         compatible:
@@ -45,8 +47,12 @@ properties:
 
   regulator-name: true
 
+  gpios:
+    description: Regulator enable GPIO.
+    maxItems: 1
+
   gpio:
-    description: gpio to use for enable control
+    description: Legacy spelling of the regulator enable GPIO.
     maxItems: 1
 
   clocks:

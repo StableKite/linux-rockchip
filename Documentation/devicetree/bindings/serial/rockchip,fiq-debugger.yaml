@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/serial/rockchip,fiq-debugger.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip UART FIQ debugger
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+description: |
+  The debugger selects a UART by its serial alias. The selected UART node
+  must be disabled so that the ordinary serial driver does not claim it.
+  The debugger also uses a signal interrupt to defer processing from FIQ
+  to IRQ context.
+
+properties:
+  compatible:
+    const: rockchip,fiq-debugger
+
+  interrupts:
+    description: Signal interrupt used by the debugger.
+    maxItems: 1
+
+  rockchip,serial-id:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: |
+      Number of the serial alias for the debugger's UART. A value of
+      0xffffffff selects the dummy debugger without claiming a UART.
+
+  rockchip,irq-mode-enable:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Select IRQ mode with 1 or FIQ mode with 0.
+    enum: [0, 1]
+
+  rockchip,wake-irq:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Optional wake interrupt number, or zero when unused.
+
+  rockchip,baudrate:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Baud rate of the debugger UART.
+    enum: [115200, 1500000]
+
+  rockchip,signal-irq:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Legacy numeric signal interrupt used by older device trees.
+    deprecated: true
+
+required:
+  - compatible
+  - rockchip,serial-id
+
+anyOf:
+  - required:
+      - interrupts
+  - required:
+      - interrupts-extended
+  - required:
+      - rockchip,signal-irq
+  - properties:
+      rockchip,serial-id:
+        const: 0xffffffff
+
+additionalProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/interrupt-controller/arm-gic.h>
+
+    fiq-debugger {
+        compatible = "rockchip,fiq-debugger";
+        interrupts = <GIC_SPI 423 IRQ_TYPE_LEVEL_LOW>;
+        rockchip,serial-id = <2>;
+        rockchip,irq-mode-enable = <1>;
+        rockchip,wake-irq = <0>;
+        rockchip,baudrate = <1500000>;
+    };

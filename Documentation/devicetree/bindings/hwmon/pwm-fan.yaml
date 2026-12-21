@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/hwmon/pwm-fan.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: PWM-controlled fan
+
+maintainers:
+  - Jean Delvare <jdelvare@suse.com>
+  - Guenter Roeck <linux@roeck-us.net>
+
+properties:
+  compatible:
+    const: pwm-fan
+
+  pwms:
+    maxItems: 1
+
+  fan-supply:
+    description: Regulator supplying the fan.
+
+  interrupts:
+    description: One edge-triggered interrupt per connected tachometer.
+
+  pulses-per-revolution:
+    $ref: /schemas/types.yaml#/definitions/uint32-array
+    description: Number of pulses per revolution for each connected tachometer.
+    minItems: 1
+    items:
+      minimum: 1
+      default: 2
+
+  '#cooling-cells':
+    const: 2
+
+  cooling-levels:
+    $ref: /schemas/types.yaml#/definitions/uint32-array
+    description: Duty-cycle values indexed by cooling state, starting at state zero.
+    minItems: 1
+    items:
+      maximum: 255
+
+  rockchip,temp-trips:
+    $ref: /schemas/types.yaml#/definitions/uint32-matrix
+    description: Temperature thresholds for the Rockchip system monitor.
+    minItems: 1
+    items:
+      items:
+        - description: Threshold in millicelsius encoded as a signed 32-bit cell.
+        - description: Index into cooling-levels.
+          maximum: 2147483646
+
+dependencies:
+  rockchip,temp-trips: [cooling-levels]
+
+required:
+  - compatible
+  - pwms
+
+additionalProperties: true
+
+examples:
+  - |
+    pwm-fan {
+        compatible = "pwm-fan";
+        pwms = <&pwm 0 50000 0>;
+        #cooling-cells = <2>;
+        cooling-levels = <0 120 200 255>;
+        rockchip,temp-trips = <50000 1>, <60000 2>, <70000 3>;
+    };

@@ -4,7 +4,7 @@
 $id: http://devicetree.org/schemas/opp/opp-v2-base.yaml#
 $schema: http://devicetree.org/meta-schemas/core.yaml#
 
-title: Generic OPP (Operating Performance Points) Common Binding
+title: Common Operating Performance Points
 
 maintainers:
   - Viresh Kumar <viresh.kumar@linaro.org>
@@ -21,9 +21,6 @@ description: |
 select: false
 
 properties:
-  $nodename:
-    pattern: '^opp-table(-[a-z0-9]+)?$'
-
   opp-shared:
     description:
       Indicates that device nodes using this OPP Table Node's phandle switch
@@ -32,8 +29,8 @@ properties:
       lines, but they share OPP tables.
     type: boolean
 
-patternProperties:
-  '^opp(-?[0-9]+)*$':
+$defs:
+  opp-node:
     type: object
     description:
       One or more OPP nodes describing voltage-current-frequency combinations.
@@ -240,6 +237,34 @@ patternProperties:
 
     dependencies:
       opp-avg-kBps: [ opp-peak-kBps ]
+
+patternProperties:
+  '^opp(-?[0-9]+)*$':
+    $ref: '#/$defs/opp-node'
+
+allOf:
+  - if:
+      properties:
+        $nodename:
+          pattern: '^(cluster[0-2]|dmc|gpu|npu|venc|vop)-opp-table$'
+    then:
+      properties:
+        compatible:
+          const: operating-points-v2
+      required:
+        - nvmem-cells
+        - nvmem-cell-names
+      anyOf:
+        - required: ['rockchip,supported-hw']
+        - required: ['rockchip,grf']
+        - required: ['rockchip,init-freq']
+      patternProperties:
+        '^opp-(b|j|j-m|m)-[0-9]+$':
+          $ref: '#/$defs/opp-node'
+    else:
+      properties:
+        $nodename:
+          pattern: '^opp-table(-[a-z0-9]+)?$'
 
 required:
   - compatible

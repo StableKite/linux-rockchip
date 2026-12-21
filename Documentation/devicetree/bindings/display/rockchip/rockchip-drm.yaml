@@ -28,6 +28,74 @@ properties:
       of vop devices. vop definitions as defined in
       Documentation/devicetree/bindings/display/rockchip/rockchip-vop.yaml
 
+  clocks:
+    minItems: 1
+    maxItems: 4
+
+  clock-names:
+    minItems: 1
+    maxItems: 4
+    items:
+      enum: [hdmi-tmds-pll, default-vop-pll, hdmi0_phy_pll, hdmi1_phy_pll]
+
+  memory-region:
+    minItems: 1
+    maxItems: 2
+
+  memory-region-names:
+    minItems: 1
+    maxItems: 2
+    items:
+      enum: [drm-logo, drm-cubic-lut]
+
+  logo-memory-region:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Legacy reference to the reserved boot logo memory.
+    deprecated: true
+
+  secure-memory-region:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Reserved memory for the secure display buffer.
+
+  route:
+    type: object
+    description: Display routes used to carry the boot logo from the firmware to the kernel.
+    patternProperties:
+      '^route-[a-z0-9-]+$':
+        type: object
+        properties:
+          connect:
+            $ref: /schemas/types.yaml#/definitions/phandle
+            description: VOP output endpoint for this route.
+          logo,uboot:
+            $ref: /schemas/types.yaml#/definitions/string
+            description: Firmware logo filename.
+          logo,kernel:
+            $ref: /schemas/types.yaml#/definitions/string
+            description: Kernel logo filename.
+          logo,mode:
+            enum: [center, fullscreen]
+          charge_logo,mode:
+            enum: [center, fullscreen]
+          force-output:
+            type: boolean
+            description: Force the display output for this route.
+        if:
+          properties:
+            status:
+              enum: [okay, ok]
+        then:
+          required:
+            - connect
+        additionalProperties: false
+    additionalProperties: false
+
+dependencies:
+  clocks: [clock-names]
+  clock-names: [clocks]
+  memory-region: [memory-region-names]
+  memory-region-names: [memory-region]
+
 required:
   - compatible
   - ports

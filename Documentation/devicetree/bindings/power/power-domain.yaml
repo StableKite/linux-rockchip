@@ -23,6 +23,29 @@ description: |+
   phandle arguments (so called PM domain specifiers) of length specified by the
   \#power-domain-cells property in the PM domain provider node.
 
+  The controller-specific binding describes anonymous domain records inside
+  a provider. The generic provider checks apply to controllers and to domain
+  nodes that declare a compatible, a specifier format or a phandle.
+
+select:
+  properties:
+    $nodename:
+      pattern: "^(power-controller|power-domain)([@-].*)?$"
+  required:
+    - $nodename
+  anyOf:
+    - properties:
+        $nodename:
+          pattern: "^power-controller([@-].*)?$"
+    - required:
+        - compatible
+    - required:
+        - "#power-domain-cells"
+    - required:
+        - phandle
+    - required:
+        - linux,phandle
+
 properties:
   $nodename:
     pattern: "^(power-controller|power-domain)([@-].*)?$"

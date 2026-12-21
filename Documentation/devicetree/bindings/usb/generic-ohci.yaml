@@ -8,6 +8,31 @@ title: USB OHCI Controller
 
 allOf:
   - $ref: "usb-hcd.yaml"
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk3588-ohci
+    then:
+      properties:
+        clocks:
+          minItems: 4
+          maxItems: 4
+        clock-names:
+          items:
+            - const: usbhost
+            - const: arbiter
+            - const: utmi
+            - const: alk_usb
+        phy-names:
+          const: usb2-phy
+    else:
+      properties:
+        phy-names:
+          const: usb
+        clocks:
+          maxItems: 3
+        clock-names: false
 
 maintainers:
   - Greg Kroah-Hartman <gregkh@linuxfoundation.org>
@@ -46,6 +71,7 @@ properties:
               - hpe,gxp-ohci
               - ibm,476gtr-ohci
               - ingenic,jz4740-ohci
+              - rockchip,rk3588-ohci
               - snps,hsdk-v1.0-ohci
           - const: generic-ohci
       - const: generic-ohci
@@ -62,7 +88,7 @@ properties:
 
   clocks:
     minItems: 1
-    maxItems: 3
+    maxItems: 4
     description: |
       In case the Renesas R-Car Gen3 SoCs:
         - if a host only channel: first clock should be host.
@@ -107,8 +133,9 @@ properties:
     minItems: 1
     maxItems: 3
 
-  phy-names:
-    const: usb
+  phy-names: true
+
+  clock-names: true
 
   iommus:
     maxItems: 1

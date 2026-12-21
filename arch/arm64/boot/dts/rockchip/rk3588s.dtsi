@@ -680,6 +680,8 @@
 			cache-size = <131072>;
 			cache-line-size = <64>;
 			cache-sets = <512>;
+			cache-level = <2>;
+			cache-unified;
 			next-level-cache = <&l3_cache>;
 		};
 
@@ -688,6 +690,8 @@
 			cache-size = <131072>;
 			cache-line-size = <64>;
 			cache-sets = <512>;
+			cache-level = <2>;
+			cache-unified;
 			next-level-cache = <&l3_cache>;
 		};
 
@@ -696,6 +700,8 @@
 			cache-size = <131072>;
 			cache-line-size = <64>;
 			cache-sets = <512>;
+			cache-level = <2>;
+			cache-unified;
 			next-level-cache = <&l3_cache>;
 		};
 
@@ -704,6 +710,8 @@
 			cache-size = <131072>;
 			cache-line-size = <64>;
 			cache-sets = <512>;
+			cache-level = <2>;
+			cache-unified;
 			next-level-cache = <&l3_cache>;
 		};
 
@@ -712,6 +720,8 @@
 			cache-size = <524288>;
 			cache-line-size = <64>;
 			cache-sets = <1024>;
+			cache-level = <2>;
+			cache-unified;
 			next-level-cache = <&l3_cache>;
 		};
 
@@ -720,6 +730,8 @@
 			cache-size = <524288>;
 			cache-line-size = <64>;
 			cache-sets = <1024>;
+			cache-level = <2>;
+			cache-unified;
 			next-level-cache = <&l3_cache>;
 		};
 
@@ -728,6 +740,8 @@
 			cache-size = <524288>;
 			cache-line-size = <64>;
 			cache-sets = <1024>;
+			cache-level = <2>;
+			cache-unified;
 			next-level-cache = <&l3_cache>;
 		};
 
@@ -736,6 +750,8 @@
 			cache-size = <524288>;
 			cache-line-size = <64>;
 			cache-sets = <1024>;
+			cache-level = <2>;
+			cache-unified;
 			next-level-cache = <&l3_cache>;
 		};
 
@@ -744,6 +760,8 @@
 			cache-size = <3145728>;
 			cache-line-size = <64>;
 			cache-sets = <4096>;
+			cache-level = <3>;
+			cache-unified;
 		};
 	};
 
@@ -6227,552 +6245,552 @@
 	};
 
 	qos_gpu_m0: qos@fdf35000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf35000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_gpu_m0: shaping@fdf35088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf35088 0x0 0x4>;
 	};
 
 	qos_gpu_m1: qos@fdf35200 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf35200 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_gpu_m1: shaping@fdf35288 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf35288 0x0 0x4>;
 	};
 
 	qos_gpu_m2: qos@fdf35400 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf35400 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_gpu_m2: shaping@fdf35488 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf35488 0x0 0x4>;
 	};
 
 	qos_gpu_m3: qos@fdf35600 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf35600 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_gpu_m3: shaping@fdf35688 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf35688 0x0 0x4>;
 	};
 
 	qos_rga3_1: qos@fdf36000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf36000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_rga3_1: shaping@fdf36088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf36088 0x0 0x4>;
 	};
 
 	qos_sdio: qos@fdf39000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf39000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_sdio: shaping@fdf39088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf39088 0x0 0x4>;
 	};
 
 	qos_gic600_m0: qos@fdf3a000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf3a000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_gic600_m0: shaping@fdf3a088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf3a088 0x0 0x4>;
 	};
 
 	qos_gic600_m1: qos@fdf3a200 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf3a200 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_gic600_m1: shaping@fdf3a288 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf3a288 0x0 0x4>;
 	};
 
 	qos_sdmmc: qos@fdf3d800 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf3d800 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_sdmmc: shaping@fdf3d888 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf3d888 0x0 0x4>;
 	};
 
 	qos_usb3_1: qos@fdf3e000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf3e000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_usb3_1: shaping@fdf3e088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf3e088 0x0 0x4>;
 	};
 
 	qos_usb3_0: qos@fdf3e200 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf3e200 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_usb3_0: shaping@fdf3e288 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf3e288 0x0 0x4>;
 	};
 
 	qos_usb2host_0: qos@fdf3e400 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf3e400 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_usb2host_0: shaping@fdf3e488 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf3e488 0x0 0x4>;
 	};
 
 	qos_usb2host_1: qos@fdf3e600 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf3e600 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_usb2host_1: shaping@fdf3e688 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf3e688 0x0 0x4>;
 	};
 
 	qos_fisheye0: qos@fdf40000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf40000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_fisheye0: shaping@fdf40088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf40088 0x0 0x4>;
 	};
 
 	qos_fisheye1: qos@fdf40200 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf40200 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_fisheye1: shaping@fdf40288 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf40288 0x0 0x4>;
 	};
 
 	qos_isp0_mro: qos@fdf40400 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf40400 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_isp0_mro: shaping@fdf40488 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf40488 0x0 0x4>;
 	};
 
 	qos_isp0_mwo: qos@fdf40500 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf40500 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_isp0_mwo: shaping@fdf40588 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf40588 0x0 0x4>;
 	};
 
 	qos_vicap_m0: qos@fdf40600 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf40600 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_vicap_m0: shaping@fdf40688 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf40688 0x0 0x4>;
 	};
 
 	qos_vicap_m1: qos@fdf40800 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf40800 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_vicap_m1: shaping@fdf40888 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf40888 0x0 0x4>;
 	};
 
 	qos_isp1_mwo: qos@fdf41000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf41000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_isp1_mwo: shaping@fdf41088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf41088 0x0 0x4>;
 	};
 
 	qos_isp1_mro: qos@fdf41100 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf41100 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_isp1_mro: shaping@fdf41188 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf41188 0x0 0x4>;
 	};
 
 	qos_rkvenc0_m0ro: qos@fdf60000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf60000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_rkvenc0_m0ro: shaping@fdf60088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf60088 0x0 0x4>;
 	};
 
 	qos_rkvenc0_m1ro: qos@fdf60200 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf60200 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_rkvenc0_m1ro: shaping@fdf60288 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf60288 0x0 0x4>;
 	};
 
 	qos_rkvenc0_m2wo: qos@fdf60400 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf60400 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_rkvenc0_m2wo: shaping@fdf60488 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf60488 0x0 0x4>;
 	};
 
 	qos_rkvenc1_m0ro: qos@fdf61000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf61000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_rkvenc1_m0ro: shaping@fdf61088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf61088 0x0 0x4>;
 	};
 
 	qos_rkvenc1_m1ro: qos@fdf61200 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf61200 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_rkvenc1_m1ro: shaping@fdf61288 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf61288 0x0 0x4>;
 	};
 
 	qos_rkvenc1_m2wo: qos@fdf61400 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf61400 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_rkvenc1_m2wo: shaping@fdf61488 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf61488 0x0 0x4>;
 	};
 
 	qos_rkvdec0: qos@fdf62000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf62000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_rkvdec0: shaping@fdf62088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf62088 0x0 0x4>;
 	};
 
 	qos_rkvdec1: qos@fdf63000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf63000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_rkvdec1: shaping@fdf63088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf63088 0x0 0x4>;
 	};
 
 	qos_av1: qos@fdf64000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf64000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_av1: shaping@fdf64088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf64088 0x0 0x4>;
 	};
 
 	qos_iep: qos@fdf66000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf66000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_iep: shaping@fdf66088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf66088 0x0 0x4>;
 	};
 
 	qos_jpeg_dec: qos@fdf66200 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf66200 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_jpeg_dec: shaping@fdf66288 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf66288 0x0 0x4>;
 	};
 
 	qos_jpeg_enc0: qos@fdf66400 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf66400 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_jpeg_enc0: shaping@fdf66488 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf66488 0x0 0x4>;
 	};
 
 	qos_jpeg_enc1: qos@fdf66600 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf66600 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_jpeg_enc1: shaping@fdf66688 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf66688 0x0 0x4>;
 	};
 
 	qos_jpeg_enc2: qos@fdf66800 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf66800 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_jpeg_enc2: shaping@fdf66888 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf66888 0x0 0x4>;
 	};
 
 	qos_jpeg_enc3: qos@fdf66a00 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf66a00 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_jpeg_enc3: shaping@fdf66a88 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf66a88 0x0 0x4>;
 	};
 
 	qos_rga2_mro: qos@fdf66c00 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf66c00 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_rga2_mro: shaping@fdf66c88 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf66c88 0x0 0x4>;
 	};
 
 	qos_rga2_mwo: qos@fdf66e00 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf66e00 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_rga2_mwo: shaping@fdf66e88 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf66e88 0x0 0x4>;
 	};
 
 	qos_rga3_0: qos@fdf67000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf67000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_rga3_0: shaping@fdf67088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf67088 0x0 0x4>;
 	};
 
 	qos_vdpu: qos@fdf67200 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf67200 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_vdpu: shaping@fdf67288 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf67288 0x0 0x4>;
 	};
 
 	qos_npu1: qos@fdf70000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf70000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_npu1: shaping@fdf70088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf70088 0x0 0x4>;
 	};
 
 	qos_npu2: qos@fdf71000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf71000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_npu2: shaping@fdf71088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf71088 0x0 0x4>;
 	};
 
 	qos_npu0_mwr: qos@fdf72000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf72000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_npu0_mwr: shaping@fdf72088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf72088 0x0 0x4>;
 	};
 
 	qos_npu0_mro: qos@fdf72200 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf72200 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_npu0_mro: shaping@fdf72288 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf72288 0x0 0x4>;
 	};
 
 	qos_mcu_npu: qos@fdf72400 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf72400 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_mcu_npu: shaping@fdf72488 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf72488 0x0 0x4>;
 	};
 
 	qos_hdcp0: qos@fdf80000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf80000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_hdcp0: shaping@fdf80088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf80088 0x0 0x4>;
 	};
 
 	qos_hdcp1: qos@fdf81000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf81000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_hdcp1: shaping@fdf81088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf81088 0x0 0x4>;
 	};
 
 	qos_hdmirx: qos@fdf81200 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf81200 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_hdmirx: shaping@fdf81288 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf81288 0x0 0x4>;
 	};
 
 	qos_vop_m0: qos@fdf82000 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf82000 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_vop_m0: shaping@fdf82088 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf82088 0x0 0x4>;
 	};
 
 	qos_vop_m1: qos@fdf82200 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-qos", "syscon";
 		reg = <0x0 0xfdf82200 0x0 0x20>;
 	};
 
 	/omit-if-no-ref/
 	shaping_vop_m1: shaping@fdf82288 {
-		compatible = "syscon";
+		compatible = "rockchip,rk3588-noc-shaper", "syscon";
 		reg = <0x0 0xfdf82288 0x0 0x4>;
 	};
 

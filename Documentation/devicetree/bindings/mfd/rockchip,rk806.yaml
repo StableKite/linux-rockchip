@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/mfd/rockchip,rk806.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip RK806 PMIC legacy configuration values
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+description:
+  The Rockchip downstream driver uses these legacy property names when
+  reading PMIC configuration from the device tree.
+
+properties:
+  compatible:
+    const: rockchip,rk806
+
+  reg:
+    maxItems: 1
+
+  low_voltage_threshold:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Battery low-voltage threshold in millivolts.
+    minimum: 2800
+    maximum: 3500
+
+  shutdown_voltage_threshold:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Battery voltage shutdown threshold in millivolts.
+    minimum: 2700
+    maximum: 3400
+
+  shutdown_temperture_threshold:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Legacy shutdown temperature setting in degrees Celsius.
+    enum: [140, 160]
+
+  hotdie_temperture_threshold:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Legacy hot-die temperature setting in degrees Celsius.
+
+  pmic-reset-func:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Selects the documented RK806 reset function.
+    enum: [0, 1, 2]
+
+required:
+  - compatible
+  - reg
+
+additionalProperties: true
+
+examples:
+  - |
+    spi {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        pmic@0 {
+            compatible = "rockchip,rk806";
+            reg = <0>;
+            spi-max-frequency = <1000000>;
+            low_voltage_threshold = <3000>;
+            shutdown_voltage_threshold = <2700>;
+            shutdown_temperture_threshold = <160>;
+            hotdie_temperture_threshold = <115>;
+            pmic-reset-func = <1>;
+        };
+    };

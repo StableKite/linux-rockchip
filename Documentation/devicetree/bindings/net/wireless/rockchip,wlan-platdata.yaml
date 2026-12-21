@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/net/wireless/rockchip,wlan-platdata.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip legacy WLAN platform GPIOs
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+description:
+  This describes the property names used by the Rockchip downstream rfkill
+  WLAN platform driver.
+
+properties:
+  compatible:
+    const: wlan-platdata
+
+  wifi_chip_type:
+    $ref: /schemas/types.yaml#/definitions/string
+    description: Name used by the platform driver to select the WLAN module type.
+
+  WIFI,host_wake_irq:
+    $ref: /schemas/types.yaml#/definitions/phandle-array
+    description: GPIO driven by the WLAN module to wake the host.
+    maxItems: 1
+    items:
+      minItems: 3
+      maxItems: 3
+
+  WIFI,poweren_gpio:
+    $ref: /schemas/types.yaml#/definitions/phandle-array
+    description: GPIO enabling power to the WLAN module.
+    maxItems: 1
+    items:
+      minItems: 3
+      maxItems: 3
+
+required:
+  - compatible
+
+additionalProperties: true
+
+examples:
+  - |
+    #include <dt-bindings/gpio/gpio.h>
+
+    wireless-wlan {
+        compatible = "wlan-platdata";
+        wifi_chip_type = "ap6275p";
+        WIFI,poweren_gpio = <&gpio0 24 GPIO_ACTIVE_HIGH>;
+    };

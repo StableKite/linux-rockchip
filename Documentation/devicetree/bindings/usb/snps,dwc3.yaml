@@ -37,6 +37,8 @@ allOf:
       properties:
         resets:
           maxItems: 1
+        reset-names:
+          maxItems: 1
 
 properties:
   compatible:
@@ -105,6 +107,19 @@ properties:
   resets:
     minItems: 1
     maxItems: 2
+
+  reset-names:
+    description: Names corresponding to the reset lines in resets.
+    minItems: 1
+    maxItems: 2
+
+  extcon:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: External connector provider used by the legacy dual-role path.
+
+  quirk-skip-phy-init:
+    description: Let the DWC3 parent manage PHY initialization for its xHCI host.
+    type: boolean
 
   snps,usb2-lpm-disable:
     description: Indicate if we don't want to enable USB2 HW LPM for host
@@ -376,6 +391,9 @@ properties:
     $ref: /schemas/types.yaml#/definitions/flag
     description:
       Enable USB remote wakeup.
+
+dependencies:
+  reset-names: [resets]
 
 unevaluatedProperties: false
 

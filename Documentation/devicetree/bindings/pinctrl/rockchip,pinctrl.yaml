@@ -71,7 +71,7 @@ properties:
   ranges: true
 
   rockchip,group-info:
-    type: integer
+    $ref: /schemas/types.yaml#/definitions/uint32
     description: |
       Optional 32-bit bitmap specifying enabled pin control groups.
       Each bit represents a pin group:
@@ -148,7 +148,7 @@ additionalProperties:
               description:
                 Pin bank index.
             - minimum: 0
-              maximum: 10
+              maximum: 13
               description:
                 Mux 0 means GPIO and mux 1 to N means
                 the specific device function.

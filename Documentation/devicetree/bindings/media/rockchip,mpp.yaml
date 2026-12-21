@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/media/rockchip,mpp.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip Media Process Platform service and codec properties
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+description: |
+  Rockchip vendor codec nodes attach to a shared MPP service that allocates
+  task queues and optional reset groups. Codec nodes also describe their
+  operating clock rates and, where applicable, their core coordination unit.
+
+select:
+  properties:
+    compatible:
+      contains:
+        enum:
+          - rockchip,mpp-service
+          - rockchip,av1-decoder
+          - rockchip,avs-plus-decoder
+          - rockchip,iep-v2
+          - rockchip,rkv-decoder-v2
+          - rockchip,rkv-decoder-v2-ccu
+          - rockchip,rkv-encoder-v2-core
+          - rockchip,rkv-jpeg-decoder-v1
+          - rockchip,vpu-decoder-v2
+          - rockchip,vpu-encoder-v2
+          - rockchip,vpu-jpege-core
+  required:
+    - compatible
+
+properties:
+  rockchip,taskqueue-count:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Number of service task queues.
+    minimum: 1
+    maximum: 30
+
+  rockchip,resetgroup-count:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Number of shared reset groups, or zero when unused.
+    maximum: 30
+
+  rockchip,srv:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Reference to the MPP service used by this codec.
+
+  rockchip,taskqueue-node:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Zero-based index of a task queue in the referenced service.
+    maximum: 29
+
+  rockchip,resetgroup-node:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Zero-based index of an optional reset group in the referenced service.
+    maximum: 29
+
+  rockchip,ccu:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Reference to the codec core coordination unit.
+
+  rockchip,normal-rates:
+    $ref: /schemas/types.yaml#/definitions/uint32-array
+    description: Normal clock rates in Hz, indexed by clock-names. A zero leaves the rate unspecified.
+    minItems: 1
+    maxItems: 5
+
+  rockchip,advanced-rates:
+    $ref: /schemas/types.yaml#/definitions/uint32-array
+    description: Advanced clock rates in Hz, indexed by clock-names. A zero leaves the rate unspecified.
+    minItems: 1
+    maxItems: 5
+
+  rockchip,task-capacity:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Number of entries in the codec link table.
+    default: 1
+
+  rockchip,core-mask:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Core selection mask written to the decoder coordination unit.
+
+  rockchip,rcb-iova:
+    $ref: /schemas/types.yaml#/definitions/uint32-array
+    description: Reserved I/O virtual address range for the codec row and column buffers.
+    items:
+      - description: Start address in bytes.
+        minimum: 1
+      - description: Range size in bytes.
+        minimum: 1
+
+  rockchip,rcb-info:
+    $ref: /schemas/types.yaml#/definitions/uint32-matrix
+    description: Decoder register index and buffer size in bytes for each row and column buffer.
+    minItems: 1
+    maxItems: 16
+    items:
+      minItems: 2
+      maxItems: 2
+
+  rockchip,rcb-min-width:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Minimum decoded picture width in pixels for using the reserved buffers.
+
+  rockchip,sram:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Optional SRAM backing for the codec buffers.
+
+  rockchip,ccu-mode:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Task scheduling mode of the decoder coordination unit.
+    oneOf:
+      - const: 1
+        description: Software scheduling.
+      - const: 2
+        description: Hardware scheduling.
+
+dependencies:
+  rockchip,normal-rates: [clock-names]
+  rockchip,advanced-rates: [clock-names]
+
+if:
+  properties:
+    compatible:
+      contains:
+        const: rockchip,mpp-service
+then:
+  required:
+    - rockchip,taskqueue-count
+    - rockchip,resetgroup-count
+else:
+  if:
+    properties:
+      compatible:
+        contains:
+          const: rockchip,rkv-decoder-v2-ccu
+  then:
+    required:
+      - reg
+  else:
+    required:
+      - rockchip,srv
+      - rockchip,taskqueue-node
+
+additionalProperties: true
+
+examples:
+  - |
+    mpp-srv {
+      compatible = "rockchip,mpp-service";
+      rockchip,taskqueue-count = <12>;
+      rockchip,resetgroup-count = <1>;
+    };

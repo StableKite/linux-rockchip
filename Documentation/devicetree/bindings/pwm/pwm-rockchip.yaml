@@ -37,6 +37,12 @@ properties:
   reg:
     maxItems: 1
 
+  interrupts:
+    minItems: 1
+    items:
+      - description: Interrupt shared by the four channels of the controller.
+      - description: Additional power interrupt on the fourth channel.
+
   clocks:
     minItems: 1
     maxItems: 2
@@ -91,6 +97,16 @@ allOf:
 
       required:
         - clocks
+
+  - if:
+      not:
+        properties:
+          compatible:
+            contains:
+              const: rockchip,rk3588-pwm
+    then:
+      properties:
+        interrupts: false
 
 additionalProperties: false
 

@@ -31,6 +31,7 @@ properties:
               - rockchip,rk3366-i2s
               - rockchip,rk3368-i2s
               - rockchip,rk3399-i2s
+              - rockchip,rk3588-i2s
               - rockchip,rv1126-i2s
           - const: rockchip,rk3066-i2s
 
@@ -67,6 +68,10 @@ properties:
       - items:
           - const: bclk_on
           - const: bclk_off
+      - items:
+          - const: default
+          - const: idle
+          - const: clk
 
   power-domains:
     maxItems: 1
@@ -110,6 +115,18 @@ required:
   - dmas
   - dma-names
   - "#sound-dai-cells"
+
+allOf:
+  - if:
+      properties:
+        compatible:
+          not:
+            contains:
+              const: rockchip,rk3588-i2s
+    then:
+      properties:
+        pinctrl-names:
+          maxItems: 2
 
 additionalProperties: false
 

@@ -61,6 +61,21 @@ properties:
     description: size in bytes of log buffer reserved for userspace messages
     default: 0
 
+  boot-log-size:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    maximum: 0x7fffffff
+    default: 0
+    description: |
+      Total size in bytes reserved for firmware boot logs within the ramoops
+      region. A value of zero disables the boot log area. Used when the kernel
+      enables CONFIG_PSTORE_BOOT_LOG.
+
+  boot-log-count:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    maximum: 0x7fffffff
+    default: 0
+    description: Number of equally sized slots in the reserved boot log area.
+
   mem-type:
     $ref: /schemas/types.yaml#/definitions/uint32
     description: if present, sets the type of mapping is to be used to map the reserved region.

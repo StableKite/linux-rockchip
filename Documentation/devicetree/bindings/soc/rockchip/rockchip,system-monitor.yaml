@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/soc/rockchip/rockchip,system-monitor.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip system monitor thermal zone
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+properties:
+  compatible:
+    const: rockchip,system-monitor
+
+  rockchip,thermal-zone:
+    $ref: /schemas/types.yaml#/definitions/string
+    description: Name of the registered thermal zone used to read the SoC temperature.
+
+required:
+  - compatible
+
+additionalProperties: true
+
+examples:
+  - |
+    rockchip-system-monitor {
+        compatible = "rockchip,system-monitor";
+        rockchip,thermal-zone = "soc-thermal";
+    };

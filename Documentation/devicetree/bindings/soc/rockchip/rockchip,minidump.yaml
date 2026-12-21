@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/soc/rockchip/rockchip,minidump.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip minidump memory regions
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+description: |
+  The Rockchip minidump driver uses two separate reserved-memory regions,
+  one for the shared table of contents and one for the minidump image.
+
+properties:
+  compatible:
+    const: rockchip,minidump
+
+  smem-region:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Reserved shared memory containing the global table of contents.
+
+  minidump-region:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Reserved memory containing the ELF minidump image.
+
+required:
+  - compatible
+  - smem-region
+  - minidump-region
+
+additionalProperties: false
+
+examples:
+  - |
+    reserved-memory {
+        #address-cells = <1>;
+        #size-cells = <1>;
+        ranges;
+
+        minidump_smem: minidump-smem@1f0000 {
+            reg = <0x1f0000 0x100>;
+            no-map;
+        };
+
+        minidump_mem: minidump-mem@c000000 {
+            reg = <0xc000000 0x2000000>;
+            no-map;
+        };
+    };
+
+    minidump {
+        compatible = "rockchip,minidump";
+        smem-region = <&minidump_smem>;
+        minidump-region = <&minidump_mem>;
+    };

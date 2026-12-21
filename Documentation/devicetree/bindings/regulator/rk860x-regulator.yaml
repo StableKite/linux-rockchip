@@ -20,9 +20,16 @@ allOf:
 
 properties:
   $nodename:
-    pattern: "^rk860[0-3]@[0-9a-f]"
+    pattern: "^(rk860[0-3]|regulator)@[0-9a-f]+$"
   compatible:
-    const: rockchip,rk860x
+    oneOf:
+      - enum:
+          - rockchip,rk8600
+          - rockchip,rk8601
+          - rockchip,rk8602
+          - rockchip,rk8603
+      - const: rockchip,rk860x
+        deprecated: true
 
   reg:
     maxItems: 1
@@ -36,10 +43,19 @@ properties:
     description: |
       GPIO pin used for DVS voltage selection or used to control enable status of regulator.
 
-  rockchip,suspend-voltage-selector:
+  vsel-gpios:
     maxItems: 1
-    description: |
-      The polarity of vsel pin.
+    description: GPIO that selects the active VSEL bank.
+
+  regulator-compatible:
+    $ref: /schemas/types.yaml#/definitions/string
+    description: Legacy name for the RK860x regulator.
+    const: rk860x-reg
+
+  rockchip,suspend-voltage-selector:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: VSEL bank used in suspend, VSEL0 or VSEL1.
+    enum: [0, 1]
 
   limit-microvolt:
     description: |
@@ -57,15 +73,14 @@ examples:
         #address-cells = <1>;
         #size-cells = <0>;
 
-        vdd_cpu: rk8600@40{
-            compatible = "rockchip,rk860x";
+        vdd_cpu: rk8600@40 {
+            compatible = "rockchip,rk8600";
             reg = <0x40>;
             vin-supply = <&vcc5v0_sys>;
             regulator-compatible = "rk860x-reg";
             regulator-name = "vdd_cpu";
             regulator-min-microvolt = <712500>;
             regulator-max-microvolt = <1390000>;
-            regulator-init-microvolt = <900000>;
             regulator-ramp-delay = <2300>;
             rockchip,suspend-voltage-selector = <1>;
             regulator-boot-on;

@@ -12,6 +12,24 @@ description:
 
 allOf:
   - $ref: /schemas/i2c/i2c-controller.yaml#
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk3588-i2c
+    then:
+      properties:
+        resets:
+          items:
+            - description: Functional I2C controller reset.
+            - description: APB interface reset.
+        reset-names:
+          items:
+            - const: i2c
+            - const: apb
+      dependencies:
+        resets: [reset-names]
+        reset-names: [resets]
 
 maintainers:
   - Heiko Stuebner <heiko@sntech.de>

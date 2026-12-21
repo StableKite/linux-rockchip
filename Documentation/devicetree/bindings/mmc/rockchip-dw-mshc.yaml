@@ -15,6 +15,15 @@ description:
 
 allOf:
   - $ref: "synopsys-dw-mshc-common.yaml#"
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk3588-dw-mshc
+    then:
+      properties:
+        power-domains:
+          maxItems: 1
 
 maintainers:
   - Heiko Stuebner <heiko@sntech.de>
@@ -39,6 +48,7 @@ properties:
               - rockchip,rk3368-dw-mshc
               - rockchip,rk3399-dw-mshc
               - rockchip,rk3568-dw-mshc
+              - rockchip,rk3588-dw-mshc
               - rockchip,rv1108-dw-mshc
               - rockchip,rv1126-dw-mshc
           - const: rockchip,rk3288-dw-mshc

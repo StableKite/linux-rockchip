@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/devfreq/rockchip,rk3588-devfreq-policy.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip RK3588 memory controller and Mali devfreq tuning
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+description:
+  The Rockchip downstream memory controller and Mali Valhall drivers read
+  optional parameters for the devfreq simple-ondemand governor. The memory
+  controller also supports frequency selection by system status.
+
+select:
+  properties:
+    compatible:
+      contains:
+        enum:
+          - rockchip,rk3588-dmc
+          - arm,mali-valhall
+  required:
+    - compatible
+
+properties:
+  upthreshold:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Utilization percentage above which the governor raises frequency.
+    maximum: 100
+
+  downdifferential:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Percentage points subtracted from the up threshold to set the down threshold.
+    maximum: 100
+
+  auto-freq-en:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Whether to allow automatic memory controller frequency changes.
+    enum: [0, 1]
+
+  system-status-level:
+    $ref: /schemas/types.yaml#/definitions/uint32-matrix
+    description: Pairs of system status and memory controller frequency level.
+    minItems: 1
+    items:
+      items:
+        - description: System status from rockchip-system-status.h.
+        - description: Frequency level from low to high as defined by rockchip-system-status.h.
+          enum: [1, 2, 4, 8]
+
+if:
+  properties:
+    compatible:
+      contains:
+        const: arm,mali-valhall
+then:
+  properties:
+    auto-freq-en: false
+    system-status-level: false
+
+additionalProperties: true
+
+examples:
+  - |
+    #include <dt-bindings/soc/rockchip-system-status.h>
+
+    memory-controller {
+        compatible = "rockchip,rk3588-dmc";
+        upthreshold = <25>;
+        downdifferential = <20>;
+        auto-freq-en = <1>;
+        system-status-level = <SYS_STATUS_NORMAL DMC_FREQ_LEVEL_MID_HIGH>,
+                              <SYS_STATUS_SUSPEND DMC_FREQ_LEVEL_LOW>;
+    };

@@ -17,6 +17,66 @@ select: false
 
 allOf:
   - $ref: ahci-common.yaml#
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk-ahci
+      required:
+        - compatible
+    then:
+      properties:
+        clock-names:
+          minItems: 3
+          items:
+            - const: sata
+            - const: pmalive
+            - const: rxoob
+            - const: ref
+            - const: asic
+      required:
+        - clocks
+        - clock-names
+      oneOf:
+        - properties:
+            clocks:
+              minItems: 3
+              maxItems: 3
+            clock-names:
+              maxItems: 3
+        - properties:
+            clocks:
+              minItems: 5
+              maxItems: 5
+            clock-names:
+              minItems: 5
+    else:
+      properties:
+        clocks:
+          description:
+            Basic DWC AHCI SATA clock sources like application AXI/AHB BIU clock,
+            PM-alive clock, RxOOB detection clock, embedded PHYs reference (Rx/Tx)
+            clock, etc.
+          minItems: 1
+          maxItems: 4
+
+        clock-names:
+          minItems: 1
+          maxItems: 4
+          items:
+            oneOf:
+              - description: Application APB/AHB/AXI BIU clock
+                enum:
+                  - pclk
+                  - aclk
+                  - hclk
+                  - sata
+              - description: Power Module keep-alive clock
+                const: pmalive
+              - description: RxOOB detection clock
+                const: rxoob
+              - description: SATA Ports reference clock
+                const: ref
 
 properties:
   reg:
@@ -24,32 +84,6 @@ properties:
 
   interrupts:
     maxItems: 1
-
-  clocks:
-    description:
-      Basic DWC AHCI SATA clock sources like application AXI/AHB BIU clock,
-      PM-alive clock, RxOOB detection clock, embedded PHYs reference (Rx/Tx)
-      clock, etc.
-    minItems: 1
-    maxItems: 4
-
-  clock-names:
-    minItems: 1
-    maxItems: 4
-    items:
-      oneOf:
-        - description: Application APB/AHB/AXI BIU clock
-          enum:
-            - pclk
-            - aclk
-            - hclk
-            - sata
-        - description: Power Module keep-alive clock
-          const: pmalive
-        - description: RxOOB detection clock
-          const: rxoob
-        - description: SATA Ports reference clock
-          const: ref
 
   resets:
     description:

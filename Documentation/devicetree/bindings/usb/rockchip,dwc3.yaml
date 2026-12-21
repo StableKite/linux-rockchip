@@ -33,6 +33,11 @@ select:
           - rockchip,rk3568-dwc3
   required:
     - compatible
+  not:
+    properties:
+      compatible:
+        contains:
+          const: rockchip,rk3588-dwc3
 
 properties:
   compatible:

@@ -19,7 +19,12 @@ properties:
     maxItems: 1
 
   interrupts:
-    maxItems: 1
+    minItems: 1
+    items:
+      - description: Primary interrupt for the bank.
+      - description: First expansion interrupt on banks with extra outputs.
+      - description: Second expansion interrupt on banks with three or more outputs.
+      - description: Third expansion interrupt on banks with four outputs.
 
   clocks:
     minItems: 1
@@ -50,6 +55,16 @@ required:
   - "#gpio-cells"
   - interrupt-controller
   - "#interrupt-cells"
+
+allOf:
+  - if:
+      properties:
+        compatible:
+          const: rockchip,rk3188-gpio-bank0
+    then:
+      properties:
+        interrupts:
+          maxItems: 1
 
 additionalProperties: false
 
