@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "xunlong,orangepi-zero2w";
+};
+
+/* Keep the expansion board's PWM5 clock pin in the PWM controller state. */
+&pio {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm1_pi11_pin>, <&pwm2_pi12_pin>,
+		    <&pwm3_pi13_pin>, <&pwm4_pi14_pin>;
+
+	pwm1_pi11_pin: pwm1-pi11-pin {
+		pins = "PI11";
+		function = "pwm1";
+	};
+
+	pwm2_pi12_pin: pwm2-pi12-pin {
+		pins = "PI12";
+		function = "pwm2";
+	};
+
+	/* These pins are shared with UART4 on the 40-pin header. */
+	pwm3_pi13_pin: pwm3-pi13-pin {
+		pins = "PI13";
+		function = "pwm3";
+	};
+
+	pwm4_pi14_pin: pwm4-pi14-pin {
+		pins = "PI14";
+		function = "pwm4";
+	};
+};
+
+&pwm {
+	status = "okay";
+};

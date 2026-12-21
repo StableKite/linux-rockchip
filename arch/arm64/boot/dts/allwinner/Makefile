@@ -49,6 +49,7 @@ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h618-orangepi-zero2w.dtb
 dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h618-orangepi-zero2w-cvbs.dtb
 dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h618-orangepi-zero2w-ethernet-ac200.dtbo
 dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h618-orangepi-zero2w-ethernet-ac300.dtbo
+dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h618-orangepi-zero2w-pwm-headers.dtbo
 dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-orangepi-zero3w.dtb
 dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-orangepi-zero3w-pwm-headers.dtb
 dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-orangepi-zero3w-hdmi.dtb
