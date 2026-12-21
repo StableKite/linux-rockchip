@@ -7,6 +7,7 @@
  */
 
 #include <linux/component.h>
+#include <linux/dma-fence.h>
 #include <linux/ioport.h>
 #include <linux/media-bus-format.h>
 #include <linux/module.h>
@@ -873,18 +874,35 @@ int sun4i_tcon_mode_set(struct sun4i_tcon *tcon,
 EXPORT_SYMBOL(sun4i_tcon_mode_set);
 
 static void sun4i_tcon_finish_page_flip(struct drm_device *dev,
-					struct sun4i_crtc *scrtc)
+					struct sun4i_crtc *scrtc, int error)
 {
 	unsigned long flags;
 
 	spin_lock_irqsave(&dev->event_lock, flags);
 	if (scrtc->event) {
+		if (error && scrtc->event->base.fence)
+			dma_fence_set_error(scrtc->event->base.fence, error);
+
 		drm_crtc_send_vblank_event(&scrtc->crtc, scrtc->event);
 		drm_crtc_vblank_put(&scrtc->crtc);
 		scrtc->event = NULL;
 	}
 	spin_unlock_irqrestore(&dev->event_lock, flags);
 }
+
+void sun4i_tcon_retire_irq(struct sun4i_tcon *tcon)
+{
+	if (tcon->irq < 0)
+		return;
+
+	sun4i_tcon_enable_vblank(tcon, false);
+	devm_free_irq(tcon->dev, tcon->irq, tcon);
+	tcon->irq = -1;
+	WRITE_ONCE(tcon->bus_irq_disabled, true);
+
+	sun4i_tcon_finish_page_flip(tcon->drm, tcon->crtc, -ENODEV);
+}
+EXPORT_SYMBOL_GPL(sun4i_tcon_retire_irq);
 
 static irqreturn_t sun4i_tcon_handler(int irq, void *private)
 {
@@ -902,7 +920,7 @@ static irqreturn_t sun4i_tcon_handler(int irq, void *private)
 		return IRQ_NONE;
 
 	drm_crtc_handle_vblank(&scrtc->crtc);
-	sun4i_tcon_finish_page_flip(drm, scrtc);
+	sun4i_tcon_finish_page_flip(drm, scrtc, 0);
 
 	/* Acknowledge the interrupt */
 	regmap_update_bits(tcon->regs, SUN4I_TCON_GINT0_REG,
@@ -1395,12 +1413,6 @@ static int sun4i_tcon_bind(struct device *dev, struct device *master,
 		}
 	}
 
-	ret = sun4i_tcon_init_irq(dev, tcon);
-	if (ret) {
-		dev_err(dev, "Couldn't init our TCON interrupts\n");
-		goto err_free_dotclock;
-	}
-
 	tcon->crtc = sun4i_crtc_init(drm, engine, tcon);
 	if (IS_ERR(tcon->crtc)) {
 		dev_err(dev, "Couldn't create our CRTC\n");
@@ -1446,6 +1458,10 @@ static int sun4i_tcon_bind(struct device *dev, struct device *master,
 				   SUN4I_TCON1_CTL_SRC_SEL_MASK,
 				   tcon->id);
 	}
+
+	ret = sun4i_tcon_init_irq(dev, tcon);
+	if (ret)
+		goto err_free_dotclock;
 
 	list_add_tail(&tcon->list, &drv->tcon_list);
 

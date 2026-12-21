@@ -1573,6 +1573,7 @@ void drm_atomic_helper_commit_modeset_enables(struct drm_device *dev,
 }
 EXPORT_SYMBOL(drm_atomic_helper_commit_modeset_enables);
 
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 static int drm_atomic_wait_retirable_fence(struct drm_device *dev,
 					  struct dma_fence *fence,
 					  bool (*is_retiring)(struct drm_device *))
@@ -1588,6 +1589,7 @@ static int drm_atomic_wait_retirable_fence(struct drm_device *dev,
 
 	return ret < 0 ? ret : 0;
 }
+#endif
 
 /**
  * drm_atomic_helper_wait_for_fences - wait for fences stashed in plane state
@@ -1614,8 +1616,10 @@ int drm_atomic_helper_wait_for_fences(struct drm_device *dev,
 				      struct drm_atomic_state *state,
 				      bool pre_swap)
 {
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	const struct drm_mode_config_helper_funcs *funcs =
 		dev->mode_config.helper_private;
+#endif
 	struct drm_plane *plane;
 	struct drm_plane_state *new_plane_state;
 	int i, ret;
@@ -1630,6 +1634,7 @@ int drm_atomic_helper_wait_for_fences(struct drm_device *dev,
 		 * Userspace can interrupt the wait before a synchronous commit
 		 * installs the new state.
 		 */
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 		if (pre_swap && funcs && funcs->atomic_wait_pre_swap_fence)
 			ret = funcs->atomic_wait_pre_swap_fence(dev, new_plane_state->fence);
 		else if (!pre_swap && funcs && funcs->atomic_commit_is_retiring)
@@ -1637,6 +1642,9 @@ int drm_atomic_helper_wait_for_fences(struct drm_device *dev,
 							     funcs->atomic_commit_is_retiring);
 		else
 			ret = dma_fence_wait(new_plane_state->fence, pre_swap);
+#else
+		ret = dma_fence_wait(new_plane_state->fence, pre_swap);
+#endif
 		if (ret)
 			return ret;
 
@@ -1813,6 +1821,7 @@ void drm_atomic_helper_commit_tail_rpm(struct drm_atomic_state *old_state)
 }
 EXPORT_SYMBOL(drm_atomic_helper_commit_tail_rpm);
 
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 static void drm_atomic_retire_commit(struct drm_atomic_state *state)
 {
 	struct drm_device *dev = state->dev;
@@ -1837,6 +1846,7 @@ static void drm_atomic_retire_commit(struct drm_atomic_state *state)
 	drm_atomic_helper_commit_hw_done(state);
 	drm_atomic_helper_cleanup_planes(dev, state);
 }
+#endif
 
 static void commit_tail(struct drm_atomic_state *old_state)
 {
@@ -1863,14 +1873,18 @@ static void commit_tail(struct drm_atomic_state *old_state)
 	start = ktime_get();
 
 	drm_atomic_helper_wait_for_fences(dev, old_state, false);
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	if (funcs && funcs->atomic_commit_is_retiring &&
 	    funcs->atomic_commit_is_retiring(dev))
 		goto retire;
+#endif
 
 	drm_atomic_helper_wait_for_dependencies(old_state);
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	if (funcs && funcs->atomic_commit_is_retiring &&
 	    funcs->atomic_commit_is_retiring(dev))
 		goto retire;
+#endif
 
 	/*
 	 * We cannot safely access new_crtc_state after
@@ -1892,11 +1906,13 @@ static void commit_tail(struct drm_atomic_state *old_state)
 						 (unsigned long)commit_time_ms,
 						 new_self_refresh_mask);
 
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	goto done;
 
 retire:
 	drm_atomic_retire_commit(old_state);
 done:
+#endif
 	drm_atomic_helper_commit_cleanup_done(old_state);
 
 	drm_atomic_state_put(old_state);
@@ -2137,7 +2153,9 @@ err:
 	drm_atomic_helper_cleanup_planes(dev, state);
 	return ret;
 }
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 EXPORT_SYMBOL(drm_atomic_helper_commit_with_workqueue);
+#endif
 
 /**
  * drm_atomic_helper_commit - commit a validated state object
@@ -2213,11 +2231,13 @@ static long drm_atomic_wait_pre_swap_completion(struct drm_device *dev,
 						struct completion *done,
 						unsigned long timeout)
 {
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	const struct drm_mode_config_helper_funcs *funcs =
 		dev->mode_config.helper_private;
 
 	if (funcs && funcs->atomic_wait_pre_swap_completion)
 		return funcs->atomic_wait_pre_swap_completion(dev, done, timeout);
+#endif
 
 	return wait_for_completion_interruptible_timeout(done, timeout);
 }

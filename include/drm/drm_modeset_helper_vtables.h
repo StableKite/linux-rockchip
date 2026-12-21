@@ -1426,6 +1426,7 @@ struct drm_mode_config_helper_funcs {
 	 */
 	int (*atomic_commit_setup)(struct drm_atomic_state *state);
 
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	/**
 	 * @atomic_wait_pre_swap_fence:
 	 *
@@ -1459,6 +1460,7 @@ struct drm_mode_config_helper_funcs {
 	 * applied hardware configuration before releasing those buffers.
 	 */
 	bool (*atomic_commit_is_retiring)(struct drm_device *dev);
+#endif
 };
 
 #endif

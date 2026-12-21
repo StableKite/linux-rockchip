@@ -151,10 +151,12 @@ struct drm_client_buffer {
 	 */
 	struct drm_framebuffer *fb;
 
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	/**
 	 * @fb_detached: The buffer owns the former file reference to @fb.
 	 */
 	bool fb_detached;
+#endif
 };
 
 struct drm_client_buffer *

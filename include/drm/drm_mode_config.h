@@ -889,6 +889,7 @@ struct drm_mode_config {
 	 */
 	bool prefer_shadow_fbdev;
 
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	/**
 	 * @fbdev_detach_kms:
 	 *
@@ -896,6 +897,7 @@ struct drm_mode_config {
 	 * teardown while open fbdev files retain their buffer.
 	 */
 	bool fbdev_detach_kms;
+#endif
 
 	/**
 	 * @quirk_addfb_prefer_xbgr_30bpp:

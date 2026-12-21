@@ -259,8 +259,10 @@ struct drm_device {
 	 */
 	spinlock_t event_lock;
 
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	/** @event_stream_closed: Terminal userspace event state, set under @event_lock. */
 	bool event_stream_closed;
+#endif
 
 	/** @num_crtcs: Number of CRTCs on this device */
 	unsigned int num_crtcs;

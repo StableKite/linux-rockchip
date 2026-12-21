@@ -377,11 +377,13 @@ static void drm_client_buffer_rmfb(struct drm_client_buffer *buffer)
 	if (!buffer->fb)
 		return;
 
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	if (buffer->fb_detached) {
 		drm_framebuffer_put(buffer->fb);
 		buffer->fb = NULL;
 		return;
 	}
+#endif
 
 	ret = drm_mode_rmfb(buffer->client->dev, buffer->fb->base.id, buffer->client->file);
 	if (ret)
@@ -391,6 +393,7 @@ static void drm_client_buffer_rmfb(struct drm_client_buffer *buffer)
 	buffer->fb = NULL;
 }
 
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 /**
  * drm_client_framebuffer_detach - retire KMS ownership of a client framebuffer
  * @buffer: buffer held by a client that has stopped using KMS
@@ -421,6 +424,7 @@ void drm_client_framebuffer_detach(struct drm_client_buffer *buffer)
 	buffer->fb_detached = true;
 }
 EXPORT_SYMBOL(drm_client_framebuffer_detach);
+#endif
 
 static int drm_client_buffer_addfb(struct drm_client_buffer *buffer,
 				   u32 width, u32 height, u32 format)

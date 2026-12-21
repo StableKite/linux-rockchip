@@ -110,7 +110,9 @@ void drm_client_modeset_disconnect(struct drm_client_dev *client)
 
 	mutex_unlock(&client->modeset_mutex);
 }
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 EXPORT_SYMBOL(drm_client_modeset_disconnect);
+#endif
 
 void drm_client_modeset_free(struct drm_client_dev *client)
 {

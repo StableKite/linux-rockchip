@@ -462,7 +462,9 @@ int drm_mode_config_init_unmanaged(struct drm_device *dev)
 
 	return 0;
 }
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 EXPORT_SYMBOL(drm_mode_config_init_unmanaged);
+#endif
 
 /**
  * drmm_mode_config_init - initialize DRM-managed modeset state

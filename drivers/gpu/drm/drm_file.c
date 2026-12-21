@@ -542,6 +542,15 @@ int drm_release_noglobal(struct inode *inode, struct file *filp)
 }
 EXPORT_SYMBOL(drm_release_noglobal);
 
+static bool drm_event_stream_is_closed(struct drm_device *dev)
+{
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
+	return READ_ONCE(dev->event_stream_closed);
+#else
+	return false;
+#endif
+}
+
 /**
  * drm_read - read method for DRM file
  * @filp: file pointer
@@ -583,7 +592,7 @@ ssize_t drm_read(struct file *filp, char __user *buffer,
 		bool closed;
 
 		spin_lock_irq(&dev->event_lock);
-		closed = dev->event_stream_closed;
+		closed = drm_event_stream_is_closed(dev);
 		if (!list_empty(&file_priv->event_list)) {
 			e = list_first_entry(&file_priv->event_list,
 					struct drm_pending_event, link);
@@ -604,7 +613,7 @@ ssize_t drm_read(struct file *filp, char __user *buffer,
 			mutex_unlock(&file_priv->event_read_lock);
 			ret = wait_event_interruptible(file_priv->event_wait,
 						       !list_empty(&file_priv->event_list) ||
-						       READ_ONCE(dev->event_stream_closed));
+						       drm_event_stream_is_closed(dev));
 			if (ret >= 0)
 				ret = mutex_lock_interruptible(&file_priv->event_read_lock);
 			if (ret)
@@ -658,22 +667,29 @@ EXPORT_SYMBOL(drm_read);
 __poll_t drm_poll(struct file *filp, struct poll_table_struct *wait)
 {
 	struct drm_file *file_priv = filp->private_data;
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	struct drm_device *dev = file_priv->minor->dev;
+#endif
 	__poll_t mask = 0;
 
 	poll_wait(filp, &file_priv->event_wait, wait);
 
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	spin_lock_irq(&dev->event_lock);
+#endif
 	if (!list_empty(&file_priv->event_list))
 		mask |= EPOLLIN | EPOLLRDNORM;
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	if (dev->event_stream_closed)
 		mask |= EPOLLHUP | EPOLLERR;
 	spin_unlock_irq(&dev->event_lock);
+#endif
 
 	return mask;
 }
 EXPORT_SYMBOL(drm_poll);
 
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 /**
  * drm_event_stream_close - end userspace event delivery for a DRM device
  * @dev: DRM device undergoing permanent removal
@@ -695,6 +711,7 @@ void drm_event_stream_close(struct drm_device *dev)
 	mutex_unlock(&dev->filelist_mutex);
 }
 EXPORT_SYMBOL(drm_event_stream_close);
+#endif
 
 /**
  * drm_event_reserve_init_locked - init a DRM event and reserve space for it
@@ -831,11 +848,13 @@ static void drm_send_event_helper(struct drm_device *dev,
 	}
 
 	list_del(&e->pending_link);
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 	if (dev->event_stream_closed) {
 		e->file_priv->event_space += e->event->length;
 		kfree(e);
 		return;
 	}
+#endif
 
 	list_add_tail(&e->link,
 		      &e->file_priv->event_list);

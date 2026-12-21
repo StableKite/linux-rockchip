@@ -105,7 +105,6 @@ struct drm_fb_helper_funcs {
  * @damage_lock: spinlock protecting @damage_clip
  * @damage_work: worker used to flush the framebuffer
  * @resume_work: worker used during resume if the console lock is already taken
- * @kms_disconnected: generic fbdev has released its modesets on unplug
  *
  * This is the main structure used by the fbdev helpers. Drivers supporting
  * fbdev emulation should embedded this into their overall driver structure.
@@ -136,7 +135,10 @@ struct drm_fb_helper {
 	spinlock_t damage_lock;
 	struct work_struct damage_work;
 	struct work_struct resume_work;
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
+	/** @kms_disconnected: generic fbdev has released its modesets on unplug */
 	bool kms_disconnected;
+#endif
 
 	/**
 	 * @lock:

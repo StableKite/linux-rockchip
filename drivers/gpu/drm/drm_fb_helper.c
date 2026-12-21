@@ -228,6 +228,15 @@ int drm_fb_helper_debug_leave(struct fb_info *info)
 }
 EXPORT_SYMBOL(drm_fb_helper_debug_leave);
 
+static bool drm_fb_helper_kms_disconnected(struct drm_fb_helper *helper)
+{
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
+	return READ_ONCE(helper->kms_disconnected);
+#else
+	return false;
+#endif
+}
+
 static int
 __drm_fb_helper_restore_fbdev_mode_unlocked(struct drm_fb_helper *fb_helper,
 					    bool force)
@@ -242,7 +251,7 @@ __drm_fb_helper_restore_fbdev_mode_unlocked(struct drm_fb_helper *fb_helper,
 		return 0;
 
 	mutex_lock(&fb_helper->lock);
-	if (fb_helper->kms_disconnected) {
+	if (drm_fb_helper_kms_disconnected(fb_helper)) {
 		mutex_unlock(&fb_helper->lock);
 		return -ENODEV;
 	}
@@ -300,7 +309,7 @@ static void drm_fb_helper_restore_work_fn(struct work_struct *ignored)
 			continue;
 
 		mutex_lock(&helper->lock);
-		if (!helper->kms_disconnected)
+		if (!drm_fb_helper_kms_disconnected(helper))
 			drm_client_modeset_commit_locked(&helper->client);
 		mutex_unlock(&helper->lock);
 	}
@@ -328,7 +337,7 @@ static void drm_fb_helper_dpms(struct fb_info *info, int dpms_mode)
 	struct drm_fb_helper *fb_helper = info->par;
 
 	mutex_lock(&fb_helper->lock);
-	if (!fb_helper->kms_disconnected)
+	if (!drm_fb_helper_kms_disconnected(fb_helper))
 		drm_client_modeset_dpms(&fb_helper->client, dpms_mode);
 	mutex_unlock(&fb_helper->lock);
 }
@@ -463,7 +472,7 @@ static void drm_fb_helper_damage_work(struct work_struct *work)
 	unsigned long flags;
 	int ret;
 
-	if (READ_ONCE(helper->kms_disconnected))
+	if (drm_fb_helper_kms_disconnected(helper))
 		return;
 
 	spin_lock_irqsave(&helper->damage_lock, flags);
@@ -1202,7 +1211,7 @@ int drm_fb_helper_setcmap(struct fb_cmap *cmap, struct fb_info *info)
 
 	mutex_lock(&fb_helper->lock);
 
-	if (fb_helper->kms_disconnected) {
+	if (drm_fb_helper_kms_disconnected(fb_helper)) {
 		ret = -ENODEV;
 		goto unlock;
 	}
@@ -1247,7 +1256,7 @@ int drm_fb_helper_ioctl(struct fb_info *info, unsigned int cmd,
 	int ret = 0;
 
 	mutex_lock(&fb_helper->lock);
-	if (fb_helper->kms_disconnected) {
+	if (drm_fb_helper_kms_disconnected(fb_helper)) {
 		ret = -ENODEV;
 		goto unlock;
 	}
@@ -1591,7 +1600,7 @@ int drm_fb_helper_pan_display(struct fb_var_screeninfo *var,
 		return -EBUSY;
 
 	mutex_lock(&fb_helper->lock);
-	if (fb_helper->kms_disconnected) {
+	if (drm_fb_helper_kms_disconnected(fb_helper)) {
 		ret = -ENODEV;
 		goto unlock;
 	}
@@ -2095,7 +2104,7 @@ int drm_fb_helper_hotplug_event(struct drm_fb_helper *fb_helper)
 		return 0;
 
 	mutex_lock(&fb_helper->lock);
-	if (fb_helper->kms_disconnected) {
+	if (drm_fb_helper_kms_disconnected(fb_helper)) {
 		mutex_unlock(&fb_helper->lock);
 		return -ENODEV;
 	}
@@ -2534,6 +2543,7 @@ static const struct drm_fb_helper_funcs drm_fb_helper_generic_funcs = {
 	.fb_probe = drm_fb_helper_generic_probe,
 };
 
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 static void drm_fbdev_disconnect_kms(struct drm_fb_helper *fb_helper)
 {
 	mutex_lock(&fb_helper->lock);
@@ -2545,15 +2555,18 @@ static void drm_fbdev_disconnect_kms(struct drm_fb_helper *fb_helper)
 	if (fb_helper->buffer)
 		drm_client_framebuffer_detach(fb_helper->buffer);
 }
+#endif
 
 static void drm_fbdev_client_unregister(struct drm_client_dev *client)
 {
 	struct drm_fb_helper *fb_helper = drm_fb_helper_from_client(client);
 
 	if (fb_helper->fbdev) {
+#ifdef CONFIG_DRM_KMS_COMPONENT_UNBIND
 		if (client->dev->mode_config.fbdev_detach_kms &&
 		    drm_dev_is_unplugged(client->dev))
 			drm_fbdev_disconnect_kms(fb_helper);
+#endif
 		/* drm_fbdev_fb_destroy() takes care of cleanup */
 		drm_fb_helper_unregister_fbi(fb_helper);
 	} else {

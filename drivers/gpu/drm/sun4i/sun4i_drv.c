@@ -250,6 +250,7 @@ static void sun4i_drv_unbind(struct device *dev)
 	struct drm_device *drm = dev_get_drvdata(dev);
 	struct sun4i_drv *drv = drm->dev_private;
 	struct sunxi_engine *engine;
+	struct sun4i_tcon *tcon;
 	struct drm_encoder *encoder;
 	struct drm_crtc *crtc;
 
@@ -280,6 +281,9 @@ static void sun4i_drv_unbind(struct device *dev)
 		drm_for_each_crtc(crtc, drm)
 			sun4i_crtc_stop_applied(crtc);
 	}
+	if (drv->commit_workqueue)
+		list_for_each_entry(tcon, &drv->tcon_list, list)
+			sun4i_tcon_retire_irq(tcon);
 	list_for_each_entry(engine, &drv->engine_list, list)
 		if (engine->ops->stop)
 			engine->ops->stop(engine);

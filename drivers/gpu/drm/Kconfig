@@ -104,6 +104,12 @@ config DRM_KMS_HELPER
 	help
 	  CRTC helpers for KMS drivers.
 
+config DRM_KMS_COMPONENT_UNBIND
+	bool
+	help
+	  DRM helpers for devices that can permanently retire one KMS
+	  instance while its component drivers can bind again.
+
 config DRM_DEBUG_DP_MST_TOPOLOGY_REFS
         bool "Enable refcount backtrace history in the DP MST helpers"
 	depends on STACKTRACE_SUPPORT
