@@ -87,6 +87,7 @@
 #define IOMMU_INT_MASK				(IOMMU_INT_INVALID_L1PG | \
 						 IOMMU_INT_INVALID_L2PG | \
 						 IOMMU_INT_MASTER_MASK)
+#define IOMMU_PT_MASTER_MASK_H616		(IOMMU_INT_MASTER_MASK | BIT(6))
 
 #define PT_ENTRY_SIZE			sizeof(u32)
 
@@ -104,6 +105,7 @@ struct sun50i_iommu {
 	/* Lock to modify the IOMMU registers */
 	spinlock_t iommu_lock;
 	u32 micro_tlb_flush_mask;
+	u32 pt_master_mask;
 
 	struct device *dev;
 	void __iomem *base;
@@ -920,7 +922,7 @@ static const struct iommu_ops sun50i_iommu_ops = {
 };
 
 static void sun50i_iommu_report_fault(struct sun50i_iommu *iommu,
-				      unsigned master, phys_addr_t iova,
+				      int master, phys_addr_t iova,
 				      unsigned prot)
 {
 	dev_err(iommu->dev, "Page fault for %pad (master %d, dir %s)\n",
@@ -939,14 +941,15 @@ static phys_addr_t sun50i_iommu_handle_pt_irq(struct sun50i_iommu *iommu,
 					      unsigned blame_reg)
 {
 	phys_addr_t iova;
-	unsigned master;
+	int master;
 	u32 blame;
 
 	assert_spin_locked(&iommu->iommu_lock);
 
 	iova = iommu_read(iommu, addr_reg);
 	blame = iommu_read(iommu, blame_reg);
-	master = ilog2(blame & IOMMU_INT_MASTER_MASK);
+	/* fls() returns zero when no physical master was identified. */
+	master = fls(blame & iommu->pt_master_mask) - 1;
 
 	/*
 	 * If the address is not in the page table, we can't get what
@@ -1046,7 +1049,8 @@ static irqreturn_t sun50i_iommu_irq(int irq, void *dev_id)
 
 	iommu_write(iommu, IOMMU_INT_CLR_REG, status);
 
-	resets = (status | l1_status | l2_status) & IOMMU_INT_MASTER_MASK;
+	resets = (status & IOMMU_INT_MASTER_MASK) |
+		 ((l1_status | l2_status) & iommu->pt_master_mask);
 	iommu_write(iommu, IOMMU_RESET_REG, ~resets);
 	iommu_write(iommu, IOMMU_RESET_REG, IOMMU_RESET_RELEASE_ALL);
 
@@ -1067,10 +1071,13 @@ static int sun50i_iommu_probe(struct platform_device *pdev)
 	platform_set_drvdata(pdev, iommu);
 	iommu->dev = &pdev->dev;
 	/* H616 also exposes the G2D master's micro-TLB at bit 6. */
-	if (of_device_is_compatible(pdev->dev.of_node, "allwinner,sun50i-h616-iommu"))
+	if (of_device_is_compatible(pdev->dev.of_node, "allwinner,sun50i-h616-iommu")) {
 		iommu->micro_tlb_flush_mask = IOMMU_TLB_FLUSH_MICRO_TLBS_H616;
-	else
+		iommu->pt_master_mask = IOMMU_PT_MASTER_MASK_H616;
+	} else {
 		iommu->micro_tlb_flush_mask = IOMMU_TLB_FLUSH_MICRO_TLBS_H6;
+		iommu->pt_master_mask = IOMMU_INT_MASTER_MASK;
+	}
 
 	iommu->pt_pool = kmem_cache_create(dev_name(&pdev->dev),
 					   PT_SIZE, PT_SIZE,

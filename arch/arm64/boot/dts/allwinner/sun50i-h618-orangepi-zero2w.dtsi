@@ -77,6 +77,20 @@
 	};
 };
 
+SUNXI_SOC_REF {
+	g2d: g2d@1480000 {
+		compatible = "allwinner,sun50i-h616-g2d";
+		reg = <0x01480000 0x3ffff>;
+		interrupts = <GIC_SPI 90 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&ccu CLK_BUS_G2D>, <&ccu CLK_G2D>,
+			 <&ccu CLK_MBUS_G2D>;
+		clock-names = "bus", "mod", "mbus";
+		resets = <&ccu RST_BUS_G2D>;
+		iommus = <&iommu 6>;
+		status = "disabled";
+	};
+};
+
 &codec {
 	allwinner,audio-routing = "Line Out", "LINEOUT";
 	status = "okay";
