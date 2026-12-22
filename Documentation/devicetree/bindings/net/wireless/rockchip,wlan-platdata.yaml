@@ -21,6 +21,10 @@ properties:
     $ref: /schemas/types.yaml#/definitions/string
     description: Name used by the platform driver to select the WLAN module type.
 
+  host-wake-gpios:
+    description: GPIO driven by the WLAN module to wake the host.
+    maxItems: 1
+
   WIFI,host_wake_irq:
     $ref: /schemas/types.yaml#/definitions/phandle-array
     description: GPIO driven by the WLAN module to wake the host.
@@ -28,6 +32,10 @@ properties:
     items:
       minItems: 3
       maxItems: 3
+
+  power-enable-gpios:
+    description: GPIO enabling power to the WLAN module.
+    maxItems: 1
 
   WIFI,poweren_gpio:
     $ref: /schemas/types.yaml#/definitions/phandle-array
@@ -49,5 +57,5 @@ examples:
     wireless-wlan {
         compatible = "wlan-platdata";
         wifi_chip_type = "ap6275p";
-        WIFI,poweren_gpio = <&gpio0 24 GPIO_ACTIVE_HIGH>;
+        power-enable-gpios = <&gpio0 24 GPIO_ACTIVE_HIGH>;
     };

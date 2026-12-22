@@ -1185,6 +1185,8 @@ patternProperties:
     description: SiRF Technology, Inc.
   "^sis,.*":
     description: Silicon Integrated Systems Corp.
+  "^siti,.*":
+    description: Silicon Touch Technology Inc.
   "^sitronix,.*":
     description: Sitronix Technology Corporation
   "^skov,.*":

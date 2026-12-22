@@ -266,7 +266,7 @@ static struct rockchip_vad *substream_get_drvdata(struct snd_pcm_substream *subs
 
 /**
  * snd_pcm_vad_avail - Get the available (readable) space for vad
- * @runtime: PCM substream instance
+ * @substream: PCM substream instance
  *
  * Result is between 0 ... (boundary - 1)
  */

@@ -80,6 +80,7 @@
 
 	backlight: backlight {
 		compatible = "pwm-backlight";
+		power-supply = <&vcc5v0_sys>;
 		pwms = <&pwm15 0 25000 0>;
 		brightness-levels = <
 			  0  20  20  21  21  22  22  23
@@ -394,9 +395,9 @@
 		pinctrl-names = "default", "rts_gpio";
 		pinctrl-0 = <&uart7m0_rtsn>,  <&bt_reset_gpio>, <&bt_wake_gpio>, <&bt_irq_gpio>;
 		pinctrl-1 = <&uart7_gpios>;
-		BT,reset_gpio    = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
-		BT,wake_gpio     = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
-		BT,wake_host_irq = <&gpio0 RK_PA0 GPIO_ACTIVE_HIGH>;
+		rockchip,reset-release-gpios = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
+		device-wake-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
+		host-wake-gpios = <&gpio0 RK_PA0 GPIO_ACTIVE_HIGH>;
 		status = "okay";
 	};
 
@@ -405,8 +406,8 @@
 		wifi_chip_type = "ap6611";
 		pinctrl-names = "default";
 		pinctrl-0 = <&wifi_host_wake_irq>;
-		WIFI,host_wake_irq = <&gpio0 RK_PB0 GPIO_ACTIVE_HIGH>;
-		WIFI,poweren_gpio = <&gpio2 RK_PC5 GPIO_ACTIVE_HIGH>;
+		host-wake-gpios = <&gpio0 RK_PB0 GPIO_ACTIVE_HIGH>;
+		power-enable-gpios = <&gpio2 RK_PC5 GPIO_ACTIVE_HIGH>;
 		status = "okay";
 	};
 
@@ -1269,13 +1270,12 @@
 
 &sfc {
 	status = "okay";
-	max-freq = <100000000>;
 	#address-cells = <1>;
 	#size-cells = <0>;
 	pinctrl-names = "default";
 	pinctrl-0 = <&fspim2_pins>;
 
-	spi_flash: spi-flash@0 {
+	spi_flash: flash@0 {
 		compatible = "jedec,spi-nor";
 		reg = <0x0>;
 		spi-max-frequency = <100000000>;

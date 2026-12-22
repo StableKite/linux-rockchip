@@ -39,6 +39,7 @@
 #include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/of_gpio.h>
+#include "rfkill-rk-gpio.h"
 #endif
 #include <linux/pinctrl/consumer.h>
 
@@ -673,27 +674,30 @@ static int bluetooth_platdata_parse_dt(struct device *dev,
 	} else {
 		data->poweron_gpio.io = -1;
 	}
-	gpio = of_get_named_gpio_flags(node, "BT,reset_gpio", 0, &flags);
+	gpio = rfkill_rk_get_gpio(node, "rockchip,reset-release-gpios",
+					 "BT,reset_gpio", &flags);
 	if (gpio_is_valid(gpio)) {
 		data->reset_gpio.io = gpio;
 		data->reset_gpio.enable = (flags == GPIO_ACTIVE_HIGH) ? 1 : 0;
-		LOG("%s: get property: BT,reset_gpio = %d.\n", __func__, gpio);
+		LOG("%s: get property: rockchip,reset-release-gpios = %d.\n", __func__, gpio);
 	} else {
 		data->reset_gpio.io = -1;
 	}
-	gpio = of_get_named_gpio_flags(node, "BT,wake_gpio", 0, &flags);
+	gpio = rfkill_rk_get_gpio(node, "device-wake-gpios",
+					 "BT,wake_gpio", &flags);
 	if (gpio_is_valid(gpio)) {
 		data->wake_gpio.io = gpio;
 		data->wake_gpio.enable = (flags == GPIO_ACTIVE_HIGH) ? 1 : 0;
-		LOG("%s: get property: BT,wake_gpio = %d.\n", __func__, gpio);
+		LOG("%s: get property: device-wake-gpios = %d.\n", __func__, gpio);
 	} else {
 		data->wake_gpio.io = -1;
 	}
-	gpio = of_get_named_gpio_flags(node, "BT,wake_host_irq", 0, &flags);
+	gpio = rfkill_rk_get_gpio(node, "host-wake-gpios",
+					 "BT,wake_host_irq", &flags);
 	if (gpio_is_valid(gpio)) {
 		data->wake_host_irq.gpio.io = gpio;
 		data->wake_host_irq.gpio.enable = flags;
-		LOG("%s: get property: BT,wake_host_irq = %d.\n", __func__,
+		LOG("%s: get property: host-wake-gpios = %d.\n", __func__,
 		    gpio);
 	} else {
 		data->wake_host_irq.gpio.io = -1;

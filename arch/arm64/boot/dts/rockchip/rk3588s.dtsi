@@ -2552,6 +2552,7 @@
 
 	/omit-if-no-ref/
 	mipi_dcphy1: mipi_dcphy0: mipi-dcphy-dummy {
+		#phy-cells = <0>;
 	};
 
 	mipi0_csi2: mipi0-csi2 {
@@ -5745,6 +5746,7 @@
 				#size-cells = <0>;
 				reg = <2>;
 
+				clocks = <&cru DCLK_VOP2>;
 				assigned-clocks = <&cru DCLK_VOP2_SRC>;
 				assigned-clock-parents = <&cru PLL_V0PLL>;
 
@@ -7227,7 +7229,6 @@
 		clocks = <&cru HCLK_VAD>;
 		clock-names = "hclk";
 		interrupts = <GIC_SPI 202 IRQ_TYPE_LEVEL_HIGH>;
-		rockchip,audio-src = <0>;
 		rockchip,det-channel = <0>;
 		rockchip,mode = <0>;
 		#sound-dai-cells = <0>;

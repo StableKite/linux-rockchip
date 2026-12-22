@@ -603,6 +603,7 @@ static const struct i2c_device_id vm149c_id_table[] = {
 MODULE_DEVICE_TABLE(i2c, vm149c_id_table);
 
 static const struct of_device_id vm149c_of_table[] = {
+	{ .compatible = "siti,vm149c" },
 	{ .compatible = "silicon touch,vm149c" },
 	{ { 0 } }
 };

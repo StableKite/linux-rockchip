@@ -47,7 +47,7 @@
 
 	RK_I2C_SHARED_BEGIN(c)
 		vm149c_p2: RK_I2C_SHARED_NODE(vm149c-p2, 2, c) {
-			compatible = "silicon touch,vm149c";
+			compatible = "siti,vm149c";
 			status = "disabled";
 			reg = <RK_I2C_SHARED_REG(2, c)>;
 			rockchip,camera-module-index = <1>;

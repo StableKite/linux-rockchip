@@ -42,6 +42,7 @@
 #include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/of_gpio.h>
+#include "rfkill-rk-gpio.h"
 #endif
 #include <linux/soc/rockchip/rk_vendor_storage.h>
 #include <linux/device.h>
@@ -604,13 +605,13 @@ static int wlan_platdata_parse_dt(struct device *dev,
 	} else {
 		data->mregulator.power_ctrl_by_pmu = false;
 		LOG("%s: wifi power controled by gpio.\n", __func__);
-		gpio = of_get_named_gpio_flags(node, "WIFI,poweren_gpio", 0,
-					       &flags);
+		gpio = rfkill_rk_get_gpio(node, "power-enable-gpios",
+						 "WIFI,poweren_gpio", &flags);
 		if (gpio_is_valid(gpio)) {
 			data->power_n.io = gpio;
 			data->power_n.enable =
 				(flags == GPIO_ACTIVE_HIGH) ? 1 : 0;
-			LOG("%s: WIFI,poweren_gpio = %d flags = %d.\n",
+			LOG("%s: power-enable-gpios = %d flags = %d.\n",
 			    __func__, gpio, flags);
 		} else {
 			data->power_n.io = -1;
@@ -637,12 +638,12 @@ static int wlan_platdata_parse_dt(struct device *dev,
 		} else {
 			data->reset_n.io = -1;
 		}
-		gpio = of_get_named_gpio_flags(node, "WIFI,host_wake_irq", 0,
-					       &flags);
+		gpio = rfkill_rk_get_gpio(node, "host-wake-gpios",
+						 "WIFI,host_wake_irq", &flags);
 		if (gpio_is_valid(gpio)) {
 			data->wifi_int_b.io = gpio;
 			data->wifi_int_b.enable = !flags;
-			LOG("%s: WIFI,host_wake_irq = %d, flags = %d.\n",
+			LOG("%s: host-wake-gpios = %d, flags = %d.\n",
 			    __func__, gpio, flags);
 		} else {
 			data->wifi_int_b.io = -1;

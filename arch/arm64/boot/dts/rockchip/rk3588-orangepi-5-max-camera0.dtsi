@@ -41,7 +41,7 @@
 
 #ifdef ROCKCHIP_KEEP_DORMANT_CAMERA_NODES
 	vm149c_p0: vm149c-p0@c {
-		compatible = "silicon touch,vm149c";
+		compatible = "siti,vm149c";
 		status = "disabled";
 		reg = <0x0c>;
 		rockchip,camera-module-index = <0>;

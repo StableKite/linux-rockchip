@@ -4,7 +4,7 @@
 $id: http://devicetree.org/schemas/media/rockchip,camera-module.yaml#
 $schema: http://devicetree.org/meta-schemas/core.yaml#
 
-title: Rockchip camera module identification
+title: Rockchip camera module properties
 
 maintainers:
   - Heiko Stuebner <heiko@sntech.de>
@@ -13,6 +13,7 @@ description: |
   Rockchip vendor camera drivers use these properties to identify a camera
   module. A sensor and its lens actuator may share an index and facing.
   The sensor can also identify the module and lens assemblies by name.
+  Some sensors use a shared mode code to select the initial HDR mode.
 
 select:
   anyOf:
@@ -24,6 +25,8 @@ select:
         - rockchip,camera-module-name
     - required:
         - rockchip,camera-module-lens-name
+    - required:
+        - rockchip,camera-hdr-mode
 
 properties:
   rockchip,camera-module-index:
@@ -42,6 +45,15 @@ properties:
   rockchip,camera-module-lens-name:
     $ref: /schemas/types.yaml#/definitions/string
     description: Name of the lens assembly fitted to the camera module.
+
+  rockchip,camera-hdr-mode:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: |
+      Initial sensor mode code. The sensor driver selects from the modes
+      supported by the sensor and its bus configuration. Code 0 selects
+      linear mode, 5 selects two-exposure HDR, 6 selects three-exposure
+      HDR and 7 selects HDR merged by the image sensor.
+    enum: [0, 5, 6, 7]
 
 additionalProperties: true
 

@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/sound/rockchip,rk3588-vad.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip RK3588 voice activity detection controller
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+properties:
+  compatible:
+    const: rockchip,rk3588-vad
+
+  reg:
+    maxItems: 1
+
+  reg-names:
+    const: vad
+
+  clocks:
+    maxItems: 1
+
+  clock-names:
+    const: hclk
+
+  interrupts:
+    maxItems: 1
+
+  "#sound-dai-cells":
+    const: 0
+
+  rockchip,audio-src:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Audio controller supplying samples to the VAD block.
+
+  rockchip,audio-sram:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: SRAM region used to buffer samples.
+
+  rockchip,buffer-time-ms:
+    description: Duration of audio retained in the SRAM buffer.
+
+  rockchip,det-channel:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Input channel monitored for activity.
+    minimum: 0
+    maximum: 7
+
+  rockchip,mode:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: |
+      Buffer control mode. Mode 0 starts storing after detection. Mode 1
+      starts storing when the controller is enabled. Mode 2 disables storing.
+    enum: [0, 1, 2]
+
+  rockchip,acodec-cfg:
+    type: boolean
+    description: Configure the analog codec after detection.
+
+required:
+  - compatible
+  - reg
+  - reg-names
+  - clocks
+  - clock-names
+  - interrupts
+  - "#sound-dai-cells"
+
+if:
+  not:
+    properties:
+      status:
+        const: disabled
+    required:
+      - status
+then:
+  required:
+    - rockchip,audio-src
+    - rockchip,audio-sram
+
+additionalProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/clock/rk3588-cru.h>
+    #include <dt-bindings/interrupt-controller/arm-gic.h>
+
+    vad@fe4d0000 {
+        compatible = "rockchip,rk3588-vad";
+        reg = <0xfe4d0000 0x1000>;
+        reg-names = "vad";
+        clocks = <&cru HCLK_VAD>;
+        clock-names = "hclk";
+        interrupts = <GIC_SPI 202 IRQ_TYPE_LEVEL_HIGH>;
+        #sound-dai-cells = <0>;
+        rockchip,audio-src = <&i2s0_8ch>;
+        rockchip,audio-sram = <&vad_sram>;
+        rockchip,det-channel = <0>;
+        rockchip,mode = <0>;
+    };

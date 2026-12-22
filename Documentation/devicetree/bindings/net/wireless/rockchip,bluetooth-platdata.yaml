@@ -25,6 +25,10 @@ properties:
       minItems: 3
       maxItems: 3
 
+  rockchip,reset-release-gpios:
+    description: Bluetooth reset line, with the active level releasing reset.
+    maxItems: 1
+
   BT,reset_gpio:
     $ref: /schemas/types.yaml#/definitions/phandle-array
     description: Reset line of the Bluetooth controller.
@@ -33,6 +37,10 @@ properties:
       minItems: 3
       maxItems: 3
 
+  device-wake-gpios:
+    description: GPIO driven by the host to wake the Bluetooth controller.
+    maxItems: 1
+
   BT,wake_gpio:
     $ref: /schemas/types.yaml#/definitions/phandle-array
     description: GPIO driven by the host to wake the Bluetooth controller.
@@ -40,6 +48,10 @@ properties:
     items:
       minItems: 3
       maxItems: 3
+
+  host-wake-gpios:
+    description: GPIO driven by the Bluetooth controller to wake the host.
+    maxItems: 1
 
   BT,wake_host_irq:
     $ref: /schemas/types.yaml#/definitions/phandle-array
@@ -60,6 +72,6 @@ examples:
 
     wireless-bluetooth {
         compatible = "bluetooth-platdata";
-        BT,reset_gpio = <&gpio0 6 GPIO_ACTIVE_HIGH>;
-        BT,wake_gpio = <&gpio0 22 GPIO_ACTIVE_HIGH>;
+        rockchip,reset-release-gpios = <&gpio0 6 GPIO_ACTIVE_HIGH>;
+        device-wake-gpios = <&gpio0 22 GPIO_ACTIVE_HIGH>;
     };
