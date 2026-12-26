@@ -1149,6 +1149,7 @@ static irqreturn_t wait_dcf_complete_irq(int irqno, void *dev_id)
 int rockchip_dmcfreq_wait_complete(void)
 {
 	struct arm_smccc_res res;
+	int ret = 0;
 
 	if (!wait_ctrl.wait_en) {
 		pr_err("%s: Do not support time out!\n", __func__);
@@ -1170,7 +1171,8 @@ int rockchip_dmcfreq_wait_complete(void)
 		res = sip_smc_dram(0, 0, ROCKCHIP_SIP_CONFIG_MCU_START);
 		if (res.a0) {
 			pr_err("rockchip_sip_config_mcu_start error:%lx\n", res.a0);
-			return -ENOMEM;
+			ret = -ENOMEM;
+			goto out_disable_irq;
 		}
 	}
 
@@ -1188,10 +1190,11 @@ int rockchip_dmcfreq_wait_complete(void)
 			pr_err("%s: dram post set rate error:%lx\n", __func__, res.a0);
 	}
 
+out_disable_irq:
 	cpu_latency_qos_update_request(&pm_qos, PM_QOS_DEFAULT_VALUE);
 	disable_irq(wait_ctrl.complt_irq);
 
-	return 0;
+	return ret;
 }
 
 static __maybe_unused int rockchip_get_freq_info(struct rockchip_dmcfreq *dmcfreq)
