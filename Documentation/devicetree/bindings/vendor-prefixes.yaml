@@ -11,7 +11,28 @@ maintainers:
 
 select: true
 
-properties: {}
+properties:
+  # Fixed names from the Rockchip DRM boot logo binding. Existing firmware
+  # consumes these names, so keep the exception limited to legacy routes.
+  charge_logo,mode: true
+  logo,kernel: true
+  logo,mode: true
+  logo,uboot: true
+
+allOf:
+  - if:
+      not:
+        required:
+          - $nodename
+        properties:
+          $nodename:
+            pattern: '^route-[a-z0-9-]+$'
+    then:
+      properties:
+        charge_logo,mode: false
+        logo,kernel: false
+        logo,mode: false
+        logo,uboot: false
 
 patternProperties:
   # Prefixes which are not vendors, but followed the pattern
